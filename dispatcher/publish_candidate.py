@@ -1,0 +1,102 @@
+"""Publish reviewed candidate data only; recover interrupted publication without inference."""
+import json, os, pathlib, re, subprocess, tempfile
+from planner import catalog
+from develop import validate
+ROOT=pathlib.Path(__file__).resolve().parent.parent
+REPO=os.environ["GITHUB_REPOSITORY"]
+def run(*args,check=True):
+    return subprocess.run(args,cwd=ROOT,text=True,capture_output=True,timeout=90,check=check)
+def api(path):
+    return json.loads(run("gh","api",f"repos/{REPO}/{path}").stdout)
+def git(*args):return run("git",*args).stdout.strip()
+def contract(t):
+    return {k:t[k] for k in ("agent","model","file","spec","test")}
+def load_historical(sha,tid):
+    for p in ("dispatcher/dev-tasks.json","dispatcher/dev-recipes.json"):
+        result=run("git","show",sha+":"+p,check=False)
+        if result.returncode==0:
+            for t in json.loads(result.stdout):
+                if t["id"]==tid.removesuffix("R1"):return t
+    raise RuntimeError("Historical task not found")
+def publish(tid,raw):
+    assert re.fullmatch(r"A[0-9]{3}(?:R1)?",tid)
+    t=catalog()[tid.removesuffix("R1")]
+    path=t["file"]
+    assert re.fullmatch(r"ports/(playerbots|living-world|economy)/[A-Za-z]+\.h",path)
+    raw=validate(raw)
+    branch="agents/"+tid
+    prs=json.loads(run("gh","pr","list","--head",branch,"--state","all","--json","number,state,isDraft,isCrossRepository").stdout)
+    if prs:
+        if any(not p["isCrossRepository"] and (p["state"]=="MERGED" or p["state"]=="OPEN" and p["isDraft"]) for p in prs):
+            print("Draft already recorded",tid);return
+        raise RuntimeError("Existing non-draft or closed PR")
+    git("fetch","--no-tags","origin","main")
+    base=git("rev-parse","FETCH_HEAD")
+    existing=run("git","ls-remote","--exit-code","--heads","origin","refs/heads/"+branch,check=False)
+    if existing.returncode==0:
+        git("fetch","--no-tags","origin","refs/heads/"+branch)
+        head=git("rev-parse","FETCH_HEAD")
+        assert git("diff","--name-status",head+"^",head)=="A\t"+path
+        assert run("git","show",head+":"+path).stdout==raw
+    elif existing.returncode==2:
+        # Work on the current main; never push an old workflow tree.
+        # The exact tested task contract must still match the latest base.
+        assert contract(load_historical(base,tid))==contract(t)
+        git("switch","--detach",base)
+        dest=ROOT/path
+        if dest.exists():raise RuntimeError("Refuse overwrite")
+        dest.parent.mkdir(parents=True,exist_ok=True);dest.write_text(raw)
+        git("config","user.name","DemonCore dispatcher")
+        git("config","user.email","41898282+github-actions[bot]@users.noreply.github.com")
+        git("add","--",path)
+        git("diff","--cached","--check")
+        assert git("diff","--cached","--name-status")=="A\t"+path
+        git("commit","-m","Agent candidate "+tid)
+        git("push","origin","HEAD:refs/heads/"+branch)
+    else:raise RuntimeError("Cannot inspect candidate branch")
+    r=run("gh","pr","create","--draft","--base","main","--head",branch,"--title","DemonCore agent "+tid,"--body","Bounded candidate; isolated fixed tests and independent Sentinel review passed. Not integrated with live worldserver. Owner review and merge required.")
+    print(r.stdout.strip())
+def recover():
+    state=pathlib.Path(os.environ["STATE_DIR"])
+    for p in sorted((state/"dispatcher/dev-attempts").glob("*.json")):
+        if not re.fullmatch(r"A[0-9]{3}(?:R1)?",p.stem):continue
+        a=json.loads(p.read_text());tid=p.stem
+        if a.get("publish")!="failure" or any(a.get(k)!="success" for k in ("propose","test","review")):continue
+        assert a["id"]==tid
+        # A manually recovered, already published candidate needs no artifact.
+        prs=json.loads(run("gh","pr","list","--head","agents/"+tid,"--state","all","--json","number,state,isDraft,isCrossRepository").stdout)
+        if any(not x["isCrossRepository"] and (x["state"]=="MERGED" or x["state"]=="OPEN" and x["isDraft"]) for x in prs):continue
+        rid=str(a["run"]);assert re.fullmatch(r"[0-9]{1,20}",rid)
+        meta=api("actions/runs/"+rid)
+        assert meta["head_branch"]=="main" and meta["workflow_id"]==447462707 and meta["run_attempt"]==1 and meta["status"]=="completed"
+        assert meta["repository"]["full_name"]==REPO and meta["head_repository"]["full_name"]==REPO
+        jobs=api("actions/runs/"+rid+"/jobs?per_page=100")["jobs"]
+        for name in ("reserve","propose","test","review"):
+            assert len([j for j in jobs if j["name"]==name and j["conclusion"]=="success"])==1
+        assert len([j for j in jobs if j["name"]=="publish" and j["conclusion"]=="failure"])==1
+        sha=meta["head_sha"];assert re.fullmatch(r"[0-9a-f]{40}",sha)
+        git("fetch","--no-tags","origin",sha)
+        assert contract(load_historical(sha,tid))==contract(catalog()[tid.removesuffix("R1")])
+        artifacts=api("actions/runs/"+rid+"/artifacts")["artifacts"]
+        assert len([x for x in artifacts if x["name"]=="candidate" and not x["expired"]])==1
+        with tempfile.TemporaryDirectory() as d:
+            run("gh","run","download",rid,"--name","candidate","--dir",d)
+            files=list(pathlib.Path(d).iterdir())
+            assert len(files)==1 and files[0].name=="candidate.h" and files[0].is_file() and not files[0].is_symlink() and files[0].stat().st_size<=12000
+            publish(tid,files[0].read_text())
+        print("Recovered reviewed candidate",tid,flush=True)
+        return
+    print("No approved unpublished candidate")
+if __name__=="__main__":
+    import sys
+    try:
+        if sys.argv[1]=="recover":recover()
+        elif sys.argv[1]=="publish":
+            from develop import OUT
+            publish(os.environ["DEV_TASK"],(OUT/"candidate.h").read_text())
+        else:raise RuntimeError("Unknown operation")
+    except subprocess.CalledProcessError as e:
+        # No credentials, raw provider responses or candidate contents in logs.
+        print("Publication command failed:",e.cmd[0],e.returncode,flush=True);sys.exit(1)
+    except Exception as e:
+        print("Publication stopped:",type(e).__name__,flush=True);sys.exit(1)
