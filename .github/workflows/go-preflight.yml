@@ -19,21 +19,45 @@ jobs:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
         run: |
           python3 - <<'PY'
-          import os,json,urllib.request,urllib.error
+          import os,json,urllib.request,urllib.error,re
           key=os.environ.get("OPENCODE_API_KEY")
           if not key: raise SystemExit("Missing secret")
-          def get(path):
-              req=urllib.request.Request("https://opencode.ai/inference/go/v1/"+path,headers={"Authorization":"Bearer "+key})
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          opener=urllib.request.build_opener(NoRedirect())
+          def get(path,auth):
+              label=path+(" authenticated" if auth else " public")
+              req=urllib.request.Request("https://opencode.ai/inference/go/v1/"+path,headers={"Authorization":"Bearer "+key} if auth else {})
               try:
-                  with urllib.request.urlopen(req,timeout=30) as r: return json.load(r)
-              except urllib.error.HTTPError as e: raise SystemExit(f"{path}: HTTP {e.code}")
-          u=get("usage")["usage"]
-          for window in ("rolling","weekly","monthly"):
-              m=u[window]
-              print(window, m["status"], int(m["percent"]), m["resetsAt"])
-          catalog=get("models")
-          ids={m["id"] for m in catalog["data"]}
-          for agent,model,share in [("Titan","glm-5.3",25),("Phantom","deepseek-v4.1-flash",35),("Atlas","mimo-v2.6-flash",20),("Sentinel","minimax-m3",15)]:
-              print(agent,model,share,"available" if model in ids else "missing")
-          print("Reserve: 5 percent")
+                  with opener.open(req,timeout=30) as r: return json.load(r)
+              except urllib.error.HTTPError as e:
+                  print(label,"HTTP",e.code)
+                  try:
+                      err=json.loads(e.read(8192)).get("error",{})
+                      msg=str(err.get("message",""))
+                      msg=msg.replace(key,"[REDACTED]")
+                      # Public logs: emit only recognized diagnostic phrases.
+                      allowed=["OpenCode Go subscription required.","Insufficient permissions","Models Read permission required","Invalid API key","Access denied","Forbidden"]
+                      print("Diagnostic:",next((a for a in allowed if a.lower() in msg.lower()),"Unrecognized error message withheld"))
+                      typ=str(err.get("type",""))
+                      if typ in ("EntitlementError","PermissionError","AuthenticationError","AuthorizationError"): print("Error type:",typ)
+                  except Exception: print("Error body withheld")
+                  return None
+              except Exception as e:
+                  print(label,"request failed:",type(e).__name__)
+                  return None
+          expected=[("Titan","glm-5.3",25),("Phantom","deepseek-v4.1-flash",35),("Atlas","mimo-v2.6-flash",20),("Sentinel","minimax-m3",15)]
+          results=[]
+          for auth in (False,True):
+              catalog=get("models",auth)
+              ids={m["id"] for m in catalog["data"]} if catalog else set()
+              print("Catalog", "authenticated" if auth else "public", "count",len(ids))
+              for agent,model,share in expected: print(agent,model,share,"listed" if model in ids else "not listed")
+              results.append(all(model in ids for _,model,_ in expected))
+          u=get("usage",True)
+          if u:
+              for window in ("rolling","weekly","monthly"):
+                  m=u["usage"][window]
+                  print(window, m["status"] if m["status"] in ("ok","rate-limited") else "unknown", int(m["percent"]))
+          if not u or not all(results): raise SystemExit("Preflight incomplete; generation blocked")
           PY
