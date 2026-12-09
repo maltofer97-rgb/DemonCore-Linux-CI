@@ -1,0 +1,75 @@
+[
+  {
+    "id": "A004",
+    "agent": "Titan",
+    "model": "glm-5.3",
+    "file": "ports/living-world/StageFence.h",
+    "priority": 0,
+    "depends": [
+      "A002"
+    ],
+    "reports": [
+      "DC-D02"
+    ],
+    "spec": "Original standalone C++17 namespace demoncore::living, inline bool canAdvance(std::uint32_t stage,std::uint32_t count,std::uint64_t revision,std::uint32_t expectedStage,std::uint64_t expectedRevision,bool running). Return true only if running, 1<=stage<=count<=64, stage and revision equal expected, revision less than UINT64_MAX. No I/O or donor code.",
+    "test": "#include \"StageFence.h\"\n#include <cassert>\n#include <limits>\nusing namespace demoncore::living;\nint main(){assert(canAdvance(1,3,2,1,2,true));assert(!canAdvance(1,3,2,1,1,true));assert(!canAdvance(2,3,2,1,2,true));assert(!canAdvance(0,3,2,0,2,true));assert(!canAdvance(1,65,2,1,2,true));assert(!canAdvance(1,3,2,1,2,false));assert(!canAdvance(1,3,std::numeric_limits<std::uint64_t>::max(),1,std::numeric_limits<std::uint64_t>::max(),true));assert(canAdvance(64,64,1,64,1,true));}"
+  },
+  {
+    "id": "A005",
+    "agent": "Phantom",
+    "model": "deepseek-v4.1-flash",
+    "file": "ports/playerbots/ActivityCooldown.h",
+    "priority": 1,
+    "depends": [
+      "A001"
+    ],
+    "reports": [
+      "DC-D06"
+    ],
+    "spec": "Original standalone C++17 namespace demoncore::bots, inline bool activityReady(std::uint64_t now,std::uint64_t last,std::uint64_t cooldown). Return false if clock rolled back (now<last), else now-last>=cooldown. No I/O or donor code.",
+    "test": "#include \"ActivityCooldown.h\"\n#include <cassert>\n#include <limits>\nusing namespace demoncore::bots;\nint main(){assert(!activityReady(9,10,0));assert(activityReady(10,10,0));assert(!activityReady(19,10,10));assert(activityReady(20,10,10));auto m=std::numeric_limits<std::uint64_t>::max();assert(activityReady(m,m-1,1));assert(!activityReady(0,m,1));}"
+  },
+  {
+    "id": "A006",
+    "agent": "Atlas",
+    "model": "mimo-v2.6-flash",
+    "file": "ports/economy/TradeLedger.h",
+    "priority": 1,
+    "depends": [
+      "A003"
+    ],
+    "reports": [
+      "DC-D09"
+    ],
+    "spec": "Original standalone C++17 namespace demoncore::economy, inline bool transfer(std::uint64_t& buyer,std::uint64_t& seller,std::uint64_t amount). Return false without mutation if references alias, buyer insufficient, or seller would overflow. Otherwise subtract and add exactly amount, return true. No I/O or donor code.",
+    "test": "#include \"TradeLedger.h\"\n#include <cassert>\n#include <limits>\nusing namespace demoncore::economy;\nint main(){std::uint64_t a=10,b=2;assert(transfer(a,b,4)&&a==6&&b==6);assert(!transfer(a,b,7)&&a==6&&b==6);assert(!transfer(a,a,1)&&a==6);b=std::numeric_limits<std::uint64_t>::max();assert(!transfer(a,b,1)&&a==6);assert(transfer(a,b,0));}"
+  },
+  {
+    "id": "A007",
+    "agent": "Phantom",
+    "model": "deepseek-v4.1-flash",
+    "file": "ports/playerbots/TargetFence.h",
+    "priority": 0,
+    "depends": [],
+    "reports": [
+      "DC-D05"
+    ],
+    "spec": "Original standalone C++17 namespace demoncore::bots, inline bool sameTarget(std::uint64_t expectedGuid,std::uint64_t actualGuid,std::uint32_t expectedMap,std::uint32_t actualMap,std::uint64_t expectedEpoch,std::uint64_t actualEpoch,bool inWorld). Return true iff nonzero matching GUID, same map and nonzero matching epoch, inWorld. No raw game pointers or donor code.",
+    "test": "#include \"TargetFence.h\"\n#include <cassert>\nusing namespace demoncore::bots;\nint main(){assert(sameTarget(1,1,0,0,1,1,true));assert(!sameTarget(0,0,0,0,1,1,true));assert(!sameTarget(1,2,0,0,1,1,true));assert(!sameTarget(1,1,0,1,1,1,true));assert(!sameTarget(1,1,0,0,1,2,true));assert(!sameTarget(1,1,0,0,0,0,true));assert(!sameTarget(1,1,0,0,1,1,false));}"
+  },
+  {
+    "id": "A008",
+    "agent": "Titan",
+    "model": "glm-5.3",
+    "file": "ports/living-world/SpawnBudget.h",
+    "priority": 1,
+    "depends": [
+      "A002"
+    ],
+    "reports": [
+      "DC-D10"
+    ],
+    "spec": "Original standalone C++17 namespace demoncore::living, inline std::uint32_t spawnAllowance(std::uint32_t live,std::uint32_t limit,std::uint32_t requested,std::uint32_t tickBudget). Return min(requested,tickBudget,limit-live) if live<limit, else 0. No I/O or donor code.",
+    "test": "#include \"SpawnBudget.h\"\n#include <cassert>\n#include <limits>\nusing namespace demoncore::living;\nint main(){assert(spawnAllowance(5,10,8,3)==3);assert(spawnAllowance(9,10,8,3)==1);assert(spawnAllowance(10,10,8,3)==0);assert(spawnAllowance(11,10,8,3)==0);assert(spawnAllowance(0,10,0,3)==0);assert(spawnAllowance(0,10,8,0)==0);auto m=std::numeric_limits<std::uint32_t>::max();assert(spawnAllowance(m-1,m,m,m)==1);}"
+  }
+]
