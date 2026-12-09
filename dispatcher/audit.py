@@ -19,6 +19,7 @@ EVIDENCE = {"D01":[["DemonCore-Legion/DemonCore","src/server/game/Scripting/Scri
 EVIDENCE["D03"]=[["slash0x/DestinyCore","src/server/game/Scripting/ScriptMgr.h","998e6c1d8ef079cca45de7fe665da2f9c56231ea"]]
 EVIDENCE["D11"]=[["ZhengPeiRu21/mod-individual-progression","src/IndividualProgression.cpp","865560587f0ebb202c4d73852f68358a3f398aeb"]]
 EVIDENCE["D10"].append(["vrzgames/mod-playerbots-city-life","src/mod_playerbots_city_life.cpp","84d531cdbf1c0808f83fc955d72a350bf079ef04"])
+EVIDENCE["D10"].append(["Hisha/mod-living-world","src/core/CalendarManager.cpp","c83b37e3ecb3ea3a0b90dab7ed7d65747b9a4f2a"])
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs): return None
