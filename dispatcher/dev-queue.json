@@ -35,7 +35,7 @@
       "reports": [
         "DC-D02"
       ],
-      "state": "ready"
+      "state": "draft_or_merged"
     },
     {
       "depends": [],
@@ -86,12 +86,6 @@
   ],
   "triage": [
     {
-      "key": "ci:48389959515",
-      "priority": 0,
-      "reason": "inspect failed trusted CI; no automatic infrastructure patch",
-      "sha": "228bd62ea6aa9a110b53dbbd7b9d49e0ddcfa2dc"
-    },
-    {
       "key": "ci:48395646814",
       "priority": 0,
       "reason": "inspect failed trusted CI; no automatic infrastructure patch",
@@ -123,6 +117,11 @@
     },
     {
       "key": "report:DC-D01",
+      "priority": 1,
+      "reason": "review findings and establish a fixed acceptance contract"
+    },
+    {
+      "key": "report:DC-D12",
       "priority": 1,
       "reason": "review findings and establish a fixed acceptance contract"
     }
