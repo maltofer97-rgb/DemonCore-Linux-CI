@@ -1,0 +1,13 @@
+"""Copy reviewed portable module to an exact, clean upstream checkout; no builds or network."""
+import pathlib, shutil, subprocess, sys
+root=pathlib.Path(sys.argv[1]).resolve()
+assert subprocess.check_output(["git","-C",str(root),"rev-parse","HEAD"],text=True).strip()=="4cf91b4806e285ab14d3053de13282783addf01f"
+target=root/"modules/mod-living-world"
+assert not target.exists(), "Refusing to overwrite existing module"
+src=pathlib.Path(__file__).resolve().parent
+(target/"src").mkdir(parents=True)
+(target/"conf").mkdir()
+for name in ("RuntimeSignals.h","LivingWorldLifecycle.h","mod_living_world.cpp"):
+    shutil.copyfile(src/name,target/"src"/name)
+shutil.copyfile(src/"living_world.conf.dist",target/"conf/living_world.conf.dist")
+shutil.copyfile(src/"LICENSE.LivingWorld",target/"LICENSE.LivingWorld")
