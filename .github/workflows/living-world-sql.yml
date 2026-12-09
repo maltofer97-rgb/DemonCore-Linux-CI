@@ -2,7 +2,7 @@ name: Living World SQL transaction tests
 on:
   push:
     branches: ['integration/living-world-signals']
-    paths: ['ports/living-world/sql/**', 'ports/living-world/test_sql.py', '.github/workflows/living-world-sql.yml']
+    paths: ['ports/living-world/sql/**', 'ports/living-world/test_sql.py', 'ports/living-world/EventStatements.h', 'ports/living-world/emit_event_statements.cpp', '.github/workflows/living-world-sql.yml']
 permissions:
   contents: read
 concurrency:
@@ -30,4 +30,7 @@ jobs:
       - name: Test native MariaDB transactions
         env:
           DB_CONTAINER: ${{ job.services.db.id }}
-        run: python3 ports/living-world/test_sql.py
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic ports/living-world/emit_event_statements.cpp -o "$RUNNER_TEMP/sql-emitter"
+          export SQL_EMITTER="$RUNNER_TEMP/sql-emitter"
+          python3 ports/living-world/test_sql.py
