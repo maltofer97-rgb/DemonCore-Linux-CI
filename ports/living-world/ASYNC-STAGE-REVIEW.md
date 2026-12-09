@@ -1,0 +1,13 @@
+# Native asynchronous storage and stage fencing (draft)
+
+Pinned DemonCore core: 4cf91b4806e285ab14d3053de13282783addf01f.
+Inspected DatabaseEnv.h, DatabaseWorkerPool.h, QueryCallback.h/.cpp, Transaction.h and MySQLConnection.cpp (blob bfd7fc1668acf605549e599c0bab2011f6c17796). The text-query implementation does not visibly drain every stored-procedure result; do not send CALL on this pooled path. Use ordinary SQL statements in a native asynchronous transaction, poll callbacks from WorldScript, and keep only one operation outstanding. A completed transaction is not proof that a CAS affected a row. Future stage consumers must reread committed state. Shutdown can leave an already submitted transaction committing, so every DB operation must be replay-safe.
+
+The updated schema is for fresh draft test databases only; it is not an upgrade script for already applied schema. Stage count is snapshotted at admission. Start/advance/fail use expected stage and revision and terminal state guards. A unique stage-start record is written atomically with the transition by a database trigger. No NPC spawning, rewards, combat, or external effects are executed. Stage transitions are tested database operations; no world consumer invokes them yet. DatabaseEnabled remains off by default. Polling one schedule and one pending row in alternation is conservative; catch-up settings and throughput must be validated before enabling a live world. Read failures and empty result sets are not distinguishable through this adapter yet. No production schema or database was touched.
+
+## Donor evidence (2026-12-09)
+- mod-playerbots/mod-playerbots: src/Util/ThreatHelpers.cpp blob 7bdffef3076861f0701cadf686954c1d09497458 and matching header 432aba9e0cbd3448734ad280fa81b9167deedb99 both explicitly allow GPLv2 or later. Function relies on threat manager, group and owner lifetime; do not port without checking Legion threat API, null callers, object lifetime, and non-ASCII names.
+- vrzgames/mod-playerbots-city-life: src/mod_playerbots_city_life.cpp blob 84d531cdbf1c0808f83fc955d72a350bf079ef04, SPDX GPL-2.0-or-later. Source registers AzerothCore-specific world/player hook enumerators, reserves custom bots from trade/mail/LFG/PvP, and performs recovery on login even when disabled. Legion hook signatures and all called manager dependencies must be independently checked. Preserve reservation and recovery semantics; no direct copy.
+- Humanlike Playerbots: Phantom DC-D06 report based on playstyle documentation only; dependency on mod-ollama-chat schema and unresolved license remain blockers. Independent bounded seeded activity-choice design is recommended without donor code or paid inference.
+ 
+No new donor source was copied into the game module in this revision.
