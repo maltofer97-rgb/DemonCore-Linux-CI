@@ -87,6 +87,8 @@ jobs:
           if-no-files-found: error
   test:
     needs: [reserve, propose]
+    outputs:
+      failed: ${{ steps.test.outputs.failed }}
     if: github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 8
@@ -104,10 +106,16 @@ jobs:
           path: ${{ runner.temp }}/demoncore-dev
       - run: SANDBOX_DIR="$RUNNER_TEMP/component-test" python3 dispatcher/develop.py prepare
       - name: Compile and run in isolated container, no credentials or network
+        id: test
         run: |
           SANDBOX_DIR="$RUNNER_TEMP/component-test"
           docker pull gcc:14
+          set +e
           timeout 120 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 64 --memory 768m --cpus 1 --user 65534:65534 --mount "type=bind,src=$SANDBOX_DIR,dst=/input,readonly" --tmpfs /tmp:rw,exec,nosuid,nodev,size=128m gcc:14 sh -ec 'g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all /input/test.cpp -o /tmp/test && /tmp/test'
+          rc=$?
+          set -e
+          if [ "$rc" -eq 1 ] || [ "$rc" -eq 134 ]; then echo 'failed=true' >> "$GITHUB_OUTPUT"; fi
+          exit "$rc"
   review:
     needs: [reserve, test]
     outputs:
@@ -182,6 +190,7 @@ jobs:
       REVIEW_RESULT: ${{ needs.review.result }}
       PUBLISH_RESULT: ${{ needs.publish.result }}
       REVIEW_REJECTED: ${{ needs.review.outputs.rejected }}
+      TEST_FAILED: ${{ needs.test.outputs.failed }}
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
@@ -195,6 +204,7 @@ jobs:
           m=json.loads(p.read_text())
           assert m["run"]==os.environ["GITHUB_RUN_ID"]
           m.update({k:os.environ[k.upper()+"_RESULT"] for k in ("propose","test","review","publish")})
+          if os.environ["TEST_FAILED"]=="true": m["failure_kind"]="test_failure"
           if os.environ["REVIEW_REJECTED"]=="true": m["failure_kind"]="sentinel_reject"
           m["state"]="draft_published" if m["publish"]=="success" else "stopped"
           p.write_text(json.dumps(m,indent=2))
