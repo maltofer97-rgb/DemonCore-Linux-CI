@@ -36,11 +36,28 @@ CREATE TABLE lw_event_instance (
     revision BIGINT UNSIGNED NOT NULL DEFAULT 0,
     CHECK (stage_count BETWEEN 1 AND 64),
     CHECK (stage <= stage_count),
+    CHECK ((phase='pending' AND stage=0 AND revision=0) OR (phase IN ('running','failed') AND stage>=1 AND revision>=1) OR (phase='completed' AND stage=stage_count AND revision>=1)),
     PRIMARY KEY(event_id,due_at),
     FOREIGN KEY(event_id,due_at) REFERENCES lw_event_outbox(event_id,due_at)
 ) ENGINE=InnoDB;
 
+CREATE TABLE lw_invasion_stage_start (
+    event_id INT UNSIGNED NOT NULL,
+    due_at BIGINT UNSIGNED NOT NULL,
+    stage INT UNSIGNED NOT NULL,
+    revision BIGINT UNSIGNED NOT NULL,
+    PRIMARY KEY(event_id,due_at,stage),
+    FOREIGN KEY(event_id,due_at) REFERENCES lw_event_instance(event_id,due_at)
+) ENGINE=InnoDB;
+
 DELIMITER //
+CREATE TRIGGER lw_stage_start AFTER UPDATE ON lw_event_instance FOR EACH ROW
+BEGIN
+    IF NEW.phase='running' AND (OLD.phase='pending' OR NEW.stage<>OLD.stage) THEN
+        INSERT INTO lw_invasion_stage_start(event_id,due_at,stage,revision)
+          VALUES(NEW.event_id,NEW.due_at,NEW.stage,NEW.revision);
+    END IF;
+END//
 CREATE PROCEDURE lw_admit_event(IN p_event INT UNSIGNED, IN p_now BIGINT UNSIGNED)
 SQL SECURITY INVOKER
 proc: BEGIN
