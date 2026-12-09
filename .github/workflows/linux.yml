@@ -1,0 +1,108 @@
+name: DemonCore Linux build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/linux.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demoncore-linux-audit
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      CORE_SHA: 4cf91b4806e285ab14d3053de13282783addf01f
+      BOTS_SHA: ab4f4b182a27a2720d23e7ae89fae5ede53a9296
+    steps:
+      - name: Install dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/logs"
+          exec > >(tee "$GITHUB_WORKSPACE/logs/dependencies.log") 2>&1
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build git ca-certificates pkg-config \
+            libboost-all-dev libssl-dev libmysqlclient-dev mysql-client \
+            zlib1g-dev libbz2-dev libreadline-dev libncurses-dev libicu-dev
+          gcc --version
+          cmake --version
+          mysql_config --version
+          openssl version
+          dpkg-query -W 'libboost*' 'libssl-dev' 'libmysqlclient-dev'
+          df -h "$GITHUB_WORKSPACE"
+          free -h
+      - name: Fetch exact public revisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          exec > >(tee "$GITHUB_WORKSPACE/logs/source.log") 2>&1
+          fetch_revision() {
+            local url="$1" sha="$2" dir="$3"
+            test ! -e "$dir"
+            mkdir -p "$dir"
+            git -C "$dir" init -q
+            git -C "$dir" remote add origin "$url"
+            git -C "$dir" fetch --depth=1 origin "$sha"
+            git -C "$dir" checkout --detach FETCH_HEAD
+            test "$(git -C "$dir" rev-parse HEAD)" = "$sha"
+            git -C "$dir" submodule update --init --recursive --depth=1
+          }
+          fetch_revision https://github.com/DemonCore-Legion/DemonCore.git "$CORE_SHA" core
+          fetch_revision https://github.com/DemonCore-Legion/DemonCore-Playerbots.git "$BOTS_SHA" core/modules/mod-playerbots
+          test -f core/modules/mod-playerbots/src/mod_playerbots_loader.cpp
+          printf 'DemonCore=%s\nPlayerbots=%s\n' "$CORE_SHA" "$BOTS_SHA" > logs/revisions.txt
+          git -C core status --short
+      - name: Configure Linux Release with Playerbots
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S core -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DSERVERS=ON -DTOOLS=OFF -DMODULES=ON \
+            -DSCRIPTS=static -DSCRIPTS_MOD_PLAYERBOTS=static \
+            -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/install" \
+            2>&1 | tee logs/configure.log
+          grep -E 'SCRIPTS_MOD_PLAYERBOTS|MYSQL_|Boost_DIR|OPENSSL_' build/CMakeCache.txt > logs/cmake-selected.txt
+          grep -Fx 'SCRIPTS_MOD_PLAYERBOTS:STRING=static' build/CMakeCache.txt
+          grep -F 'mod_playerbots_loader.cpp' build/build.ninja > /dev/null
+      - name: Compile both servers
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake --build build --parallel 3 2>&1 | tee logs/compile.log
+      - name: Install and verify binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake --install build 2>&1 | tee logs/install.log
+          for binary in worldserver bnetserver; do
+            path=$(find install -type f -name "$binary" -print -quit)
+            test -n "$path" && test -x "$path"
+            file "$path" | tee -a logs/binaries.log
+            sha256sum "$path" | tee -a logs/binaries.log
+            ldd "$path" | tee -a logs/binaries.log
+          done
+          if grep -q 'not found' logs/binaries.log; then exit 1; fi
+          find install -name 'playerbots.conf.dist' -print | tee logs/module-config.log
+          test -s logs/module-config.log
+      - name: Retain diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: demoncore-linux-diagnostics
+          path: |
+            logs/
+            build/CMakeCache.txt
+            build/CMakeFiles/CMakeConfigureLog.yaml
+          if-no-files-found: warn
+          retention-days: 3
+          compression-level: 6
