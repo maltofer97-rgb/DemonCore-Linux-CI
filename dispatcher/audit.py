@@ -8,6 +8,7 @@ import re
 import subprocess
 import tempfile
 import urllib.request
+import urllib.error
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ROLES = {"Titan": ("glm-5.3",25), "Phantom": ("deepseek-v4.1-flash",35), "Atlas": ("mimo-v2.6-flash",20), "Sentinel": ("minimax-m3",15)}
@@ -15,6 +16,10 @@ CORE = "4cf91b4806e285ab14d3053de13282783addf01f"
 BOTS = "ab4f4b182a27a2720d23e7ae89fae5ede53a9296"
 import base64
 EVIDENCE = {"D01":[["DemonCore-Legion/DemonCore","src/server/game/Scripting/ScriptMgr.h","05e09270b4d68a6cac45a4e24331206ef6115c36"],["DemonCore-Legion/DemonCore","src/server/scripts/Custom/custom_script_loader.cpp","1042ef1bb222293cf8523e91f8e83cb9120867cc"],["DemonCore-Legion/DemonCore-Playerbots","src/mod_playerbots_loader.cpp","a594d379dbd739a90f0564d22d06610a0bffa7bd"]],"D02":[["Hisha/mod-living-world","src/core/RuntimeSignalManager.cpp","28d80376f242f58f68037ae6d3ec4cc413cab04c"],["Hisha/mod-living-world","src/invasions/InvasionRuntime.h","4fd89c9a561075436df1e27aaa6811ba2b00adf9"]],"D05":[["mod-playerbots/mod-playerbots","src/Util/ThreatHelpers.h","432aba9e0cbd3448734ad280fa81b9167deedb99"],["DemonCore-Legion/DemonCore-Playerbots","src/mod_playerbots_loader.cpp","a594d379dbd739a90f0564d22d06610a0bffa7bd"]],"D06":[["youp211/azerothcore-humanlike-playerbots","docs/internals/09-playstyles.md","003de1e2228a5878a707d1507194903f58832772"]],"D09":[["electrobutterfly/mod-playerbots-auctioneer","README.md","43ef3c045c69ce70b594324421a97f73ab4b3c92"]],"D10":[["Hisha/mod-living-world","docs/Calendar.md","5b181431a80411e43d35dce9be20daf04f287318"],["Hisha/mod-living-world","src/core/CalendarManager.h","52a701d820304bf3426c02c60ac2434cedd75d16"]],"D12":[["Hisha/mod-living-world","LICENSE","7e29268092e49279dc423dd1f5122690be4d8cf7"],["mod-playerbots/mod-playerbots","src/Util/ThreatHelpers.h","432aba9e0cbd3448734ad280fa81b9167deedb99"]]}
+EVIDENCE["D03"]=[["slash0x/DestinyCore","src/server/game/Scripting/ScriptMgr.h","998e6c1d8ef079cca45de7fe665da2f9c56231ea"]]
+EVIDENCE["D11"]=[["ZhengPeiRu21/mod-individual-progression","src/IndividualProgression.cpp","865560587f0ebb202c4d73852f68358a3f398aeb"]]
+EVIDENCE["D10"].append(["vrzgames/mod-playerbots-city-life","src/mod_playerbots_city_life.cpp","84d531cdbf1c0808f83fc955d72a350bf079ef04"])
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs): return None
 
@@ -27,10 +32,18 @@ def get(url,headers,timeout=25):
 
 def sources(entries):
     parts=[]
+    cached={(r["repo"],r["path"],r["sha"]):r["content"] for r in json.loads((ROOT/"dispatcher/evidence.json").read_text())}
     for repo,path,sha in entries:
         print("Fetch verified blob:",repo,path,flush=True)
-        data=get(f"https://api.github.com/repos/{repo}/git/blobs/{sha}",{"Accept":"application/vnd.github+json","User-Agent":"DemonCore-Dispatcher/0.2"})
-        raw=base64.b64decode(data["content"])
+        if (repo,path,sha) in cached:
+            raw=cached[(repo,path,sha)].encode("utf-8")
+        else:
+            try:
+                data=get(f"https://api.github.com/repos/{repo}/git/blobs/{sha}",{"Accept":"application/vnd.github+json","User-Agent":"DemonCore-Dispatcher/0.2"})
+                raw=base64.b64decode(data["content"])
+            except urllib.error.HTTPError as exc:
+                print("Source HTTP status",exc.code,flush=True)
+                raise
         if hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()!=sha:
             raise RuntimeError("Blob digest mismatch")
         lines=raw.decode("utf-8").splitlines()
@@ -48,7 +61,7 @@ def main():
     for t in sorted(tasks,key=lambda t:(t["priority"],t["id"])):
         if not re.fullmatch(r"DC-D[0-9]{2}",t["id"]) or t["agent"] not in ROLES: raise SystemExit("Invalid task")
         entries=EVIDENCE.get(t["id"][3:],[])
-        batch=hashlib.sha256(("v2:"+json.dumps(t,sort_keys=True)+json.dumps(entries)).encode()).hexdigest()[:24]
+        batch=hashlib.sha256((("v2-source-repair:" if t["id"]=="DC-D01" else "v2:")+json.dumps(t,sort_keys=True)+json.dumps(entries)).encode()).hexdigest()[:24]
         if entries and not (state/"dispatcher/results"/batch/"manifest.json").exists():
             selected=(t,entries,batch);break
     if selected is None:
