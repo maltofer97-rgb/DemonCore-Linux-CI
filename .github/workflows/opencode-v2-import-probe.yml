@@ -1,0 +1,48 @@
+name: OpenCode V2 synthetic import probe
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/opencode-v2-import-probe.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Install pinned CLI
+        run: npm install -g @opencode/cli@2.5.0
+      - name: Test synthetic local import
+        run: |
+          set -eu
+          umask 077
+          root="$(mktemp -d)"
+          trap 'rm -rf "$root"' EXIT
+          mkdir -p "$root"/{data,config,cache,state,work}
+          export XDG_DATA_HOME="$root/data"
+          export XDG_CONFIG_HOME="$root/config"
+          export XDG_CACHE_HOME="$root/cache"
+          export XDG_STATE_HOME="$root/state"
+          cd "$root/work"
+          timeout 60s opencode auth list --standalone --format json </dev/null > "$root/before.json"
+          cat > "$root/fixture.json" <<'JSON'
+          [{"id":"cred_demoncore_fixture","integrationID":"opencode","label":"Synthetic CI fixture","active":true,"value":{"type":"key","key":"public-test-value-not-a-real-key"}}]
+          JSON
+          timeout 60s opencode auth import --standalone < "$root/fixture.json"
+          timeout 60s opencode auth list --standalone --format json </dev/null > "$root/after.json"
+          python3 - "$root" <<'PY'
+          import json,sys,pathlib
+          root=pathlib.Path(sys.argv[1])
+          def connections(stage):
+              rows=json.loads((root/(stage+".json")).read_text())
+              return [c for r in rows if r.get("id")=="opencode" for c in r.get("connections",[]) if c.get("type")=="credential"]
+          before=connections("before")
+          after=connections("after")
+          print("Baseline stored OpenCode entries:",len(before))
+          print("After import stored OpenCode entries:",len(after))
+          if before or len(after)!=1 or after[0].get("label")!="Synthetic CI fixture":
+              raise SystemExit("Synthetic import recognition not confirmed")
+          print("Synthetic credential recognized locally; remote entitlement not tested")
+          PY
