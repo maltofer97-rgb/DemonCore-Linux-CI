@@ -1,0 +1,33 @@
+name: Living World SQL transaction tests
+on:
+  push:
+    branches: ['integration/living-world-signals']
+    paths: ['ports/living-world/sql/**', 'ports/living-world/test_sql.py', '.github/workflows/living-world-sql.yml']
+permissions:
+  contents: read
+concurrency:
+  group: living-world-sql-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      db:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: ci-fixture-only
+          MARIADB_DATABASE: livingworld
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - name: Test native MariaDB transactions
+        env:
+          DB_CONTAINER: ${{ job.services.db.id }}
+        run: python3 ports/living-world/test_sql.py
