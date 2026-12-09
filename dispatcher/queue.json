@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "tasks": [
+    {
+      "id": "DC-001",
+      "agent": "Titan",
+      "status": "pending",
+      "task": "Audit pinned DemonCore C++ source for reproducible Linux security and stability defects."
+    },
+    {
+      "id": "DC-002",
+      "agent": "Phantom",
+      "status": "pending",
+      "task": "Audit pinned Playerbots integration for crashes and lifecycle defects."
+    },
+    {
+      "id": "DC-003",
+      "agent": "Atlas",
+      "status": "pending",
+      "task": "Audit SQL migrations and game content consistency."
+    },
+    {
+      "id": "DC-004",
+      "agent": "Sentinel",
+      "status": "pending",
+      "task": "Independently validate findings and proposed regression tests."
+    }
+  ]
+}
