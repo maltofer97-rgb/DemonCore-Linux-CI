@@ -1,4 +1,5 @@
 {
+  "publication_blocked": true,
   "tasks": [
     {
       "depends": [],
@@ -14,7 +15,7 @@
       "id": "A002",
       "priority": 0,
       "reports": [],
-      "state": "ready"
+      "state": "reserved_or_blocked"
     },
     {
       "depends": [],
@@ -22,7 +23,7 @@
       "id": "A003",
       "priority": 0,
       "reports": [],
-      "state": "ready"
+      "state": "waiting_publication"
     },
     {
       "depends": [
@@ -44,7 +45,7 @@
       "reports": [
         "DC-D05"
       ],
-      "state": "ready"
+      "state": "waiting_publication"
     },
     {
       "depends": [
@@ -56,7 +57,7 @@
       "reports": [
         "DC-D06"
       ],
-      "state": "ready"
+      "state": "waiting_publication"
     },
     {
       "depends": [
@@ -113,6 +114,17 @@
       "priority": 0,
       "reason": "inspect failed trusted CI; no automatic infrastructure patch",
       "sha": "ec9a1e2581937718c090c5ff05936524d4f8b00d"
+    },
+    {
+      "key": "ci:48396946817",
+      "priority": 0,
+      "reason": "inspect failed trusted CI; no automatic infrastructure patch",
+      "sha": "f466d037768cdd7c6c01fb40f056eec0c36c8c4b"
+    },
+    {
+      "key": "publish:A002",
+      "priority": 0,
+      "reason": "approved candidate publication failed; recover branch without inference"
     },
     {
       "key": "report:DC-D01",
