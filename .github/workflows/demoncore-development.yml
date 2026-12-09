@@ -1,0 +1,187 @@
+name: DemonCore autonomous development
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '43 * * * *'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/demoncore-development.yml']
+permissions:
+  contents: read
+concurrency:
+  group: demoncore-go
+  cancel-in-progress: false
+env:
+  DEV_OUT: ${{ runner.temp }}/demoncore-dev
+jobs:
+  reserve:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      task: ${{ steps.reserve.outputs.task }}
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: dispatcher-state
+          path: state
+      - name: Reserve task before any inference
+        id: reserve
+        env:
+          STATE_DIR: ${{ github.workspace }}/state
+        run: |
+          python3 dispatcher/develop.py reserve
+          git -C state config user.name "DemonCore dispatcher"
+          git -C state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C state add -- dispatcher
+          if ! git -C state diff --cached --quiet; then
+            git -C state commit -m "Reserve autonomous development attempt"
+            git -C state push origin HEAD:dispatcher-state
+          fi
+  propose:
+    needs: reserve
+    if: needs.reserve.outputs.task != '' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      DEV_TASK: ${{ needs.reserve.outputs.task }}
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - run: npm install -g @opencode/cli@2.5.0
+      - name: Enforce Go-only and deny tools
+        run: |
+          sudo install -d -m 0755 /etc/opencode
+          sudo tee /etc/opencode/opencode.json >/dev/null <<'JSON'
+          {"model":"opencode-go/glm-5.3","policies":[{"action":"provider.use","resource":"*","effect":"deny"},{"action":"provider.use","resource":"opencode-go","effect":"allow"},{"action":"tool.use","resource":"*","effect":"deny"},{"action":"mcp.use","resource":"*","effect":"deny"},{"action":"plugin.use","resource":"*","effect":"deny"},{"action":"skill.use","resource":"*","effect":"deny"},{"action":"websearch.use","resource":"*","effect":"deny"},{"action":"experimental.server.pair","resource":"*","effect":"deny"}],"permissions":[{"action":"*","resource":"*","effect":"deny"}]}
+          JSON
+      - name: Generate candidate data only
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: python3 dispatcher/develop.py propose
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate
+          path: ${{ runner.temp }}/demoncore-dev/candidate.h
+          retention-days: 3
+          if-no-files-found: error
+  test:
+    needs: [reserve, propose]
+    if: github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    env:
+      DEV_TASK: ${{ needs.reserve.outputs.task }}
+      SANDBOX_DIR: ${{ runner.temp }}/component-test
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: candidate
+          path: ${{ runner.temp }}/demoncore-dev
+      - run: python3 dispatcher/develop.py prepare
+      - name: Compile and run in isolated container, no credentials or network
+        run: |
+          docker pull gcc:14
+          timeout 120 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 64 --memory 768m --cpus 1 --user 65534:65534 --mount "type=bind,src=$SANDBOX_DIR,dst=/input,readonly" --tmpfs /tmp:rw,exec,nosuid,nodev,size=128m gcc:14 sh -ec 'g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all /input/test.cpp -o /tmp/test && /tmp/test'
+  review:
+    needs: [reserve, test]
+    if: github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      DEV_TASK: ${{ needs.reserve.outputs.task }}
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: candidate
+          path: ${{ runner.temp }}/demoncore-dev
+      - run: npm install -g @opencode/cli@2.5.0
+      - name: Enforce Go-only and deny tools
+        run: |
+          sudo install -d -m 0755 /etc/opencode
+          sudo tee /etc/opencode/opencode.json >/dev/null <<'JSON'
+          {"model":"opencode-go/glm-5.3","policies":[{"action":"provider.use","resource":"*","effect":"deny"},{"action":"provider.use","resource":"opencode-go","effect":"allow"},{"action":"tool.use","resource":"*","effect":"deny"},{"action":"mcp.use","resource":"*","effect":"deny"},{"action":"plugin.use","resource":"*","effect":"deny"},{"action":"skill.use","resource":"*","effect":"deny"},{"action":"websearch.use","resource":"*","effect":"deny"},{"action":"experimental.server.pair","resource":"*","effect":"deny"}],"permissions":[{"action":"*","resource":"*","effect":"deny"}]}
+          JSON
+      - name: Independent Sentinel review
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: python3 dispatcher/develop.py review
+  publish:
+    needs: [reserve, test, review]
+    if: github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      DEV_TASK: ${{ needs.reserve.outputs.task }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: candidate
+          path: ${{ runner.temp }}/demoncore-dev
+      - name: Publish only reviewed header as draft
+        run: |
+          set -eu
+          python3 dispatcher/develop.py publish
+          git config user.name "DemonCore dispatcher"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          branch="agents/$DEV_TASK"
+          git switch -c "$branch"
+          git add -- ports
+          git diff --cached --check
+          test "$(git diff --cached --name-only | wc -l)" -eq 1
+          git commit -m "Agent candidate $DEV_TASK"
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --draft --base main --head "$branch" --title "DemonCore agent $DEV_TASK" --body "Autonomous bounded component candidate. Fixed isolated C++17/UBSan tests passed; Sentinel approved. Not integrated with live worldserver. Owner review and merge required."
+  record:
+    needs: [reserve, propose, test, review, publish]
+    if: always() && needs.reserve.result == 'success' && needs.reserve.outputs.task != '' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      DEV_TASK: ${{ needs.reserve.outputs.task }}
+      PROPOSE_RESULT: ${{ needs.propose.result }}
+      TEST_RESULT: ${{ needs.test.result }}
+      REVIEW_RESULT: ${{ needs.review.result }}
+      PUBLISH_RESULT: ${{ needs.publish.result }}
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: dispatcher-state
+      - run: |
+          python3 - <<'PY'
+          import os,json,pathlib,re
+          task=os.environ["DEV_TASK"]
+          assert re.fullmatch(r"A[0-9]{3}",task)
+          p=pathlib.Path("dispatcher/dev-attempts")/(task+".json")
+          m=json.loads(p.read_text())
+          assert m["run"]==os.environ["GITHUB_RUN_ID"]
+          m.update({k:os.environ[k.upper()+"_RESULT"] for k in ("propose","test","review","publish")})
+          m["state"]="draft_published" if m["publish"]=="success" else "stopped"
+          p.write_text(json.dumps(m,indent=2))
+          PY
+          git config user.name "DemonCore dispatcher"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- dispatcher/dev-attempts
+          git commit -m "Record autonomous development outcome"
+          git push origin HEAD:dispatcher-state
