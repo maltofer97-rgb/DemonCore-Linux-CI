@@ -21,3 +21,5 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all ports/living-world/test_lifecycle.cpp -o "$RUNNER_TEMP/lifecycle-test"
           "$RUNNER_TEMP/lifecycle-test"
           python3 -m py_compile ports/living-world/install_overlay.py
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all ports/living-world/test_event_scheduler.cpp -o "$RUNNER_TEMP/scheduler-test"
+          "$RUNNER_TEMP/scheduler-test"
