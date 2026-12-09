@@ -23,7 +23,7 @@
       "id": "A003",
       "priority": 0,
       "reports": [],
-      "state": "ready"
+      "state": "draft_or_merged"
     },
     {
       "depends": [
@@ -69,7 +69,7 @@
       "reports": [
         "DC-D09"
       ],
-      "state": "waiting_evidence"
+      "state": "ready"
     },
     {
       "depends": [
