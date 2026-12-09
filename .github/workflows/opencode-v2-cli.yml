@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Install official V2 CLI
-        run: npm install -g @opencode/cli@latest
+        run: npm install -g @opencode/cli@2.5.0
       - name: Verify installed version
         run: |
           npm list -g @opencode/cli --depth=0
@@ -21,9 +21,9 @@ jobs:
       - name: Discover commands without authentication
         run: |
           opencode --help
-          for cmd in auth login logout; do
-            echo "=== Help: $cmd ==="
-            if ! timeout 15s opencode "$cmd" --help </dev/null; then
-              echo "Help unavailable for $cmd"
-            fi
-          done
+          opencode auth --help
+          opencode auth login --help
+          opencode auth list --help
+          opencode models --help
+          opencode api --help
+          opencode debug --help
