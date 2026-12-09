@@ -27,7 +27,11 @@ jobs:
               req=urllib.request.Request("https://opencode.ai/inference/go/v1/"+path,data=json.dumps(data).encode() if data is not None else None,headers={"Authorization":"Bearer "+os.environ["OPENCODE_API_KEY"],"User-Agent":"DemonCore-Dispatcher/0.1","Accept":"application/json","Content-Type":"application/json"})
               try:
                   with opener.open(req,timeout=60) as r: return json.load(r)
-              except urllib.error.HTTPError as e: raise SystemExit("HTTP "+str(e.code))
+              except urllib.error.HTTPError as e:
+                  raw=e.read(8192).decode("utf-8","replace").lower()
+                  for marker in ("max_tokens","max_completion_tokens","temperature","unsupported","invalid model","model not found","insufficient","quota","balance","reasoning","messages","minimum","stream","anthropic","not supported"):
+                      if marker in raw: print("Diagnostic marker:",marker,flush=True)
+                  raise SystemExit("HTTP "+str(e.code))
           def quota():
               u=call("usage")["usage"]
               for w in ("rolling","weekly","monthly"):
