@@ -6,11 +6,13 @@ CREATE TABLE lw_event_schedule (
     first_at BIGINT UNSIGNED NOT NULL,
     interval_sec BIGINT UNSIGNED NOT NULL,
     catchup_sec BIGINT UNSIGNED NOT NULL,
+    stage_count INT UNSIGNED NOT NULL DEFAULT 1,
     enabled TINYINT UNSIGNED NOT NULL DEFAULT 0,
     last_consumed BIGINT UNSIGNED NULL,
     CHECK (event_id > 0),
     CHECK (interval_sec > 0 AND catchup_sec < interval_sec),
     CHECK (enabled IN (0,1)),
+    CHECK (stage_count BETWEEN 1 AND 64),
     CHECK (last_consumed IS NULL OR last_consumed >= first_at)
 ) ENGINE=InnoDB;
 
@@ -18,6 +20,7 @@ CREATE TABLE lw_event_outbox (
     event_id INT UNSIGNED NOT NULL,
     due_at BIGINT UNSIGNED NOT NULL,
     admitted_at BIGINT UNSIGNED NOT NULL,
+    stage_count INT UNSIGNED NOT NULL DEFAULT 1,
     status ENUM('pending','materialized') NOT NULL DEFAULT 'pending',
     PRIMARY KEY(event_id,due_at),
     KEY lw_pending(status,due_at,event_id),
@@ -28,6 +31,11 @@ CREATE TABLE lw_event_instance (
     event_id INT UNSIGNED NOT NULL,
     due_at BIGINT UNSIGNED NOT NULL,
     stage INT UNSIGNED NOT NULL DEFAULT 0,
+    stage_count INT UNSIGNED NOT NULL DEFAULT 1,
+    phase ENUM('pending','running','completed','failed') NOT NULL DEFAULT 'pending',
+    revision BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    CHECK (stage_count BETWEEN 1 AND 64),
+    CHECK (stage <= stage_count),
     PRIMARY KEY(event_id,due_at),
     FOREIGN KEY(event_id,due_at) REFERENCES lw_event_outbox(event_id,due_at)
 ) ENGINE=InnoDB;
@@ -42,12 +50,13 @@ proc: BEGIN
     DECLARE v_last BIGINT UNSIGNED;
     DECLARE v_due BIGINT UNSIGNED;
     DECLARE v_enabled TINYINT UNSIGNED;
+    DECLARE v_count INT UNSIGNED;
     DECLARE v_found BOOL DEFAULT TRUE;
     DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_found=FALSE;
     DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN ROLLBACK; RESIGNAL; END;
     START TRANSACTION;
-    SELECT first_at,interval_sec,catchup_sec,enabled,last_consumed
-      INTO v_first,v_interval,v_grace,v_enabled,v_last
+    SELECT first_at,interval_sec,catchup_sec,enabled,last_consumed,stage_count
+      INTO v_first,v_interval,v_grace,v_enabled,v_last,v_count
       FROM lw_event_schedule WHERE event_id=p_event FOR UPDATE;
     IF NOT v_found OR p_now IS NULL OR v_enabled<>1 OR p_now<v_first THEN
         ROLLBACK;
@@ -66,8 +75,8 @@ proc: BEGIN
         SELECT 'expired' AS result;
         LEAVE proc;
     END IF;
-    INSERT INTO lw_event_outbox(event_id,due_at,admitted_at)
-        VALUES(p_event,v_due,p_now);
+    INSERT INTO lw_event_outbox(event_id,due_at,admitted_at,stage_count)
+        VALUES(p_event,v_due,p_now,v_count);
     UPDATE lw_event_schedule SET last_consumed=v_due WHERE event_id=p_event;
     COMMIT;
     SELECT 'admitted' AS result;
@@ -83,7 +92,7 @@ proc: BEGIN
     DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_found=FALSE;
     DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN ROLLBACK; RESIGNAL; END;
     START TRANSACTION;
-    SELECT status INTO v_status FROM lw_event_outbox
+    SELECT status,stage_count INTO v_status,v_count FROM lw_event_outbox
       WHERE event_id=p_event AND due_at=p_due FOR UPDATE;
     IF NOT v_found THEN
         ROLLBACK;
@@ -95,7 +104,7 @@ proc: BEGIN
         SELECT 'duplicate' AS result;
         LEAVE proc;
     END IF;
-    INSERT INTO lw_event_instance(event_id,due_at) VALUES(p_event,p_due);
+    INSERT INTO lw_event_instance(event_id,due_at,stage_count) VALUES(p_event,p_due,v_count);
     UPDATE lw_event_outbox SET status='materialized'
       WHERE event_id=p_event AND due_at=p_due;
     COMMIT;
