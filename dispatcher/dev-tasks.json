@@ -1,0 +1,26 @@
+[
+  {
+    "id": "A001",
+    "agent": "Phantom",
+    "model": "deepseek-v4.1-flash",
+    "file": "ports/playerbots/ActivityChoice.h",
+    "spec": "Original standalone C++17 deterministic weighted activity selection, no external LLM or donor code. Implement namespace demoncore::bots, inline int choose(const std::array<std::uint32_t,8>& weights, const std::array<bool,8>& available, std::uint64_t ticket). Sum only available weights in uint64; if total zero return -1; select first index whose cumulative eligible weight exceeds ticket modulo total. No heap allocation or I/O.",
+    "test": "#include \"ActivityChoice.h\"\n#include <cassert>\n#include <limits>\nusing namespace demoncore::bots;\nint main(){std::array<std::uint32_t,8> w{2,3,0,5,0,0,0,0};std::array<bool,8> a{true,false,true,true,true,true,true,true};\nassert(choose(w,a,0)==0);assert(choose(w,a,1)==0);assert(choose(w,a,2)==3);assert(choose(w,a,6)==3);assert(choose(w,a,7)==0);\na.fill(false);assert(choose(w,a,99)==-1);a.fill(true);w.fill(0);assert(choose(w,a,0)==-1);\nw[0]=w[1]=std::numeric_limits<std::uint32_t>::max();assert(choose(w,a,4294967295ULL)==1);assert(choose(w,a,8589934590ULL)==0);\nfor(unsigned i=0;i<100;++i)assert(choose(w,a,i)==0);\n}"
+  },
+  {
+    "id": "A002",
+    "agent": "Titan",
+    "model": "glm-5.3",
+    "file": "ports/living-world/OccurrenceIdentity.h",
+    "spec": "Original C++17 value type namespace demoncore::living; struct OccurrenceIdentity { std::uint32_t eventId; std::uint64_t dueAt; std::uint32_t stage; std::uint32_t slot; }; inline bool valid(const OccurrenceIdentity&) returns true iff eventId>0, stage 1..64, slot 1..128, dueAt may be zero. inline bool operator==(const OccurrenceIdentity&,const OccurrenceIdentity&) compares all fields; inline bool operator<(...) lexicographic eventId,dueAt,stage,slot. No external dependencies or I/O.",
+    "test": "#include \"OccurrenceIdentity.h\"\n#include <cassert>\nusing namespace demoncore::living;\nint main(){OccurrenceIdentity a{1,0,1,1}, b{1,0,1,2}, c{1,1,1,1};\nassert(valid(a));assert(a==a);assert(!(a==b));assert(a<b&&b<c);assert(!(a<a));\nassert(!valid({0,0,1,1}));assert(!valid({1,0,0,1}));assert(!valid({1,0,65,1}));assert(!valid({1,0,1,0}));assert(!valid({1,0,1,129}));assert(valid({1,0,64,128}));}"
+  },
+  {
+    "id": "A003",
+    "agent": "Atlas",
+    "model": "mimo-v2.6-flash",
+    "file": "ports/economy/PriceBounds.h",
+    "spec": "Original C++17 namespace demoncore::economy, inline std::uint64_t boundedPrice(std::uint64_t base,std::int32_t adjustmentBps,std::uint64_t floor,std::uint64_t ceiling). If floor>ceiling return 0. Clamp adjustment to [-5000,5000] basis points. Compute floor(base*(10000+adjustment)/10000) without unsigned overflow, saturating at UINT64_MAX, then clamp to [floor,ceiling]. No floating point, I/O, or compiler extensions.",
+    "test": "#include \"PriceBounds.h\"\n#include <cassert>\n#include <limits>\nusing namespace demoncore::economy;\nint main(){auto m=std::numeric_limits<std::uint64_t>::max();assert(boundedPrice(100,5000,0,1000)==150);assert(boundedPrice(100,-5000,0,1000)==50);assert(boundedPrice(101,-5000,0,1000)==50);assert(boundedPrice(100,9000,0,120)==120);assert(boundedPrice(100,-9000,80,1000)==80);assert(boundedPrice(m,5000,0,m)==m);assert(boundedPrice(m,-5000,0,m)==m/2);assert(boundedPrice(0,0,1,5)==1);assert(boundedPrice(10,0,5,4)==0);}"
+  }
+]
