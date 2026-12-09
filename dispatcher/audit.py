@@ -32,11 +32,16 @@ def get(url,headers,timeout=25):
 
 def sources(entries):
     parts=[]
-    cached={(r["repo"],r["path"],r["sha"]):r["content"] for r in json.loads((ROOT/"dispatcher/evidence.json").read_text())}
+    pinned={(r["repo"],r["path"],r["sha"]):r["ref"] for r in json.loads((ROOT/"dispatcher/evidence.json").read_text()) if re.fullmatch(r"[0-9a-f]{40}",r["ref"])}
     for repo,path,sha in entries:
         print("Fetch verified blob:",repo,path,flush=True)
-        if (repo,path,sha) in cached:
-            raw=cached[(repo,path,sha)].encode("utf-8")
+        if (repo,path,sha) in pinned:
+            rev=pinned[(repo,path,sha)]
+            url=f"https://raw.githubusercontent.com/{repo}/{rev}/{path}"
+            request=urllib.request.Request(url,headers={"User-Agent":"DemonCore-Dispatcher/0.2"})
+            with urllib.request.build_opener(NoRedirect()).open(request,timeout=25) as response:
+                raw=response.read(2_000_001)
+            if len(raw)>2_000_000: raise RuntimeError("Source too large")
         else:
             try:
                 data=get(f"https://api.github.com/repos/{repo}/git/blobs/{sha}",{"Accept":"application/vnd.github+json","User-Agent":"DemonCore-Dispatcher/0.2"})
