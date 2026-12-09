@@ -1,0 +1,46 @@
+name: DemonCore Titan smoke
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dispatcher-smoke.yml']
+permissions:
+  contents: read
+concurrency:
+  group: demoncore-go
+  cancel-in-progress: false
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Bounded Titan test
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os,json,urllib.request,urllib.error,math
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          opener=urllib.request.build_opener(NoRedirect())
+          def call(path,data=None):
+              req=urllib.request.Request("https://opencode.ai/inference/go/v1/"+path,data=json.dumps(data).encode() if data is not None else None,headers={"Authorization":"Bearer "+os.environ["OPENCODE_API_KEY"],"User-Agent":"DemonCore-Dispatcher/0.1","Accept":"application/json","Content-Type":"application/json"})
+              try:
+                  with opener.open(req,timeout=60) as r: return json.load(r)
+              except urllib.error.HTTPError as e: raise SystemExit("HTTP "+str(e.code))
+          def quota():
+              u=call("usage")["usage"]
+              for w in ("rolling","weekly","monthly"):
+                  m=u[w]
+                  p=float(m["percent"])
+                  if not math.isfinite(p) or not 0<=p<25 or m["status"]!="ok": raise SystemExit("Quota guard stopped "+w)
+                  print(w,p)
+          quota()
+          r=call("chat/completions",{"model":"glm-5.3","messages":[{"role":"user","content":"Return only the word READY."}],"max_tokens":32,"temperature":0})
+          if not r.get("choices") or not r["choices"][0]["message"].get("content"): raise SystemExit("Empty response")
+          print("Titan response received; content withheld")
+          for k in ("prompt_tokens","completion_tokens","total_tokens"):
+              v=r.get("usage",{}).get(k)
+              if isinstance(v,int): print(k,v)
+          quota()
+          PY
