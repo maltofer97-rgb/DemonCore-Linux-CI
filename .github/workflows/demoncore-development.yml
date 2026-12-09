@@ -11,8 +11,6 @@ permissions:
 concurrency:
   group: demoncore-go
   cancel-in-progress: false
-env:
-  DEV_OUT: ${{ runner.temp }}/demoncore-dev
 jobs:
   reserve:
     if: github.ref == 'refs/heads/main' && github.run_attempt == 1
