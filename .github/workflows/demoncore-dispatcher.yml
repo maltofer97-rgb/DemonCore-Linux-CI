@@ -1,0 +1,105 @@
+name: DemonCore autonomous audit dispatcher
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/demoncore-dispatcher.yml'
+      - 'dispatcher/audit.py'
+      - 'dispatcher/queue.json'
+permissions:
+  contents: read
+concurrency:
+  group: demoncore-go
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    if: github.ref == 'refs/heads/main'
+    outputs:
+      has_report: ${{ steps.execute.outputs.has_report }}
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: dispatcher-state
+          path: state
+          persist-credentials: false
+      - name: Install pinned CLI
+        run: npm install -g @opencode/cli@2.5.0
+      - name: Enforce Go-only and deny tools
+        run: |
+          sudo install -d -m 0755 /etc/opencode
+          sudo tee /etc/opencode/opencode.json >/dev/null <<'JSON'
+          {"model":"opencode-go/glm-5.3","policies":[{"action":"provider.use","resource":"*","effect":"deny"},{"action":"provider.use","resource":"opencode-go","effect":"allow"},{"action":"tool.use","resource":"*","effect":"deny"},{"action":"mcp.use","resource":"*","effect":"deny"},{"action":"plugin.use","resource":"*","effect":"deny"},{"action":"skill.use","resource":"*","effect":"deny"},{"action":"websearch.use","resource":"*","effect":"deny"},{"action":"experimental.server.pair","resource":"*","effect":"deny"}],"permissions":[{"action":"*","resource":"*","effect":"deny"}]}
+          JSON
+      - name: Execute bounded read-only queue
+        id: execute
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          REPORT_DIR: ${{ runner.temp }}/demoncore-reports
+          STATE_DIR: ${{ github.workspace }}/state
+        run: |
+          python3 dispatcher/audit.py
+          if test -f "$REPORT_DIR/manifest.json"; then
+            echo "has_report=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_report=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Retain candidate reports only
+        if: steps.execute.outputs.has_report == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: demoncore-audit-reports
+          path: ${{ runner.temp }}/demoncore-reports/
+          retention-days: 3
+          if-no-files-found: error
+  record:
+    needs: audit
+    if: needs.audit.outputs.has_report == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: dispatcher-state
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: demoncore-audit-reports
+          path: ${{ runner.temp }}/demoncore-reports
+      - name: Record immutable batch result without executing report content
+        env:
+          REPORT_DIR: ${{ runner.temp }}/demoncore-reports
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, os, re, shutil
+          root=pathlib.Path(os.environ["REPORT_DIR"])
+          manifest=json.loads((root/"manifest.json").read_text())
+          batch=manifest["batch"]
+          assert re.fullmatch(r"[0-9a-f]{24}",batch)
+          target=pathlib.Path("dispatcher/results")/batch
+          assert not target.exists()
+          target.mkdir(parents=True)
+          for p in root.iterdir():
+              assert p.is_file() and not p.is_symlink() and p.stat().st_size<100000
+              assert p.name=="manifest.json" or re.fullmatch(r"DC-[0-9]{3,8}\.md",p.name)
+              shutil.copyfile(p,target/p.name)
+          PY
+          git config user.name "DemonCore dispatcher"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- dispatcher/results
+          git commit -m "Record autonomous audit batch"
+          git push origin HEAD:dispatcher-state
+          python3 - <<'PY'
+          import os,json,pathlib
+          m=json.loads((pathlib.Path(os.environ["REPORT_DIR"])/"manifest.json").read_text())
+          if not m["complete"]:
+              raise SystemExit("Audit stopped; state retained; inspect before retry")
+          PY
