@@ -1,0 +1,29 @@
+name: OpenCode V2 CLI discovery
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/opencode-v2-cli.yml'
+permissions:
+  contents: read
+jobs:
+  discovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Install official V2 CLI
+        run: npm install -g @opencode/cli@latest
+      - name: Verify installed version
+        run: |
+          npm list -g @opencode/cli --depth=0
+          opencode --version
+      - name: Discover commands without authentication
+        run: |
+          opencode --help
+          for cmd in auth login logout; do
+            echo "=== Help: $cmd ==="
+            if ! timeout 15s opencode "$cmd" --help </dev/null; then
+              echo "Help unavailable for $cmd"
+            fi
+          done
