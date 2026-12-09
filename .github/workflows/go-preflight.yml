@@ -27,7 +27,7 @@ jobs:
           opener=urllib.request.build_opener(NoRedirect())
           def get(path,auth):
               label=path+(" authenticated" if auth else " public")
-              req=urllib.request.Request("https://opencode.ai/inference/go/v1/"+path,headers={"Authorization":"Bearer "+key} if auth else {})
+              req=urllib.request.Request("https://opencode.ai/inference/go/v1/"+path,headers={"User-Agent":"DemonCore-Dispatcher/0.1","Accept":"application/json",**({"Authorization":"Bearer "+key} if auth else {})})
               try:
                   with opener.open(req,timeout=30) as r: return json.load(r)
               except urllib.error.HTTPError as e:
@@ -35,6 +35,7 @@ jobs:
                   print("content type:",e.headers.get_content_type(),"CF ray present:",bool(e.headers.get("cf-ray")),"CF challenge:",e.headers.get("cf-mitigated")=="challenge","server cloudflare:",e.headers.get("server","").lower()=="cloudflare")
                   try:
                       body=e.read(8192)
+                      print("Cloudflare 1010:",b"error code: 1010" in body.lower())
                       print("HTML:",b"<html" in body.lower() or b"<!doctype html" in body.lower(),"challenge marker:",b"cf-chl" in body.lower(),"access denied marker:",b"access denied" in body.lower())
                       err=json.loads(body).get("error",{})
                       msg=str(err.get("message",""))
