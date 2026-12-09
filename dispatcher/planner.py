@@ -58,7 +58,12 @@ def plan(reports,attempts,published,ci):
             if r["file"] in seen:r["state"]="duplicate"
             seen.add(r["file"])
     triage={r["key"]:r for r in triage}
-    return {"version":1,"tasks":rows,"triage":sorted(triage.values(),key=lambda r:(r["priority"],r["key"]))}
+    # Preserve approved code and stop further generation if publication is blocked.
+    blocked=any(r["key"].startswith("publish:") for r in triage.values())
+    if blocked:
+        for r in rows:
+            if r["state"]=="ready":r["state"]="waiting_publication"
+    return {"version":1,"tasks":rows,"triage":sorted(triage.values(),key=lambda r:(r["priority"],r["key"])),"publication_blocked":blocked}
 def replenish(state):
     result=plan(*inputs(state))
     p=state/"dispatcher/dev-queue.json";p.parent.mkdir(parents=True,exist_ok=True)
