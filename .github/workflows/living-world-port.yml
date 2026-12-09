@@ -18,3 +18,6 @@ jobs:
       - run: |
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all ports/living-world/test_runtime_signals.cpp -o "$RUNNER_TEMP/runtime-signals-test"
           "$RUNNER_TEMP/runtime-signals-test"
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all ports/living-world/test_lifecycle.cpp -o "$RUNNER_TEMP/lifecycle-test"
+          "$RUNNER_TEMP/lifecycle-test"
+          python3 -m py_compile ports/living-world/install_overlay.py
