@@ -1,0 +1,3 @@
+[worldserver]
+# Experimental lifecycle only; no spawns or events. Restart to change.
+LivingWorld.Enabled = 0
