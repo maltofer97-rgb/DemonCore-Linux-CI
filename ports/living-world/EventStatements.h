@@ -11,7 +11,7 @@ inline std::string identity(std::uint32_t id, std::uint64_t due) {
 // Lock via no-op UPDATE; no result sets or stored procedure CALL on pooled connection.
 inline Statements admit(std::uint32_t id,std::uint64_t now) {
     const auto i=std::to_string(id), n=std::to_string(now);
-    const auto due="("+n+"-MOD("+n+"-first_at,interval_sec))";
+    const auto due="("+n+"-MOD(GREATEST("+n+",first_at)-first_at,interval_sec))";
     const auto eligible="event_id="+i+" AND enabled=1 AND interval_sec>0 AND first_at<="+n+
         " AND (last_consumed IS NULL OR last_consumed<"+due+")";
     return {
