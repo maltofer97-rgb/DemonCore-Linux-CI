@@ -2,13 +2,14 @@ name: DemonCore autonomous audit dispatcher
 on:
   workflow_dispatch:
   schedule:
-    - cron: '17 3 * * *'
+    - cron: '17 * * * *'
   push:
     branches: [main]
     paths:
       - '.github/workflows/demoncore-dispatcher.yml'
       - 'dispatcher/audit.py'
       - 'dispatcher/queue.json'
+      - 'dispatcher/donor-backlog.json'
 permissions:
   contents: read
 concurrency:
@@ -17,7 +18,7 @@ concurrency:
 jobs:
   audit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 15
     if: github.ref == 'refs/heads/main'
     outputs:
       has_report: ${{ steps.execute.outputs.has_report }}
@@ -89,7 +90,7 @@ jobs:
           target.mkdir(parents=True)
           for p in root.iterdir():
               assert p.is_file() and not p.is_symlink() and p.stat().st_size<100000
-              assert p.name=="manifest.json" or re.fullmatch(r"DC-[0-9]{3,8}\.md",p.name)
+              assert p.name=="manifest.json" or re.fullmatch(r"DC-D?[0-9]{3,8}\.md",p.name)
               shutil.copyfile(p,target/p.name)
           PY
           git config user.name "DemonCore dispatcher"
