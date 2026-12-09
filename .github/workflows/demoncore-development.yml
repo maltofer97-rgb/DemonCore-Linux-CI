@@ -78,7 +78,6 @@ jobs:
       contents: read
     env:
       DEV_TASK: ${{ needs.reserve.outputs.task }}
-      SANDBOX_DIR: ${{ runner.temp }}/component-test
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
@@ -87,9 +86,10 @@ jobs:
         with:
           name: candidate
           path: ${{ runner.temp }}/demoncore-dev
-      - run: python3 dispatcher/develop.py prepare
+      - run: SANDBOX_DIR="$RUNNER_TEMP/component-test" python3 dispatcher/develop.py prepare
       - name: Compile and run in isolated container, no credentials or network
         run: |
+          SANDBOX_DIR="$RUNNER_TEMP/component-test"
           docker pull gcc:14
           timeout 120 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 64 --memory 768m --cpus 1 --user 65534:65534 --mount "type=bind,src=$SANDBOX_DIR,dst=/input,readonly" --tmpfs /tmp:rw,exec,nosuid,nodev,size=128m gcc:14 sh -ec 'g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all /input/test.cpp -o /tmp/test && /tmp/test'
   review:
