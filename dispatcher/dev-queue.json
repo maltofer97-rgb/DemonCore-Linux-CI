@@ -1,0 +1,124 @@
+{
+  "tasks": [
+    {
+      "depends": [],
+      "file": "ports/playerbots/ActivityChoice.h",
+      "id": "A001",
+      "priority": 0,
+      "reports": [],
+      "state": "draft_or_merged"
+    },
+    {
+      "depends": [],
+      "file": "ports/living-world/OccurrenceIdentity.h",
+      "id": "A002",
+      "priority": 0,
+      "reports": [],
+      "state": "ready"
+    },
+    {
+      "depends": [],
+      "file": "ports/economy/PriceBounds.h",
+      "id": "A003",
+      "priority": 0,
+      "reports": [],
+      "state": "ready"
+    },
+    {
+      "depends": [
+        "A002"
+      ],
+      "file": "ports/living-world/StageFence.h",
+      "id": "A004",
+      "priority": 0,
+      "reports": [
+        "DC-D02"
+      ],
+      "state": "waiting_dependency"
+    },
+    {
+      "depends": [],
+      "file": "ports/playerbots/TargetFence.h",
+      "id": "A007",
+      "priority": 0,
+      "reports": [
+        "DC-D05"
+      ],
+      "state": "ready"
+    },
+    {
+      "depends": [
+        "A001"
+      ],
+      "file": "ports/playerbots/ActivityCooldown.h",
+      "id": "A005",
+      "priority": 1,
+      "reports": [
+        "DC-D06"
+      ],
+      "state": "ready"
+    },
+    {
+      "depends": [
+        "A003"
+      ],
+      "file": "ports/economy/TradeLedger.h",
+      "id": "A006",
+      "priority": 1,
+      "reports": [
+        "DC-D09"
+      ],
+      "state": "waiting_evidence"
+    },
+    {
+      "depends": [
+        "A002"
+      ],
+      "file": "ports/living-world/SpawnBudget.h",
+      "id": "A008",
+      "priority": 1,
+      "reports": [
+        "DC-D10"
+      ],
+      "state": "waiting_evidence"
+    }
+  ],
+  "triage": [
+    {
+      "key": "ci:48389959515",
+      "priority": 0,
+      "reason": "inspect failed trusted CI; no automatic infrastructure patch",
+      "sha": "228bd62ea6aa9a110b53dbbd7b9d49e0ddcfa2dc"
+    },
+    {
+      "key": "ci:48395646814",
+      "priority": 0,
+      "reason": "inspect failed trusted CI; no automatic infrastructure patch",
+      "sha": "de0fed8215a1bbd57ed30162fb9916fe2bd07278"
+    },
+    {
+      "key": "ci:48395704244",
+      "priority": 0,
+      "reason": "inspect failed trusted CI; no automatic infrastructure patch",
+      "sha": "9b62aac8768eb97fe20e32f2c9cfd782f4f5e424"
+    },
+    {
+      "key": "ci:48395707116",
+      "priority": 0,
+      "reason": "inspect failed trusted CI; no automatic infrastructure patch",
+      "sha": "5a4792069cb628223e22e53a3d8b486f3330efa6"
+    },
+    {
+      "key": "ci:48395825236",
+      "priority": 0,
+      "reason": "inspect failed trusted CI; no automatic infrastructure patch",
+      "sha": "ec9a1e2581937718c090c5ff05936524d4f8b00d"
+    },
+    {
+      "key": "report:DC-D01",
+      "priority": 1,
+      "reason": "review findings and establish a fixed acceptance contract"
+    }
+  ],
+  "version": 1
+}
