@@ -24,7 +24,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           def call(path,data=None):
-              req=urllib.request.Request("https://opencode.ai/inference/go/v1/"+path,data=json.dumps(data).encode() if data is not None else None,headers={"Authorization":"Bearer "+os.environ["OPENCODE_API_KEY"],"User-Agent":"DemonCore-Dispatcher/0.1","Accept":"application/json","Content-Type":"application/json"})
+              req=urllib.request.Request(("https://opencode.ai/inference/go/openai/v1/chat/completions" if path=="chat/completions" else "https://opencode.ai/inference/go/v1/"+path),data=json.dumps(data).encode() if data is not None else None,headers={"Authorization":"Bearer "+os.environ["OPENCODE_API_KEY"],"User-Agent":"DemonCore-Dispatcher/0.1","Accept":"application/json","Content-Type":"application/json"})
               try:
                   with opener.open(req,timeout=60) as r: return json.load(r)
               except urllib.error.HTTPError as e:
