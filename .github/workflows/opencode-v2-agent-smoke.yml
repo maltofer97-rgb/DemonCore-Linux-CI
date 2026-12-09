@@ -1,0 +1,97 @@
+name: DemonCore Go agent smoke tests
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/opencode-v2-agent-smoke.yml'
+permissions:
+  contents: read
+concurrency:
+  group: demoncore-go
+  cancel-in-progress: false
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Install pinned CLI
+        run: npm install -g @opencode/cli@2.5.0
+      - name: Enforce Go-only and deny all agent tools at system policy level
+        run: |
+          sudo install -d -m 0755 /etc/opencode
+          sudo tee /etc/opencode/opencode.json >/dev/null <<'JSON'
+          {"model":"opencode-go/glm-5.3","policies":[{"action":"provider.use","resource":"*","effect":"deny"},{"action":"provider.use","resource":"opencode-go","effect":"allow"},{"action":"tool.use","resource":"*","effect":"deny"},{"action":"mcp.use","resource":"*","effect":"deny"},{"action":"plugin.use","resource":"*","effect":"deny"},{"action":"skill.use","resource":"*","effect":"deny"},{"action":"websearch.use","resource":"*","effect":"deny"},{"action":"experimental.server.pair","resource":"*","effect":"deny"}],"permissions":[{"action":"*","resource":"*","effect":"deny"}]}
+          JSON
+      - name: Verify account and execute bounded sequential smoke tests
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os, json, subprocess, tempfile, pathlib, urllib.request, math
+          key = os.environ.get("OPENCODE_API_KEY")
+          if not key:
+              raise SystemExit("Missing configured account credential")
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          req=urllib.request.Request("https://opencode.ai/inference/go/v1/usage",headers={"Authorization":"Bearer "+key,"User-Agent":"DemonCore-Dispatcher/0.1","Accept":"application/json"})
+          def quota():
+              try:
+                  with urllib.request.build_opener(NoRedirect()).open(req,timeout=25) as r:
+                      meters=json.load(r)["usage"]
+                  for window in ("rolling","weekly","monthly"):
+                      meter=meters[window]
+                      pct=float(meter["percent"])
+                      print(window, "quota", pct, flush=True)
+                      if meter["status"]!="ok" or not math.isfinite(pct) or not 0<=pct<20:
+                          raise ValueError("Smoke quota ceiling")
+              except Exception:
+                  raise SystemExit("Go quota gate closed")
+          quota()
+          with tempfile.TemporaryDirectory() as tmp:
+              root=pathlib.Path(tmp)
+              env={k:v for k,v in os.environ.items() if k!="OPENCODE_API_KEY"}
+              for field in ("DATA","CONFIG","CACHE","STATE"):
+                  p=root/field.lower()
+                  p.mkdir()
+                  env["XDG_"+field+"_HOME"]=str(p)
+              work=root/"work"
+              work.mkdir()
+              def cli(args, payload=None):
+                  p=subprocess.run(["opencode",*args,"--standalone"],input=payload or "",text=True,capture_output=True,env=env,cwd=work,timeout=60)
+                  if p.returncode:
+                      raise SystemExit("CLI read-only step failed: "+args[0])
+                  return p.stdout
+              fixture=[{"id":"cred_demoncore_service","integrationID":"opencode","label":"DemonCore service account","active":True,"value":{"type":"key","key":key}}]
+              cli(["auth","import"],json.dumps(fixture))
+              rows=json.loads(cli(["auth","list","--format","json"]))
+              stored=[c for row in rows if row.get("id")=="opencode" for c in row.get("connections",[]) if c.get("type")=="credential" and c.get("label")=="DemonCore service account"]
+              if len(stored)!=1:
+                  raise SystemExit("CLI account recognition failed")
+              print("CLI service account recognized locally")
+              models=set(line.strip() for line in cli(["models"]).splitlines() if line.strip())
+              if not models or any(not line.startswith("opencode-go/") for line in models):
+                  raise SystemExit("Go-only policy not confirmed; inference blocked")
+              expected=["glm-5.3","deepseek-v4.1-flash","mimo-v2.6-flash","minimax-m3"]
+              for model in expected:
+                  print(model, "Go listed" if "opencode-go/"+model in models else "Go not listed")
+              if not all("opencode-go/"+model in models for model in expected):
+                  raise SystemExit("Go-only CLI model catalog not confirmed; no inference")
+              print("Go-only catalog policy confirmed",flush=True)
+              roles=[("Titan","glm-5.3"),("Phantom","deepseek-v4.1-flash"),("Atlas","mimo-v2.6-flash"),("Sentinel","minimax-m3")]
+              for name,model in roles:
+                  quota()
+                  print("Testing",name,model,flush=True)
+                  try:
+                      output=cli(["run","--model","opencode-go/"+model,"--agent","plan","--format","json","Return exactly READY. Do not use tools."])
+                      events=[json.loads(line) for line in output.splitlines() if line.strip()]
+                      if any(e.get("type") in ("error","tool_use") for e in events):
+                          raise SystemExit(name+" returned an error or tool request")
+                      answer="".join(e.get("part",{}).get("text","") for e in events if e.get("type")=="text").strip()
+                      if answer!="READY":
+                          raise SystemExit(name+" response validation failed")
+                  finally:
+                      quota()
+                  print(name,"PASS",flush=True)
+              print("All four Go model smoke tests passed; production dispatcher remains disabled",flush=True)
+          PY
