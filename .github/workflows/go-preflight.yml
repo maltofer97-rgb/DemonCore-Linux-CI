@@ -1,0 +1,39 @@
+name: DemonCore Go preflight
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/go-preflight.yml']
+permissions:
+  contents: read
+concurrency:
+  group: demoncore-go
+  cancel-in-progress: false
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify subscription and model catalog (read only)
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os,json,urllib.request,urllib.error
+          key=os.environ.get("OPENCODE_API_KEY")
+          if not key: raise SystemExit("Missing secret")
+          def get(path):
+              req=urllib.request.Request("https://opencode.ai/inference/go/v1/"+path,headers={"Authorization":"Bearer "+key})
+              try:
+                  with urllib.request.urlopen(req,timeout=30) as r: return json.load(r)
+              except urllib.error.HTTPError as e: raise SystemExit(f"{path}: HTTP {e.code}")
+          u=get("usage")["usage"]
+          for window in ("rolling","weekly","monthly"):
+              m=u[window]
+              print(window, m["status"], int(m["percent"]), m["resetsAt"])
+          catalog=get("models")
+          ids={m["id"] for m in catalog["data"]}
+          for agent,model,share in [("Titan","glm-5.3",25),("Phantom","deepseek-v4.1-flash",35),("Atlas","mimo-v2.6-flash",20),("Sentinel","minimax-m3",15)]:
+              print(agent,model,share,"available" if model in ids else "missing")
+          print("Reserve: 5 percent")
+          PY
