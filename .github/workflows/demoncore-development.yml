@@ -12,7 +12,30 @@ concurrency:
   group: demoncore-go
   cancel-in-progress: false
 jobs:
+  recover:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: dispatcher-state
+          path: state
+          persist-credentials: false
+      - name: Recover reviewed but unpublished candidate
+        env:
+          STATE_DIR: ${{ github.workspace }}/state
+          GH_TOKEN: ${{ github.token }}
+        run: python3 dispatcher/publish_candidate.py recover
   quota:
+    needs: recover
     if: github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 3
@@ -164,19 +187,7 @@ jobs:
           name: candidate
           path: ${{ runner.temp }}/demoncore-dev
       - name: Publish only reviewed header as draft
-        run: |
-          set -eu
-          python3 dispatcher/develop.py publish
-          git config user.name "DemonCore dispatcher"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          branch="agents/$DEV_TASK"
-          git switch -c "$branch"
-          git add -- ports
-          git diff --cached --check
-          test "$(git diff --cached --name-only | wc -l)" -eq 1
-          git commit -m "Agent candidate $DEV_TASK"
-          git push origin "HEAD:refs/heads/$branch"
-          gh pr create --draft --base main --head "$branch" --title "DemonCore agent $DEV_TASK" --body "Autonomous bounded component candidate. Fixed isolated C++17/UBSan tests passed; Sentinel approved. Not integrated with live worldserver. Owner review and merge required."
+        run: python3 dispatcher/publish_candidate.py publish
   record:
     needs: [reserve, propose, test, review, publish]
     if: always() && needs.reserve.result == 'success' && needs.reserve.outputs.task != '' && github.run_attempt == 1
