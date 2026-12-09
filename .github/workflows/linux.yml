@@ -81,6 +81,22 @@ jobs:
           test -f core/modules/mod-playerbots/src/mod_playerbots_loader.cpp
           printf 'DemonCore=%s\nPlayerbots=%s\n' "$CORE_SHA" "$BOTS_SHA" > logs/revisions.txt
           git -C core status --short
+      - name: Apply pinned Linux compatibility fix
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C core rev-parse HEAD)" = "$CORE_SHA"
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("core/src/server/scripts/Draenor/zone_spires_of_arak.cpp")
+          old = b"pkt.SourceRotation = { 0.0f, 0.0f, 0.0f };"
+          new = b"pkt.SourceRotation = Position(0.0f, 0.0f, 0.0f);"
+          data = p.read_bytes()
+          assert data.count(old) == 1, "Unexpected upstream source"
+          p.write_bytes(data.replace(old, new))
+          PY
+          git -C core diff --check
+          git -C core diff -- src/server/scripts/Draenor/zone_spires_of_arak.cpp | tee logs/linux-compat.patch
       - name: Configure Linux Release with Playerbots
         shell: bash
         run: |
