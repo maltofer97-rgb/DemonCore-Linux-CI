@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "project": "DemonCore-Linux-CI",
+  "provider": "https://opencode.ai/inference/go",
+  "inference_enabled": false,
+  "require_extra_usage_disabled": true,
+  "paid_fallback": false,
+  "reserve_percent": 5,
+  "max_parallel_initial": 1,
+  "max_parallel_after_validation": 4,
+  "session_minutes": 30,
+  "agents": [
+    {
+      "name": "Titan",
+      "model": "glm-5.3",
+      "share": 25,
+      "role": "C++ core security"
+    },
+    {
+      "name": "Phantom",
+      "model": "deepseek-v4.1-flash",
+      "share": 35,
+      "role": "Playerbots"
+    },
+    {
+      "name": "Atlas",
+      "model": "mimo-v2.6-flash",
+      "share": 20,
+      "role": "SQL and content"
+    },
+    {
+      "name": "Sentinel",
+      "model": "minimax-m3",
+      "share": 15,
+      "role": "Independent audit"
+    }
+  ],
+  "draft_pr_only": true,
+  "merge_requires_owner": true,
+  "quota_failure": "stop"
+}
