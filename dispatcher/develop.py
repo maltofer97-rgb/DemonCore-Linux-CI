@@ -3,7 +3,7 @@ import json, math, os, pathlib, re, subprocess, tempfile, urllib.request, hashli
 ROOT=pathlib.Path(__file__).resolve().parent.parent
 TASKS=json.loads((ROOT/"dispatcher/dev-tasks.json").read_text())
 MODELS={"Titan":"glm-5.3","Phantom":"deepseek-v4.1-flash","Atlas":"mimo-v2.6-flash","Sentinel":"minimax-m3"}
-OUT=pathlib.Path(os.environ.get("DEV_OUT","/tmp/demoncore-dev"))
+OUT=pathlib.Path(os.environ.get("DEV_OUT",str(pathlib.Path(os.environ.get("RUNNER_TEMP","/tmp"))/"demoncore-dev")))
 def task():
     t=next(t for t in TASKS if t["id"]==os.environ["DEV_TASK"])
     assert re.fullmatch(r"A[0-9]{3}",t["id"]) and MODELS[t["agent"]]==t["model"]
