@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "mode": "proposed integration backlog; not directly consumed by existing four-task executor",
+  "target": "Legion 7.3.5",
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "bots": "ab4f4b182a27a2720d23e7ae89fae5ede53a9296",
+  "limits": {
+    "extra_spend": false,
+    "merge_owner_only": true
+  },
+  "tasks": [
+    {
+      "id": "DC-D01",
+      "agent": "Titan",
+      "priority": "P0",
+      "donors": "DemonCore-Legion/DemonCore; DemonCore-Playerbots",
+      "task": "Check pinned loader, world update thread, map lifetime, shutdown, database API; identify integration seam for signals",
+      "acceptance": "Exact file/line evidence, Linux compile and shutdown regression",
+      "status": "pending",
+      "requires_source_and_license_clearance": true
+    },
+    {
+      "id": "DC-D02",
+      "agent": "Titan",
+      "priority": "P0",
+      "donors": "Hisha/mod-living-world",
+      "task": "Port runtime signal registry; review CalendarManager, InvasionRuntime, validate IDs and bounded memory",
+      "acceptance": "MIT notice, deterministic tests, no duplicate transitions, no runtime activation before hooks validated",
+      "status": "draft_prototype",
+      "requires_source_and_license_clearance": true
+    },
+    {
+      "id": "DC-D03",
+      "agent": "Titan",
+      "priority": "P1",
+      "donors": "slash0x/DestinyCore; normalzero/LegionPlayerBot; trickerer/Trinity-Bots; AshamaneProject/AshamaneCore",
+      "task": "Compare Legion API and NPC lifecycle; identify crash fixes",
+      "acceptance": "Pinned source diff and regression; no blanket cherry-pick",
+      "status": "pending",
+      "requires_source_and_license_clearance": true
+    },
+    {
+      "id": "DC-D04",
+      "agent": "Titan",
+      "priority": "P1",
+      "donors": "AutoBalance; SoloCraft; Frostwolf Legion",
+      "task": "Compare map difficulty scaling and encounter mechanics",
+      "acceptance": "Verified repo/license, test solo/party/raid, no reward duplication",
+      "status": "pending",
+      "requires_source_and_license_clearance": true
+    },
+    {
+      "id": "DC-D05",
+      "agent": "Phantom",
+      "priority": "P0",
+      "donors": "mod-playerbots/mod-playerbots; cmangos/playerbots; celguar/spp-classics-cmangos",
+      "task": "Audit bot scheduling, lifecycle, movement and group formation",
+      "acceptance": "Per-file license and Legion API mapping; tests for logout/map changes",
+      "status": "pending",
+      "requires_source_and_license_clearance": true
+    },
+    {
+      "id": "DC-D06",
+      "agent": "Phantom",
+      "priority": "P0",
+      "donors": "youp211/azerothcore-humanlike-playerbots",
+      "task": "Research playstyles, sentiment, guild and quest-help behavior; independent implementation only pending rights",
+      "acceptance": "No LLM dependency, deterministic bounded decision state, no copying uncleared code",
+      "status": "pending",
+      "requires_source_and_license_clearance": true
+    },
+    {
+      "id": "DC-D07",
+      "agent": "Phantom",
+      "priority": "P1",
+      "donors": "felworld/azerothcore; quietpatcher/Legends-of-Azeroth-Pandaria-5.4.8; iotadev/cata-playerbots",
+      "task": "Audit faction defense, quest AI, travel and phased content",
+      "acceptance": "Verify actual source and licenses; separate expansion-specific IDs",
+      "status": "pending",
+      "requires_source_and_license_clearance": true
+    },
+    {
+      "id": "DC-D08",
+      "agent": "Phantom",
+      "priority": "P1",
+      "donors": "Karrz1/Karrz-playerbots-wow-forever; AldebaraanMKII/mod-playerbots-characters; synthiq-ai/synthiqbots",
+      "task": "Compare navigation, personality persistence and MCP design",
+      "acceptance": "No external API spend; no runtime MCP dependency; bounded CPU",
+      "status": "pending",
+      "requires_source_and_license_clearance": true
+    },
+    {
+      "id": "DC-D09",
+      "agent": "Atlas",
+      "priority": "P0",
+      "donors": "electrobutterfly/mod-playerbots-auctioneer; NathanHandley/mod-ah-bot-plus",
+      "task": "Audit auction transactions, prices, inventory sourcing and gold sinks",
+      "acceptance": "Conservation ledger, idempotence, concurrent auction regression",
+      "status": "pending",
+      "requires_source_and_license_clearance": true
+    },
+    {
+      "id": "DC-D10",
+      "agent": "Atlas",
+      "priority": "P1",
+      "donors": "Hisha/mod-living-world; vrzgames/mod-playerbots-city-life; Of-Arte/Skirmish-Core",
+      "task": "Audit event definitions, routes, spawn cleanup and calendar",
+      "acceptance": "SQL rollback, restart recovery, event capacity and spawn budget",
+      "status": "pending",
+      "requires_source_and_license_clearance": true
+    },
+    {
+      "id": "DC-D11",
+      "agent": "Atlas",
+      "priority": "P1",
+      "donors": "ZhengPeiRu21/mod-individual-progression; LegionCore Reforged; Legion Preservation Project",
+      "task": "Audit progression and content gates",
+      "acceptance": "Legion 7.3.5 IDs verified, migration reversible",
+      "status": "pending",
+      "requires_source_and_license_clearance": true
+    },
+    {
+      "id": "DC-D12",
+      "agent": "Sentinel",
+      "priority": "P0",
+      "donors": "all donors; Sedentarius/azerothcore-persistent-bots-lab; FlashWoWie/FlashWoW; jrad7/mod-dungeon-clear",
+      "task": "Independent license and reproducibility audit; review each port and negative tests",
+      "acceptance": "Exact pinned revision, SPDX, copyright, dependency audit, draft PR only",
+      "status": "pending",
+      "requires_source_and_license_clearance": true
+    },
+    {
+      "id": "DC-D13",
+      "agent": "Sentinel",
+      "priority": "P0",
+      "donors": "DemonCore dispatcher",
+      "task": "Diagnose first audit timeout; distinguish git fetch vs CLI timeout; bounded retries and durable per-task state",
+      "acceptance": "No duplicate inference; no automatic retry of ambiguous consumed request; no paid fallback",
+      "status": "pending",
+      "requires_source_and_license_clearance": true
+    }
+  ]
+}
