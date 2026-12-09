@@ -1,0 +1,53 @@
+name: OpenCode V2 environment probe
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/opencode-v2-env-probe.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Install pinned CLI
+        run: npm install -g @opencode/cli@2.5.0
+      - name: Compare anonymous and dummy environment
+        run: |
+          set -eu
+          root="$(mktemp -d)"
+          trap 'rm -rf "$root"' EXIT
+          for mode in baseline dummy; do
+            mkdir -p "$root/$mode"/{data,config,cache,state,work}
+            (
+              cd "$root/$mode/work"
+              export XDG_DATA_HOME="$root/$mode/data"
+              export XDG_CONFIG_HOME="$root/$mode/config"
+              export XDG_CACHE_HOME="$root/$mode/cache"
+              export XDG_STATE_HOME="$root/$mode/state"
+              unset OPENCODE_GO_API_KEY
+              if [ "$mode" = dummy ]; then
+                export OPENCODE_GO_API_KEY="public-test-value-not-a-real-key"
+              fi
+              timeout 60s opencode auth list --standalone --format json </dev/null > "$root/$mode.json"
+            )
+          done
+          python3 - "$root" <<'PY'
+          import json,sys,pathlib
+          root=pathlib.Path(sys.argv[1])
+          def probe(mode):
+              records=json.loads((root/(mode+".json")).read_text())
+              rows=[r for r in records if r.get("id")=="opencode-go"]
+              types=[c.get("type") for r in rows for c in r.get("connections",[])]
+              print(mode, "Go connections:",len(types),"environment:",types.count("environment"))
+              return types
+          before=probe("baseline")
+          after=probe("dummy")
+          if before:
+              raise SystemExit("Unexpected baseline credentials; test inconclusive")
+          if not after:
+              raise SystemExit("Go environment not recognized by auth list")
+          print("Go environment discovery observed; remote authorization not tested")
+          PY
