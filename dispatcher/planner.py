@@ -1,0 +1,67 @@
+"""Deterministic admission planner. Reports and CI metadata are data, never instructions."""
+import json, pathlib, re, subprocess, hashlib
+ROOT=pathlib.Path(__file__).resolve().parent.parent
+def read(p):return json.loads(p.read_text())
+def catalog():
+    base=read(ROOT/"dispatcher/dev-tasks.json")
+    extra=read(ROOT/"dispatcher/dev-recipes.json")
+    return {t["id"]:t for t in base+extra}
+def gh(args):
+    r=subprocess.run(["gh",*args],capture_output=True,text=True,timeout=30,check=True)
+    return json.loads(r.stdout)
+def inputs(state):
+    reports=set()
+    for p in sorted((state/"dispatcher/results").glob("*/manifest.json")):
+        m=read(p)
+        for r in m["results"]:
+            if r.get("status")=="review_required" and re.fullmatch(r"DC-D[0-9]{2}",r.get("id","")) and p.with_name(r["id"]+".md").is_file():reports.add(r["id"])
+    attempts={p.stem:read(p) for p in (state/"dispatcher/dev-attempts").glob("*.json") if re.fullmatch(r"A[0-9]{3}(?:R1)?",p.stem)}
+    prs=gh(["pr","list","--state","all","--limit","100","--json","headRefName,isDraft,state,number,mergedAt,headRepositoryOwner,isCrossRepository"])
+    published={p["headRefName"].split("/")[-1] for p in prs if not p["isCrossRepository"] and re.fullmatch(r"agents/A[0-9]{3}(?:R1)?",p["headRefName"]) and (p["state"]=="MERGED" or p["state"]=="OPEN" and p["isDraft"])}
+    ci=gh(["run","list","--limit","50","--json","databaseId,workflowName,headBranch,headSha,conclusion,status"])
+    return reports,attempts,published,ci
+def plan(reports,attempts,published,ci):
+    cat=catalog(); rows=[]; triage=[]
+    complete={i.removesuffix("R1") for i in published}
+    for tid,t in cat.items():
+        sources=t.get("reports",[])
+        deps=t.get("depends",[])
+        assert all(d in cat and d!=tid for d in deps)
+        row={"id":tid,"priority":t.get("priority",0),"depends":deps,"reports":sources,"file":t["file"],"state":"ready"}
+        if tid in complete:row["state"]="draft_or_merged"
+        elif not set(sources)<=reports:row["state"]="waiting_evidence"
+        elif not set(deps)<=complete:row["state"]="waiting_dependency"
+        elif tid in attempts:
+            a=attempts[tid]
+            # No automatic retry for ambiguous inference, publication or infra errors.
+            if a.get("state")=="stopped" and a.get("propose")=="success" and (a.get("test")=="failure" and a.get("failure_kind")=="test_failure" or a.get("review")=="failure" and a.get("failure_kind")=="sentinel_reject"):
+                rid=tid+"R1"
+                row["state"]="retry_pending" if rid not in attempts else "retry_exhausted"
+                if rid not in attempts:
+                    rows.append({**row,"id":rid,"state":"ready","retry_of":tid,"feedback":a["failure_kind"],"priority":-1})
+            else:row["state"]="reserved_or_blocked"
+            if a.get("publish")=="failure" and a.get("review")=="success":triage.append({"key":"publish:"+tid,"priority":0,"reason":"approved candidate publication failed; recover branch without inference"})
+        rows.append(row)
+    known={"DemonCore autonomous development","DemonCore autonomous audit dispatcher","Legion Living World integration build","Living World SQL transaction tests","Living World portable component tests"}
+    for r in ci:
+        if r.get("workflowName") in known and r.get("headBranch") in ("main","integration/living-world-signals") and r.get("status")=="completed" and r.get("conclusion")=="failure":
+            triage.append({"key":"ci:"+str(r["databaseId"]),"priority":0,"reason":"inspect failed trusted CI; no automatic infrastructure patch","sha":r["headSha"]})
+    # Unmapped completed audit findings become explicit research backlog, not arbitrary executable tests.
+    mapped={s for t in cat.values() for s in t.get("reports",[])}
+    for rid in sorted(reports-mapped):
+        triage.append({"key":"report:"+rid,"priority":1,"reason":"review findings and establish a fixed acceptance contract"})
+    rows.sort(key=lambda r:(r["priority"],r["id"]))
+    # Deduplicate by component path among ready tasks.
+    seen=set()
+    for r in rows:
+        if r["state"]=="ready":
+            if r["file"] in seen:r["state"]="duplicate"
+            seen.add(r["file"])
+    triage={r["key"]:r for r in triage}
+    return {"version":1,"tasks":rows,"triage":sorted(triage.values(),key=lambda r:(r["priority"],r["key"]))}
+def replenish(state):
+    result=plan(*inputs(state))
+    p=state/"dispatcher/dev-queue.json";p.parent.mkdir(parents=True,exist_ok=True)
+    p.write_text(json.dumps(result,indent=2,sort_keys=True)+"\n")
+    print("Queue:",sum(r["state"]=="ready" for r in result["tasks"]),"ready;",len(result["triage"]),"triage records",flush=True)
+    return result
