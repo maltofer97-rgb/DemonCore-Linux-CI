@@ -11,11 +11,11 @@ inline constexpr std::array<AssaultAnchor,4> AssaultAnchors{{
     {45839,7541,13005,1707},{45812,7558,13004,1704}
 }};
 inline constexpr char NativeAssaultSelect[]=
-    "SELECT q.QuestID,q.StartTime,q.ResetTime,q.VariableID,q.Value "
-    "FROM (SELECT 1) seed LEFT JOIN (SELECT QuestID,StartTime,ResetTime,VariableID,Value "
-    "FROM world_quest WHERE QuestID IN (45838,45840,45839,45812) ORDER BY QuestID LIMIT 5) q ON 1=1";
+    "SELECT q.QuestID,q.QuestInfoID,q.QuestSortID,q.StartTime,q.ResetTime,q.VariableID,q.Value "
+    "FROM (SELECT 1) seed LEFT JOIN (SELECT QuestID,QuestInfoID,QuestSortID,StartTime,ResetTime,VariableID,Value "
+    "FROM world_quest WHERE QuestInfoID=146 OR QuestID IN (45838,45840,45839,45812) ORDER BY QuestID LIMIT 5) q ON 1=1";
 struct NativeAssaultRow {
-    std::uint32_t quest=0,start=0,reset=0,variable=0,value=0;
+    std::uint32_t quest=0,info=0,zone=0,start=0,reset=0,variable=0,value=0;
 };
 enum class AssaultObservationState {Unknown, NoCurrentPersistedWrapper, PersistedWrapper};
 struct AssaultObservation {
@@ -33,7 +33,7 @@ inline AssaultObservation observeAssaults(const std::vector<NativeAssaultRow>& r
     for(const auto& r:rows){
         std::size_t i=0;
         while(i<AssaultAnchors.size()&&AssaultAnchors[i].quest!=r.quest)++i;
-        if(i==AssaultAnchors.size()||seen[i]||!r.start||r.reset<=r.start||r.start>now||
+        if(i==AssaultAnchors.size()||seen[i]||r.info!=146||r.zone!=AssaultAnchors[i].zone||!r.start||r.reset<=r.start||r.start>now||
             r.variable!=AssaultAnchors[i].variable||r.value!=1)return {};
         seen[i]=true;
         if(r.reset<=now)continue;
