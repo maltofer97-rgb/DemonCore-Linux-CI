@@ -44,7 +44,7 @@ public:
         if(!fence_.authorizesCleanup(n,{guid.GetHighPart(),guid.GetLowPart()},true,true,true))return CleanupResult::NotAuthorized;
         if(!fence_.markCleanup(n.id))return CleanupResult::Uncertain;
         c->UnSummon();
-        return CleanupResult::Removed; // removal requested, not synchronous confirmation
+        return CleanupResult::RemovalRequested; // removal requested, not synchronous confirmation
     }
 private:
     bool context(const NpcIdentity& n)const {
