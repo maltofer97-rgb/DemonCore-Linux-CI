@@ -126,9 +126,11 @@ def select(state,now=None,values=None):
     tasks+= [discovery.task(d) for d in discovered.values()]
     if len({t["id"] for t in tasks})!=len(tasks): raise SystemExit("Duplicate task ID")
     selected=None
+    import public_leads
+    community_priority=public_leads.research_priority(state)
     # One admission per run. Recorded failures are never automatically retried.
     # Least-served weighted role first; class audit wins equal-service ties.
-    for t in sorted(tasks,key=lambda t:(budget.rank(t["agent"],allocation),0 if t["agent"]=="Arcanist" else 1,t["priority"],t["id"])):
+    for t in sorted(tasks,key=lambda t:(budget.rank(t["agent"],allocation),0 if t["agent"]=="Arcanist" else 1,t["priority"],0 if t["id"] in community_priority else 1,t["id"])):
         if not re.fullmatch(r"DC-D[0-9]{2}",t["id"]) or t["agent"] not in ROLES: raise SystemExit("Invalid task")
         entries=discovery.entries(discovered[t["id"]]) if t["id"] in discovered else EVIDENCE.get(t["id"][3:],[])
         batch=hashlib.sha256((("v2-source-repair:" if t["id"]=="DC-D01" else "v2:")+json.dumps(t,sort_keys=True)+json.dumps(entries)).encode()).hexdigest()[:24]
