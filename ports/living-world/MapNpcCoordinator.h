@@ -13,6 +13,15 @@ struct MapNpcCommand {
     float x=0,y=0,z=0,o=0;
     std::chrono::steady_clock::time_point deadline;
 };
+struct NpcDeathNotice {
+    std::uint32_t map=0,instance=0;
+    std::uint64_t id=0,attempt=0,epoch=0;
+    RuntimeGuid guid;
+    bool valid()const{return !instance&&id&&attempt&&epoch&&guid.valid();}
+    bool operator==(const NpcDeathNotice& n)const {
+        return map==n.map&&instance==n.instance&&id==n.id&&attempt==n.attempt&&epoch==n.epoch&&guid==n.guid;
+    }
+};
 struct MapNpcReceipt {
     NpcIdentity npc;
     RuntimeGuid guid;
@@ -55,6 +64,20 @@ public:
         receipts_.push_back({n,guid,MapNpcOp::Spawn,false,success});
         inflight_.erase(it);return true;
     }
+    // Native JUST_DIED notifications are immutable values, never Creature pointers.
+    bool nativeDeath(const NpcDeathNotice& n) {
+        std::lock_guard<std::mutex> g(lock_);
+        if(stopped_||!n.valid()||n.epoch!=epoch_)return false;
+        auto it=deaths_.find(n.id);
+        if(it!=deaths_.end())return it->second==n;
+        if(deaths_.size()>=RecoveryLimit)return false;
+        deaths_.emplace(n.id,n);pendingDeaths_.push_back(n);return true;
+    }
+    std::optional<NpcDeathNotice> deathNotice() {
+        std::lock_guard<std::mutex> g(lock_);
+        if(pendingDeaths_.empty())return {};
+        auto n=pendingDeaths_.front();pendingDeaths_.pop_front();return n;
+    }
     // A removal request is NOT a receipt. Only the native final removal hook
     // may confirm the exact tag and full GUID; no absent-object heuristic.
     bool nativeRemoved(std::uint32_t map,std::uint32_t instance,std::uint64_t id,std::uint64_t attempt,std::uint64_t epoch,RuntimeGuid guid,bool wasAlive) {
@@ -62,7 +85,11 @@ public:
         auto it=inflight_.find(id);
         if(it==inflight_.end())return false;
         const auto& c=it->second;
-        if(c.op==MapNpcOp::Spawn||(c.op==MapNpcOp::Drain&&!wasAlive)||c.npc.map!=map||c.npc.instance!=instance||c.npc.attempt!=attempt||c.npc.epoch!=epoch||!(c.guid==guid))return false;
+        if(c.op==MapNpcOp::Spawn||c.npc.map!=map||c.npc.instance!=instance||c.npc.attempt!=attempt||c.npc.epoch!=epoch||!(c.guid==guid))return false;
+        if(c.op==MapNpcOp::Drain&&!wasAlive){
+            auto death=deaths_.find(id);
+            if(death==deaths_.end()||!(death->second==NpcDeathNotice{map,instance,id,attempt,epoch,guid}))return false;
+        }
         receipts_.push_back({c.npc,guid,c.op,true,true});
         inflight_.erase(it);return true;
     }
@@ -82,7 +109,7 @@ public:
     // removed and every receipt persisted; this condition alone is insufficient.
     bool idle() {
         std::lock_guard<std::mutex> g(lock_);
-        return draining_&&!stopped_&&pending_.empty()&&inflight_.empty()&&receipts_.empty();
+        return draining_&&!stopped_&&pending_.empty()&&inflight_.empty()&&receipts_.empty()&&pendingDeaths_.empty();
     }
     bool stopped(){std::lock_guard<std::mutex> g(lock_);return stopped_;}
     void stop(){std::lock_guard<std::mutex> g(lock_);stopped_=true;}
@@ -95,5 +122,7 @@ private:
     std::map<std::uint64_t,MapNpcCommand> inflight_;
     std::deque<MapNpcReceipt> receipts_;
     std::set<std::pair<std::uint64_t,MapNpcOp>> seen_;
+    std::map<std::uint64_t,NpcDeathNotice> deaths_;
+    std::deque<NpcDeathNotice> pendingDeaths_;
 };
 }
