@@ -266,7 +266,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: triage-report
-          path: ${{ runner.temp }}/demoncore-triage/report.md
+          path: ${{ runner.temp }}/demoncore-triage/
           retention-days: 3
           if-no-files-found: error
   triage_record:
