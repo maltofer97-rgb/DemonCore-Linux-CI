@@ -1,1 +1,20 @@
-{"id": "Tc6cedc9ff1a2509ee5462190", "run": "48590480132", "day": "2026-12-10", "state": "reserved", "task": {"id": "Tc6cedc9ff1a2509ee5462190", "kind": "ci", "evidence": {"run": "48581788330", "sha": "bcebbc8ba5d51a27971b2a83dac59f3686a74a84", "version": 3}, "priority": 0, "agent": "Sentinel", "state": "ready"}}
+{
+  "id": "Tc6cedc9ff1a2509ee5462190",
+  "run": "48590480132",
+  "day": "2026-12-10",
+  "state": "reviewed",
+  "task": {
+    "id": "Tc6cedc9ff1a2509ee5462190",
+    "kind": "ci",
+    "evidence": {
+      "run": "48581788330",
+      "sha": "bcebbc8ba5d51a27971b2a83dac59f3686a74a84",
+      "version": 3
+    },
+    "priority": 0,
+    "agent": "Sentinel",
+    "state": "ready"
+  },
+  "report_sha256": "a1e74d6d41d0339e840a4950dfbe69809d63f205ce4ff0355c50363feb3fb781",
+  "ci_evidence_sha256": "aed7e3544f111623b953b76cb1b71e6f0d426ade61cacb14d965844e554c865e"
+}
