@@ -37,5 +37,6 @@
   ],
   "draft_pr_only": true,
   "merge_requires_owner": true,
-  "quota_failure": "stop"
+  "quota_failure": "stop",
+  "auto_merge_fresh_reviewed_headers": true
 }
