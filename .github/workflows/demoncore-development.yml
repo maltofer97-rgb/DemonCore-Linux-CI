@@ -91,6 +91,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 dispatcher/publish_candidate.py recover
   quota:
+    outputs:
+      snapshot: ${{ steps.meter.outputs.snapshot }}
     needs: recover
     if: github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: ubuntu-24.04
@@ -100,9 +102,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Check Go allowance before reservation
+        id: meter
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-        run: python3 dispatcher/develop.py quota
+        run: python3 dispatcher/develop.py quota_snapshot
   reserve:
     needs: quota
     if: github.ref == 'refs/heads/main' && github.run_attempt == 1
@@ -127,6 +130,7 @@ jobs:
       - name: Reserve task before any inference
         id: reserve
         env:
+          GO_BUDGET_SNAPSHOT: ${{ needs.quota.outputs.snapshot }}
           STATE_DIR: ${{ github.workspace }}/state
           GH_TOKEN: ${{ github.token }}
         run: |

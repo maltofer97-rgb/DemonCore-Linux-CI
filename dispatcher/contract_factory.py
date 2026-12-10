@@ -62,7 +62,6 @@ ALLOWED={
 }
 LIMIT=32
 NEW_PER_RUN=2
-DAILY_DEVELOPMENT=1
 GENERATED=re.compile(r"A[1-5]0[1-6]")
 RID=re.compile(r"DC-D[0-9]{2}")
 SHA=re.compile(r"[0-9a-f]{64}")
@@ -195,11 +194,3 @@ def collect_source_context(state,t):
     pins=discovery.load(state)[rid]["sources"] if discovery.ID.fullmatch(rid) else []
     return check_source_context(state,t,audit.sources(sources,pins))
 
-def daily_allowed(state,now=None):
-    day=(now or dt.datetime.now(dt.timezone.utc)).date().isoformat()
-    count=0
-    for p in (state/"dispatcher/dev-attempts").glob("*.json"):
-        if GENERATED.fullmatch(p.stem.removesuffix("R1")):
-            a=json.loads(read_bounded(p))
-            if a.get("day")==day:count+=1
-    return count<DAILY_DEVELOPMENT

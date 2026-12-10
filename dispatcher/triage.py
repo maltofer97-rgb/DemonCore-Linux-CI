@@ -7,10 +7,10 @@ import re
 import ci_evidence
 import contract_factory as factory
 import spec_review
+import adaptive_budget as budget
 from sentinel_protocol import parse_decision
 
 MAX_READY = 32
-DAILY_LIMIT = 4
 ID = re.compile(r"T[0-9a-f]{24}")
 
 def dynamic_tasks(items, attempts, completed=(), ci_version=2):
@@ -60,16 +60,12 @@ def load_attempts(state):
     return {p.stem:json.loads(p.read_text()) for p in (state/"dispatcher/triage-attempts").glob("*.json")
             if ID.fullmatch(p.stem) and p.is_file() and not p.is_symlink()}
 
-def review_budget_remaining(state,now=None):
-    day=(now or dt.datetime.now(dt.timezone.utc)).date().isoformat()
-    return max(0,DAILY_LIMIT-sum(a.get("day")==day for a in load_attempts(state).values()))
-
-def reserve(state, rows, run, now=None):
+def reserve(state, rows, run, now=None,values=None,cat=None):
     now=now or dt.datetime.now(dt.timezone.utc)
     day=now.date().isoformat()
     attempts=load_attempts(state)
-    if not review_budget_remaining(state,now):
-        return ""
+    if values is None:values={w:0.0 for w in budget.WINDOWS} # fixtures; production reserve passes live snapshot
+    if not budget.permits(budget.allocation(state,values,cat,now),"triage"):return ""
     p=state/"dispatcher/triage-attempts";p.mkdir(parents=True,exist_ok=True)
     for row in rows:
         tid=row["id"]
@@ -77,7 +73,7 @@ def reserve(state, rows, run, now=None):
             continue
         # Exclusive create and permanent reservation; ambiguous calls never repeat.
         with (p/(tid+".json")).open("x") as f:
-            json.dump({"id":tid,"run":str(run),"day":day,"state":"reserved","task":row},f)
+            json.dump({"id":tid,"run":str(run),**budget.stamp(values,now),"state":"reserved","task":row},f)
         return tid
     return ""
 

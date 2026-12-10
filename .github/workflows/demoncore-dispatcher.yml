@@ -60,6 +60,8 @@ jobs:
           git -C state commit -m "Claim dispatcher request"
           git -C state push origin HEAD:dispatcher-state
   quota:
+    outputs:
+      snapshot: ${{ steps.meter.outputs.snapshot }}
     needs: admission
     if: github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: ubuntu-24.04
@@ -69,9 +71,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Check Go allowance before reservation
+        id: meter
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-        run: python3 dispatcher/develop.py quota
+        run: python3 dispatcher/develop.py quota_snapshot
   reserve:
     needs: quota
     if: github.ref == 'refs/heads/main' && github.run_attempt == 1
@@ -92,6 +95,7 @@ jobs:
       - name: Reserve research before inference
         id: reserve
         env:
+          GO_BUDGET_SNAPSHOT: ${{ needs.quota.outputs.snapshot }}
           STATE_DIR: ${{ github.workspace }}/state
         run: |
           python3 dispatcher/audit.py discover
