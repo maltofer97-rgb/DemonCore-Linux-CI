@@ -88,5 +88,23 @@
     "path": "README.md",
     "sha": "43ef3c045c69ce70b594324421a97f73ab4b3c92",
     "ref": "52db93f1884e1f37785553d51df22e9de951f8ff"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/scripts/Spells/spell_warrior.cpp",
+    "sha": "07661ea838359e6ccbe847033989634347f6894b",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/scripts/Spells/spell_mage.cpp",
+    "sha": "7e3cd9086c91dbd3ec6eeecf4d34064bffc6d887",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/scripts/Spells/spell_dh.cpp",
+    "sha": "d76214e073803434367afd27672e86775bc0ff5e",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
   }
 ]
