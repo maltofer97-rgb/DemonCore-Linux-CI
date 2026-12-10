@@ -52,7 +52,7 @@ def reserve(state,d,now):
     day=now.date().isoformat()
     attempts=[json.loads(f.read_text()) for f in p.glob("*.json") if NONCE.fullmatch(f.stem)]
     if sum(a.get("day")==day for a in attempts)>=DAILY_LIMIT: return False
-    with target.open("x") as f: json.dump({"id":d["id"],"kind":d["kind"],"day":day,"state":"consumed","signal_sha":d["signal_sha"]},f)
+    with target.open("x") as f: json.dump({"id":d["id"],"kind":d["kind"],"day":day,"state":"consumed","signal_sha":d["signal_sha"],"created_at":d["created_at"]},f)
     return True
 
 def claim(state,nonce,kind,run,now):
@@ -62,6 +62,7 @@ def claim(state,nonce,kind,run,now):
     a=json.loads(p.read_text())
     if a.get("id")!=nonce or a.get("kind")!=kind or a.get("state")!="consumed" or a.get("day")!=now.date().isoformat():
         raise ValueError("Request unavailable or already claimed")
+    request(json.dumps({"version":1,"id":nonce,"kind":kind,"created_at":a["created_at"]}),now)
     a.update(state="claimed",run=str(run))
     tmp=p.with_suffix(".tmp")
     with tmp.open("x") as f: json.dump(a,f)
