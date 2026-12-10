@@ -62,7 +62,6 @@ class ReleaseTests(unittest.TestCase):
             (p/"manifest.json").write_text(json.dumps(m))
             self.assertIsNone(triage.report_evidence(state,"DC-D10"))
 
-if __name__=="__main__":unittest.main()
 
     def test_unverified_or_paid_report_never_admitted(self):
         import hashlib
@@ -76,3 +75,5 @@ if __name__=="__main__":unittest.main()
             self.assertFalse(triage.verified_report({**row,"cost":cost},raw))
         self.assertFalse(triage.verified_report({**row,"billing_source":"balance"},raw))
         self.assertFalse(triage.verified_report(row,b"modified"))
+
+if __name__=="__main__":unittest.main()
