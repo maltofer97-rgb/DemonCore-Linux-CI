@@ -57,7 +57,7 @@
       "reports": [
         "DC-D06"
       ],
-      "state": "ready"
+      "state": "draft_or_merged"
     },
     {
       "depends": [
@@ -123,6 +123,11 @@
     },
     {
       "key": "report:DC-D01",
+      "priority": 1,
+      "reason": "review findings and establish a fixed acceptance contract"
+    },
+    {
+      "key": "report:DC-D03",
       "priority": 1,
       "reason": "review findings and establish a fixed acceptance contract"
     },
