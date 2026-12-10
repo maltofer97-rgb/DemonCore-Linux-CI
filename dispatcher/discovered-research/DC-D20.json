@@ -1,0 +1,1 @@
+{"id": "DC-D20", "kind": "native", "license_hint": "NOASSERTION", "sources": [{"first": 295, "last": 339, "path": "src/server/scripts/Spells/spell_rogue.cpp", "ref": "4cf91b4806e285ab14d3053de13282783addf01f", "repo": "DemonCore-Legion/DemonCore", "sha": "7ddb6fa85481beea6f1cf867a0d90e02d61db20d"}], "topic": "classes", "version": 1}
