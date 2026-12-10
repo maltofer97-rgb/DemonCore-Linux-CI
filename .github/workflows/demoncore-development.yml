@@ -113,6 +113,7 @@ jobs:
     outputs:
       task: ${{ steps.reserve.outputs.task }}
       triage: ${{ steps.reserve.outputs.triage }}
+      state_sha: ${{ steps.reserve.outputs.state_sha }}
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
@@ -136,6 +137,7 @@ jobs:
             git -C state commit -m "Reserve autonomous development attempt"
             git -C state push origin HEAD:dispatcher-state
           fi
+          echo "state_sha=$(git -C state rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   propose:
     outputs:
       invalid_candidate: ${{ steps.generate.outputs.invalid_candidate }}
@@ -145,9 +147,15 @@ jobs:
     timeout-minutes: 8
     env:
       DEV_TASK: ${{ needs.reserve.outputs.task }}
+      STATE_DIR: ${{ github.workspace }}/state
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: ${{ needs.reserve.outputs.state_sha }}
+          path: state
           persist-credentials: false
       - name: Generate candidate data only
         id: generate
@@ -171,9 +179,15 @@ jobs:
       contents: read
     env:
       DEV_TASK: ${{ needs.reserve.outputs.task }}
+      STATE_DIR: ${{ github.workspace }}/state
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: ${{ needs.reserve.outputs.state_sha }}
+          path: state
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
@@ -200,9 +214,15 @@ jobs:
     timeout-minutes: 8
     env:
       DEV_TASK: ${{ needs.reserve.outputs.task }}
+      STATE_DIR: ${{ github.workspace }}/state
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: ${{ needs.reserve.outputs.state_sha }}
+          path: state
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
@@ -223,6 +243,7 @@ jobs:
       pull-requests: write
     env:
       DEV_TASK: ${{ needs.reserve.outputs.task }}
+      STATE_DIR: ${{ github.workspace }}/state
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
@@ -230,6 +251,11 @@ jobs:
         with:
           name: candidate
           path: ${{ runner.temp }}/demoncore-dev
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: ${{ needs.reserve.outputs.state_sha }}
+          path: state
+          persist-credentials: false
       - name: Publish only reviewed header as draft
         run: python3 dispatcher/publish_candidate.py publish
   record:

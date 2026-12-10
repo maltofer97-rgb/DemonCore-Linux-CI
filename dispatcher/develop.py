@@ -3,16 +3,30 @@ import json, math, os, pathlib, re, subprocess, tempfile, urllib.request, hashli
 ROOT=pathlib.Path(__file__).resolve().parent.parent
 from planner import catalog, replenish
 import triage as dynamic
+import contract_factory as factory
 TASKS=catalog()
-MODELS={"Titan":"glm-5.3","Phantom":"deepseek-v4.1-flash","Atlas":"mimo-v2.6-flash","Sentinel":"minimax-m3"}
+MODELS={"Titan":"glm-5.3","Phantom":"deepseek-v4.1-flash","Atlas":"mimo-v2.6-flash","Sentinel":"minimax-m3","Arcanist":"mimo-v2.6-flash"}
 OUT=pathlib.Path(os.environ.get("DEV_OUT",str(pathlib.Path(os.environ.get("RUNNER_TEMP","/tmp"))/"demoncore-dev")))
 def task():
     tid=os.environ["DEV_TASK"]
     assert re.fullmatch(r"A[0-9]{3}(?:R1)?",tid)
-    t=dict(TASKS[tid.removesuffix("R1")],id=tid)
+    base_id=tid.removesuffix("R1")
+    if factory.GENERATED.fullmatch(base_id):
+        if tid!=base_id:raise ValueError("Generated retry prohibited")
+        state=pathlib.Path(os.environ["STATE_DIR"])
+        t=generated_task(state,tid,os.environ["GITHUB_RUN_ID"])
+    else:t=dict(TASKS[base_id],id=tid)
     assert re.fullmatch(r"A[0-9]{3}(?:R1)?",t["id"]) and MODELS[t["agent"]]==t["model"]
-    assert re.fullmatch(r"ports/(playerbots|living-world|economy)/[A-Za-z]+\.h",t["file"])
+    assert re.fullmatch(r"ports/(playerbots|living-world|economy|classes|core)/[A-Za-z]+\.h",t["file"])
     return t
+def generated_task(state,tid,run):
+    cat=catalog(state)
+    t=cat[tid]
+    if not t.get("generated") or tid not in dynamic.approved_contracts(state,cat):raise ValueError("Generated contract not independently approved")
+    a=json.loads(factory.read_bounded(state/"dispatcher/dev-attempts"/(tid+".json")))
+    if a.get("id")!=tid or a.get("state")!="reserved" or a.get("run")!=str(run) or a.get("contract_sha256")!=dynamic.contract_digest(t):raise ValueError("Generated contract reservation mismatch")
+    return t
+
 def validate(raw):
     if not 0<len(raw)<=12000 or "\0" in raw or not raw.startswith("#pragma once\n"):
         raise ValueError("Invalid header")
@@ -55,10 +69,16 @@ def reserve():
     state=pathlib.Path(os.environ["STATE_DIR"])
     p=state/"dispatcher/dev-attempts";p.mkdir(parents=True,exist_ok=True)
     queue=replenish(state)
-    selected=next((t for t in queue["tasks"] if t["state"]=="ready" and not (p/(t["id"]+".json")).exists()),None)
+    cat=catalog(state)
+    generated_allowed=factory.daily_allowed(state)
+    selected=next((t for t in queue["tasks"] if t["state"]=="ready" and not (p/(t["id"]+".json")).exists() and (not factory.GENERATED.fullmatch(t["id"].removesuffix("R1")) or generated_allowed)),None)
     if selected:
         with (p/(selected["id"]+".json")).open("x") as f:
-            json.dump({"id":selected["id"],"state":"reserved","run":os.environ["GITHUB_RUN_ID"]},f)
+            record={"id":selected["id"],"state":"reserved","run":os.environ["GITHUB_RUN_ID"]}
+            if factory.GENERATED.fullmatch(selected["id"]):
+                import datetime as dt
+                record.update(day=dt.datetime.now(dt.timezone.utc).date().isoformat(),contract_sha256=dynamic.contract_digest(cat[selected["id"]]))
+            json.dump(record,f)
     triage_id=""
     if not selected and not queue["publication_blocked"]:
         triage_id=dynamic.reserve(state,queue["dynamic_tasks"],os.environ["GITHUB_RUN_ID"])

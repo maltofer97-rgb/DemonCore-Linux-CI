@@ -94,6 +94,9 @@ def replenish(state):
     factory.replenish(state,catalog())
     cat=catalog(state)
     result=plan(*inputs(state),approved=dynamic.approved_contracts(state,cat),cat=cat)
+    if not factory.daily_allowed(state):
+        for row in result["tasks"]:
+            if row["state"]=="ready" and factory.GENERATED.fullmatch(row["id"]):row["state"]="waiting_daily_budget"
     result["dynamic_tasks"]=dynamic.dynamic_tasks(result["triage"],dynamic.load_attempts(state))
     p=state/"dispatcher/dev-queue.json";p.parent.mkdir(parents=True,exist_ok=True)
     p.write_text(json.dumps(result,indent=2,sort_keys=True)+"\n")
