@@ -65,12 +65,12 @@ public:
         receipts_.push_back({n,guid,it->second.op,true,true});
         inflight_.erase(it);return true;
     }
-    bool nativeRemoved(std::uint32_t map,std::uint32_t instance,std::uint64_t id,std::uint64_t attempt,std::uint64_t epoch,RuntimeGuid guid) {
+    bool nativeRemoved(std::uint32_t map,std::uint32_t instance,std::uint64_t id,std::uint64_t attempt,std::uint64_t epoch,RuntimeGuid guid,bool wasAlive) {
         std::lock_guard<std::mutex> g(lock_);
         auto it=inflight_.find(id);
         if(it==inflight_.end())return false;
         const auto& c=it->second;
-        if(c.op==MapNpcOp::Spawn||c.npc.map!=map||c.npc.instance!=instance||c.npc.attempt!=attempt||c.npc.epoch!=epoch||!(c.guid==guid))return false;
+        if(c.op==MapNpcOp::Spawn||(c.op==MapNpcOp::Drain&&!wasAlive)||c.npc.map!=map||c.npc.instance!=instance||c.npc.attempt!=attempt||c.npc.epoch!=epoch||!(c.guid==guid))return false;
         receipts_.push_back({c.npc,guid,c.op,true,true});
         inflight_.erase(it);return true;
     }
