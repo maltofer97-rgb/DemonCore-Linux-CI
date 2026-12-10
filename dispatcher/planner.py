@@ -103,6 +103,9 @@ def replenish(state,values=None):
         for row in result["tasks"]:
             if row["state"]=="ready":row["state"]="waiting_go_budget"
     attempts=dynamic.load_attempts(state)
+    import public_leads
+    result["community_leads"],community_items=public_leads.queue(state,attempts)
+    result["triage"]+=community_items
     eligible=[]
     blocked_specs=set()
     for item in result["triage"]:
