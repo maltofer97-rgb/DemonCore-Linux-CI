@@ -28,3 +28,21 @@ class ArcanistAdmission(unittest.TestCase):
                 p.mkdir(parents=True)
                 (p/(batch+".json")).write_text("{}")
                 self.assertIsNone(audit.select(state))
+
+    def test_expanded_batches_cover_all_classes(self):
+        root=audit.ROOT/"dispatcher"
+        policy=json.loads((root/"class-audit-policy.json").read_text())
+        tasks={t["id"]:t for t in json.loads((root/"donor-backlog.json").read_text())["tasks"]}
+        pins={(r["repo"],r["path"],r["sha"]):r["ref"] for r in json.loads((root/"evidence.json").read_text())}
+        entries=[entry for batch in ("D14","D15","D16","D17") for entry in audit.EVIDENCE[batch]]
+        self.assertEqual(len(entries),12)
+        self.assertEqual({pathlib.Path(e[1]).name for e in entries},set(policy["source_files"]))
+        for batch in ("D15","D16","D17","D18"):
+            self.assertEqual(tasks["DC-"+batch]["agent"],"Sentinel" if batch=="D18" else "Arcanist")
+            self.assertLessEqual(len(audit.EVIDENCE[batch]),3)
+            for e in audit.EVIDENCE[batch]:
+                self.assertEqual(pins[tuple(e)],policy["core"])
+                first,last=audit.CLASS_EXCERPTS[e[2]]
+                self.assertTrue(1<=first<=last)
+                self.assertLessEqual(last-first+1,100)
+        self.assertTrue(all(e in entries for e in audit.EVIDENCE["D18"]))
