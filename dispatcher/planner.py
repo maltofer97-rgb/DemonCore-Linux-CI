@@ -1,5 +1,6 @@
 """Deterministic admission planner. Reports and CI metadata are data, never instructions."""
 import json, pathlib, re, subprocess, hashlib
+import triage as dynamic
 ROOT=pathlib.Path(__file__).resolve().parent.parent
 def read(p):return json.loads(p.read_text())
 def catalog():
@@ -61,6 +62,9 @@ def plan(reports,attempts,published,ci):
         if r["state"]=="ready":
             if r["file"] in seen:r["state"]="duplicate"
             seen.add(r["file"])
+    for tid,a in attempts.items():
+        if re.fullmatch(r"A[0-9]{3}(?:R1)?",tid) and a.get("failure_kind")=="sentinel_reject" and a.get("state")=="stopped" and a.get("review")=="failure":
+            triage.append({"key":"reject:"+tid,"priority":0,"reason":"independent review of rejected candidate contract"})
     triage={r["key"]:r for r in triage}
     # Preserve approved code and stop further generation if publication is blocked.
     blocked=any(r["key"].startswith("publish:") for r in triage.values())
@@ -70,6 +74,7 @@ def plan(reports,attempts,published,ci):
     return {"version":1,"tasks":rows,"triage":sorted(triage.values(),key=lambda r:(r["priority"],r["key"])),"publication_blocked":blocked}
 def replenish(state):
     result=plan(*inputs(state))
+    result["dynamic_tasks"]=dynamic.dynamic_tasks(result["triage"],dynamic.load_attempts(state))
     p=state/"dispatcher/dev-queue.json";p.parent.mkdir(parents=True,exist_ok=True)
     p.write_text(json.dumps(result,indent=2,sort_keys=True)+"\n")
     print("Queue:",sum(r["state"]=="ready" for r in result["tasks"]),"ready;",len(result["triage"]),"triage records",flush=True)
