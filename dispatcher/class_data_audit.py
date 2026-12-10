@@ -1,4 +1,5 @@
 """Read-only public world/hotfix baseline inventory. No runtime or DB2 completeness claim."""
+import hashlib
 import json
 import os
 import pathlib
@@ -40,6 +41,55 @@ def binding_summary(mechanics,bindings):
             other_ids_for_script=[r for r in same_name if abs(r["spell_id"]) not in ids],
             status="baseline evidence only; resolve ranks, updates and runtime separately"))
     return result
+
+
+# Only these reviewed DELETE/INSERT-only source files may be rehearsed.
+# Their complete bytes must match the pinned git blob IDs.
+RESTORES=(
+    ("2026_11_11_47_lc735_restore_warrior_common_spells.sql","c531ea41fefc86e0de33c4f9e7895508192581ba",34428,"spell_warr_victory_rush"),
+    ("2026_11_11_66_lc735_restore_rogue_common_and_assassination.sql","a99915d2931c54939bc7c976bdcb31fa7c1e2b40",703,"spell_rog_garrote"),
+)
+
+def reviewed_sql(raw, expected):
+    digest=hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()
+    if digest!=expected:
+        raise ValueError("Unreviewed SQL blob")
+    return raw.decode("utf-8")
+
+def parse_rehearsal(data):
+    counts={}
+    for line in data.splitlines():
+        stage,warrior,rogue=line.split("\t")
+        if stage in counts:raise ValueError("Duplicate rehearsal stage")
+        counts[stage]=[int(warrior),int(rogue)]
+    if set(counts)!={"before","after_first","after_second"}:
+        raise ValueError("Incomplete rehearsal")
+    if counts["after_first"]!=[1,1] or counts["after_second"]!=[1,1]:
+        raise ValueError("Restore is not idempotent for selected bindings")
+    return counts
+
+def rehearse_restores(core,out):
+    # Same-name TEMPORARY table shadows the imported persistent table for
+    # this session only. No update file is applied to persistent data.
+    before=query("world_fixture","SELECT COUNT(*) FROM spell_script_names;")
+    sql=[]
+    for name,sha,_,_ in RESTORES:
+        raw=(core/"sql/updates/world"/name).read_bytes()
+        sql.append(reviewed_sql(raw,sha))
+    def counts(stage):
+        return "SELECT '"+stage+"',SUM(spell_id=34428 AND ScriptName='spell_warr_victory_rush'),SUM(spell_id=703 AND ScriptName='spell_rog_garrote') FROM spell_script_names;"
+    statements=["CREATE TEMPORARY TABLE spell_script_names AS SELECT * FROM world_fixture.spell_script_names;",
+                counts("before"),*sql,counts("after_first"),*sql,counts("after_second")]
+    data=subprocess.check_output(
+        ["docker","exec","-i",os.environ["DB_CONTAINER"],"mysql","-uroot","-pfixture-only","--batch","--skip-column-names","world_fixture"],
+        input="\n".join(statements)+"\n",text=True,timeout=60)
+    if query("world_fixture","SELECT COUNT(*) FROM spell_script_names;")!=before:
+        raise ValueError("Unexpected persistent table count change")
+    result=parse_rehearsal(data)
+    report={"scope":"only two reviewed native updates; session-local temporary copy; not full update replay","counts":result,
+            "source_blobs":[{"file":n,"blob":sha} for n,sha,_,_ in RESTORES]}
+    (out/"native-binding-restore-rehearsal.json").write_text(json.dumps(report,indent=2))
+    print("NATIVE BINDING REHEARSAL",json.dumps(report),flush=True)
 
 def main(core,out):
     manifest=json.loads((ROOT/"class-mechanics.json").read_text())
@@ -104,6 +154,7 @@ def main(core,out):
             "scope":"public base SQL only; no updates replayed; hotfix rows are not complete DB2, no runtime tests"}
     (out/"report.json").write_text(json.dumps(report,indent=2))
     print("CLASS DATA AUDIT",json.dumps(report),flush=True)
+    rehearse_restores(core,out)
 
 if __name__=="__main__":
     main(pathlib.Path(sys.argv[1]),pathlib.Path(sys.argv[2]))

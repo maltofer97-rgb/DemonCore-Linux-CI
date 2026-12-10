@@ -1,0 +1,71 @@
+{
+  "build": "7.3.5.26972",
+  "channel": "Retail",
+  "build_config": "3b0517b51edbe0b96f6ac5ea7eaaed38",
+  "cdn_config": "e36a8e77a07a33b6e3ec3ef980575cc5",
+  "build_registry": "https://wowtools.work/builds/",
+  "schema_repo": "wowdev/WoWDBDefs",
+  "schema_commit": "dcc52f39eb07829a277f34922e1aaa218acea9aa",
+  "scope": "Layout evidence only; no verified client DB2 bytes or exported spell records. Some layouts are shared with other builds.",
+  "tables": [
+    {
+      "table": "Spell",
+      "blob": "8f23036dc1b77c68d049685e44f3da328c9a767e",
+      "layout": [
+        "2273DFFF",
+        "60BB6C3F"
+      ]
+    },
+    {
+      "table": "SpellEffect",
+      "blob": "c7263f54e26c600e16b79959ddf8ed5d83b8a1d2",
+      "layout": [
+        "3244098B"
+      ]
+    },
+    {
+      "table": "SpellPower",
+      "blob": "82fef66aee466c24c1ca3dae722184ff6e27bd82",
+      "layout": [
+        "8E5E46EC"
+      ]
+    },
+    {
+      "table": "SpellCooldowns",
+      "blob": "ad1ed4d6a29ff666c3993029c0749ef016d4ecc7",
+      "layout": [
+        "CA8D8B3C",
+        "2FE23858"
+      ]
+    },
+    {
+      "table": "SpellMisc",
+      "blob": "217b193a40bdba718fbc19b69f8fd6e63cce3bdb",
+      "layout": [
+        "CDC114D5"
+      ]
+    },
+    {
+      "table": "SpellAuraOptions",
+      "blob": "a0ead1040a820f64e18e2cab8d4ebf9b87169689",
+      "layout": [
+        "E05BE94F"
+      ]
+    },
+    {
+      "table": "SpellTargetRestrictions",
+      "blob": "c23a5f19ee1629a77994eb9246f798e6a43ad2c1",
+      "layout": [
+        "7B330026"
+      ]
+    },
+    {
+      "table": "SpellClassOptions",
+      "blob": "a119631a071cbb10d7d57baa6782e3f74320c19b",
+      "layout": [
+        "80FBD67A",
+        "E3225DE2"
+      ]
+    }
+  ]
+}

@@ -17,10 +17,13 @@
       "class": "demon_hunter",
       "script": "spell_dh_glide",
       "candidate_ids": [
-        196353,
-        197154
+        131347
       ],
-      "related_ids": []
+      "related_ids": [
+        196353,
+        197154,
+        199303
+      ]
     },
     {
       "class": "demon_hunter",
@@ -41,11 +44,10 @@
       "candidate_ids": [
         102543,
         102558,
-        102560
-      ],
-      "related_ids": [
+        102560,
         33891
-      ]
+      ],
+      "related_ids": []
     },
     {
       "class": "hunter",
@@ -55,7 +57,9 @@
       ],
       "related_ids": [
         120694,
-        213466
+        213466,
+        19574,
+        231548
       ]
     },
     {
