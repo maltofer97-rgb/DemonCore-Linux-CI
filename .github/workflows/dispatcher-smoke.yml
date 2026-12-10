@@ -1,8 +1,5 @@
 name: Sentinel isolated Go protocol verification
 on:
-  push:
-    branches: ['verify/sentinel-go-protocol']
-    paths: ['.github/workflows/dispatcher-smoke.yml']
   workflow_dispatch:
     inputs:
       extra_usage_off:
@@ -22,14 +19,14 @@ concurrency:
   cancel-in-progress: false
 jobs:
   smoke:
-    if: github.ref == 'refs/heads/verify/sentinel-go-protocol' && github.actor == github.repository_owner && github.run_attempt == 1 && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.extra_usage_off == true))
+    if: github.ref == 'refs/heads/verify/sentinel-go-protocol' && github.actor == github.repository_owner && github.run_attempt == 1 && github.event_name == 'workflow_dispatch' && inputs.extra_usage_off == true
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
       - name: One bounded Go request; no checkout or external executable
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          SCENARIO: ${{ inputs.scenario || 'positive' }}
+          SCENARIO: ${{ inputs.scenario }}
         run: |
           python3 - <<'PY'
           import os, json, math, urllib.request, urllib.error
