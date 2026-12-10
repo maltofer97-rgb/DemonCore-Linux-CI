@@ -14,6 +14,7 @@ on:
     paths:
       - '.github/workflows/demoncore-development.yml'
       - 'dispatcher/spec_review.py'
+      - 'dispatcher/develop.py'
 permissions:
   contents: read
 concurrency:
