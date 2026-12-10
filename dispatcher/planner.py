@@ -33,8 +33,12 @@ def plan(reports,attempts,published,ci):
         elif not set(deps)<=complete:row["state"]="waiting_dependency"
         elif tid in attempts:
             a=attempts[tid]
-            # No automatic retry for ambiguous inference, publication or infra errors.
-            if a.get("state")=="stopped" and (a.get("propose")=="failure" and a.get("failure_kind")=="invalid_candidate" or a.get("propose")=="success" and (a.get("test")=="failure" and a.get("failure_kind")=="test_failure" or a.get("review")=="failure" and a.get("failure_kind")=="sentinel_reject")):
+            # One explicitly authorized historical recovery: run 48432905003 logged ValueError.
+            # Its precise source is unknown; do not generalize to other failed inference.
+            if tid=="A007" and a.get("run")=="48432905003" and a.get("state")=="stopped" and a.get("propose")=="failure" and all(a.get(k)=="skipped" for k in ("test","review","publish")) and "failure_kind" not in a:
+                a={**a,"failure_kind":"historical_value_error"}
+            # No automatic retry for other ambiguous inference, publication or infra errors.
+            if a.get("state")=="stopped" and (a.get("propose")=="failure" and a.get("failure_kind") in ("invalid_candidate","historical_value_error") or a.get("propose")=="success" and (a.get("test")=="failure" and a.get("failure_kind")=="test_failure" or a.get("review")=="failure" and a.get("failure_kind")=="sentinel_reject")):
                 rid=tid+"R1"
                 row["state"]="retry_pending" if rid not in attempts else "retry_exhausted"
                 if rid not in attempts:
