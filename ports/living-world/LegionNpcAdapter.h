@@ -22,6 +22,7 @@ public:
         Position pos;
         pos.Relocate(x,y,z,o);
         if (!pos.IsPositionValid()||!map_.IsGridLoaded(x,y)||!sObjectMgr->GetCreatureTemplate(n.entry))return false;
+        if(n.instance&&map_.GetZoneId(x,y,z)!=n.instance)return false;
         if (!fence_.begin(n,freshClaim,exclusiveOwner,true))return false;
         const LivingWorldNpcTag tag{n.id,n.attempt,n.epoch};
         auto* summon=map_.SummonCreature(n.entry,pos,nullptr,0,nullptr,ObjectGuid::Empty,0,0,ObjectGuid::Empty,nullptr,&tag);
@@ -62,7 +63,7 @@ public:
 private:
     bool context(const NpcIdentity& n)const {
         return std::this_thread::get_id()==thread_&&map_.IsLivingWorldUpdateThread()&&n.valid()&&map_.GetId()==n.map&&map_.GetInstanceId()==n.instance&&
-            !map_.Instanceable()&&!map_.CanCreatedZone();
+            !map_.Instanceable()&& (n.instance?map_.CanCreatedZone()&&dynamic_cast<ZoneMap*>(&map_)!=nullptr:!map_.CanCreatedZone());
     }
     TempSummon* resolve(const NpcIdentity& n) {
         auto* owned=fence_.owned(n.id);
