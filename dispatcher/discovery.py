@@ -169,7 +169,7 @@ def donor_window(topic,rows,api,raw=None):
     seen={s["repo"].lower() for d in rows.values() for s in d["sources"] if s["repo"] not in (CORE_REPO,BOTS_REPO)}
     for item in results:
         repo=item.get("full_name","")
-        if not safe_repo(repo) or repo.lower() in seen or repo in (CORE_REPO,BOTS_REPO) or item.get("private") is not False or item.get("archived") is True or item.get("fork") is True:continue
+        if not safe_repo(repo) or repo.lower() in seen or repo.lower() in (CORE_REPO.lower(),BOTS_REPO.lower()) or item.get("private") is not False or item.get("archived") is True or item.get("fork") is True:continue
         hint=(item.get("license") or {}).get("spdx_id","NOASSERTION")
         if hint not in LICENSES:hint="NOASSERTION"
         try:
@@ -196,6 +196,11 @@ def donor_window(topic,rows,api,raw=None):
             except (OSError,ValueError,TypeError,KeyError):continue
     return None
 
+def available_slots(rows):
+    reserved={t["id"] for t in json.loads((pathlib.Path(__file__).resolve().parent/"donor-backlog.json").read_text())["tasks"]}
+    if reserved.intersection(rows):raise ValueError("Static/discovered task ID collision")
+    return [f"DC-D{i:02d}" for i in range(20,100) if f"DC-D{i:02d}" not in rows and f"DC-D{i:02d}" not in reserved]
+
 def replenish(state,excluded=None,api=public_api,now=None,raw=None):
     """At most one native and one donor question/day. No Go call here."""
     import os
@@ -215,9 +220,7 @@ def replenish(state,excluded=None,api=public_api,now=None,raw=None):
     for p in (state/"dispatcher/audit-attempts").glob("*.json"):
         if p.is_file() and not p.is_symlink():attempted.add(json.loads(p.read_text()).get("task",{}).get("id"))
     if sum(rid not in attempted for rid in rows)>=MAX_PENDING:return []
-    reserved={t["id"] for t in json.loads((pathlib.Path(__file__).resolve().parent/"donor-backlog.json").read_text())["tasks"]}
-    if reserved.intersection(rows):raise ValueError("Static/discovered task ID collision")
-    slots=[f"DC-D{i:02d}" for i in range(20,100) if f"DC-D{i:02d}" not in rows and f"DC-D{i:02d}" not in reserved]
+    slots=available_slots(rows)
     if not slots:return []
     # Reservation before network; no repeated query on a partially completed day.
     with marker.open("x") as f:json.dump({"version":1,"day":day,"state":"reserved"},f)

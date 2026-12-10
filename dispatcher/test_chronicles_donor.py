@@ -24,10 +24,20 @@ class ChroniclesTests(unittest.TestCase):
             self.assertTrue(any(repo == "Chronoicle/Chronicles" for repo, _, _ in entries))
             for repo, path, sha in entries:
                 ref = pins[(repo, path, sha)]
-                first, last = audit.CLASS_EXCERPTS[sha]
+                source = next(s for s in audit.CHRONICLES_SOURCES[t["id"][3:]] if (s["repo"], s["path"], s["sha"]) == (repo, path, sha))
+                first, last = source["first"], source["last"]
+                self.assertEqual(source["ref"], ref)
                 discovery.source(dict(repo=repo,path=path,sha=sha,ref=ref,first=first,last=last))
                 if repo == "Chronoicle/Chronicles":
                     self.assertEqual(ref, REV)
         self.assertEqual(len({t["id"] for t in backlog["tasks"]}), len(backlog["tasks"]))
         self.assertFalse(backlog["limits"]["extra_spend"])
         self.assertTrue(backlog["limits"]["merge_owner_only"])
+
+    def test_reserved_ids_and_old_evidence(self):
+        slots = discovery.available_slots({})
+        self.assertIn("DC-D20", slots)
+        self.assertFalse(set(slots) & {f"DC-D{i}" for i in range(96, 100)})
+        with self.assertRaises(ValueError):
+            discovery.available_slots({"DC-D96": {}})
+        self.assertEqual(audit.CLASS_EXCERPTS["0bd0b4b8afc25023f8739ab0ff64a1974a78a0a0"], (217, 244))
