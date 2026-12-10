@@ -35,6 +35,10 @@ class CommandTests(unittest.TestCase):
             claim(self.state,d["id"],"develop",100,self.now)
             with self.assertRaises(ValueError):claim(self.state,d["id"],"develop",101,self.now)
         self.assertFalse(reserve(self.state,{**self.d,"signal_sha":self.sha},self.now))
+    def test_expired_claim_rejected_same_day(self):
+        d={**self.d,"signal_sha":self.sha}
+        self.assertTrue(reserve(self.state,d,self.now))
+        with self.assertRaises(ValueError):claim(self.state,d["id"],"develop",100,self.now+dt.timedelta(hours=2))
     def test_route_persists_before_dispatch(self):
         calls=[]
         def fetch(p):
