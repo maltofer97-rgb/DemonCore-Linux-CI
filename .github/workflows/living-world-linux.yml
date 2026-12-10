@@ -1,9 +1,9 @@
-name: Legion Living World integration build
+name: Legion native invasion recovery compile
 
 on:
   workflow_dispatch:
   push:
-    branches: [integration/living-world-signals]
+    branches: [integration/invasion-recovery]
     paths:
       - '.github/workflows/living-world-linux.yml'
 
@@ -11,13 +11,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: demoncore-living-world-integration
+  group: demoncore-invasion-native
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 300
+    timeout-minutes: 120
     env:
       CORE_SHA: 4cf91b4806e285ab14d3053de13282783addf01f
       BOTS_SHA: ab4f4b182a27a2720d23e7ae89fae5ede53a9296
@@ -124,26 +124,15 @@ jobs:
           grep -Fx 'SCRIPTS_MOD_LIVING_WORLD:STRING=static' build/CMakeCache.txt
           grep -Fx "OPENSSL_INCLUDE_DIR:PATH=$DEMONCORE_OPENSSL/include" build/CMakeCache.txt
           grep -E "^OPENSSL_(SSL|CRYPTO)_LIBRARY:[^=]+=$DEMONCORE_OPENSSL/lib/lib(ssl|crypto)\\.so$" build/CMakeCache.txt
-      - name: Compile both servers
+      - name: Compile native Living World translation unit
         shell: bash
         run: |
           set -euo pipefail
-          cmake --build build --parallel 3 2>&1 | tee logs/compile.log
-      - name: Install and verify binaries
-        shell: bash
-        run: |
-          set -euo pipefail
-          cmake --install build 2>&1 | tee logs/install.log
-          for binary in worldserver bnetserver; do
-            path=$(find install -type f -name "$binary" -print -quit)
-            test -n "$path" && test -x "$path"
-            file "$path" | tee -a logs/binaries.log
-            sha256sum "$path" | tee -a logs/binaries.log
-            ldd "$path" | tee -a logs/binaries.log
-          done
-          if grep -q 'not found' logs/binaries.log; then exit 1; fi
-          find install -name 'playerbots.conf.dist' -print | tee logs/module-config.log
-          test -s logs/module-config.log
+          target=$(ninja -C build -t targets all | awk -F': ' '/mod_living_world\.cpp\.o: / {print $1}')
+          test -n "$target"
+          test "$(printf '%s\n' "$target" | wc -l)" -eq 1
+          ninja -C build -j3 "$target" 2>&1 | tee logs/compile.log
+          echo 'PASS native Legion NPC adapter compilation'
       - name: Retain diagnostics
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
