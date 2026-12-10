@@ -27,7 +27,6 @@ npc=query("SELECT npc_id FROM lw_invasion_npc WHERE event_id=6 AND slot=1;")
 assert int(npc)>0
 native("reserve",6,200,1,1,1,999,1)
 eq("SELECT CONCAT(npc_id,':',creature_entry,':',map_id) FROM lw_invasion_npc;",npc+":100:0")
-native("reserve",6,200,1,0,2,101,0) if False else None
 native("reserve",6,200,1,2,2,101,0)
 native("reserve",4,200,3,4,1,101,0)
 eq("SELECT COUNT(*) FROM lw_invasion_npc;",1)
