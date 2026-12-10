@@ -142,7 +142,12 @@ jobs:
           printf "script target: %s\n" "$script_target"
           test -n "$script_target"
           test "$(printf '%s\n' "$script_target" | wc -l)" -eq 1
-          ninja -C build -j3 "$target" "$map_target" "$script_target" 2>&1 | tee logs/compile.log
+          creature_target=$(awk -F': ' '/[/]Creature[/]Creature\.cpp\.o: / {print $1}' logs/ninja-targets.txt)
+          summon_target=$(awk -F': ' '/[/]Creature[/]TemporarySummon\.cpp\.o: / {print $1}' logs/ninja-targets.txt)
+          test -n "$creature_target" && test -n "$summon_target"
+          test "$(printf '%s\n' "$creature_target" | wc -l)" -eq 1
+          test "$(printf '%s\n' "$summon_target" | wc -l)" -eq 1
+          ninja -C build -j3 "$target" "$map_target" "$script_target" "$creature_target" "$summon_target" 2>&1 | tee logs/compile.log
           echo 'PASS native Legion NPC adapter compilation'
       - name: Retain diagnostics
         if: always()
