@@ -42,7 +42,7 @@ public:
             auto pair=events.emplace(std::make_pair(k.event,k.due),k);
             if (!pair.second && pair.first->second.key()!=k.key()) return false;
             if (!r.npcId) {
-                if (r.npcRevision || r.slot || r.entry || r.map || r.retired) return false;
+                if (r.npcRevision || r.attemptId || r.slot || r.entry || r.map || r.retired) return false;
                 continue;
             }
             if (r.npcRevision!=k.revision || !r.slot || r.slot>128 || !r.entry || !ids.insert(r.npcId).second ||
@@ -93,7 +93,7 @@ public:
         work=std::move(next);return true;
     }
     // Must be called before external spawn. One attempt per ID in this process;
-    // after an ambiguous outcome only an authoritative observed entity may clear it.
+    // a persisted attempt never authorizes a second spawn, even after restart.
     bool beginSpawn(std::uint64_t id){
         if(!id || !authorized_.erase(id) || uncertain_.size()>=RecoveryLimit) return false;
         return uncertain_.insert(id).second;
