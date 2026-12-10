@@ -12,3 +12,7 @@ LivingWorld.RecoveryEnabled = 0
 # Requires 001–007 and an isolated, explicitly built synthetic fixture.
 # No automatic takeover. Schedule shutdown with enough time for asynchronous drain; never force-reset an owner.
 LivingWorld.NpcWorldEnabled = 0
+
+# Passive observation of native persisted assault wrappers, no game effects or scheduling.
+# Requires matching native character DB schema; disabled by default.
+LivingWorld.NativeAssaultObservationEnabled = 0
