@@ -1,0 +1,15 @@
+{
+  "batch": "81e4e5ef541d51bf2a452be6",
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "bots": "ab4f4b182a27a2720d23e7ae89fae5ede53a9296",
+  "results": [
+    {
+      "id": "DC-D11",
+      "agent": "Atlas",
+      "status": "stopped",
+      "stage": "source",
+      "reason": "HTTPError"
+    }
+  ],
+  "complete": false
+}
