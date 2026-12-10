@@ -168,6 +168,51 @@ void ScriptMgr::OnWorldUpdate(uint32 diff)
     FOREACH_SCRIPT(WorldScript)->OnLivingWorldNpcDeath(map, instance, id, attempt, epoch, high, low);
 }
 void ScriptMgr::OnLivingWorldMapDestroyed(Map* map)""")
+    # Atomic coalesced hints in native managers; no script calls or pointers.
+    # No interpretation as completion, no rewards and no additional schedules.
+    signals=root/"src/server/game/Globals/NativeInvasionSignals.h"
+    if signals.exists():raise ValueError("Unexpected existing native signal header")
+    files[signals]=pathlib.Path(__file__).with_name("NativeInvasionSignals.h").read_bytes()
+    quest_h="src/server/game/Globals/QuestData.h"
+    change(quest_h,"#define _QuestDataStoreh_","#define _QuestDataStoreh_\n#include \"NativeInvasionSignals.h\"")
+    change(quest_h,"    std::atomic<bool> needWait;",
+        "    std::atomic<bool> needWait;\n    uint32 ConsumeLivingWorldQuestSignals() noexcept { return _lwQuestSignals.consume(); }")
+    change(quest_h,"private:\n    void LoadAreaQuestRelations();",
+        "private:\n    demoncore::living::NativeQuestSignals _lwQuestSignals;\n    void LoadAreaQuestRelations();")
+    quest_cpp="src/server/game/Globals/QuestData.cpp"
+    change(quest_cpp,"    CharacterDatabase.CommitTransaction(trans);\n}\n\nvoid QuestDataStoreMgr::CleanupExpiredWorldQuestStates()",
+        """    CharacterDatabase.CommitTransaction(trans);
+    _lwQuestSignals.mark(demoncore::living::NativeQuestSignals::Save);
+}
+
+void QuestDataStoreMgr::CleanupExpiredWorldQuestStates()""")
+    change(quest_cpp,"                if (worldQuest->quest && worldQuest->quest->IsLegionInvasion())\n                    WorldLegionInvasionZoneID = 0;",
+        """                if (worldQuest->quest && worldQuest->quest->IsLegionInvasion())
+                {
+                    if (WorldLegionInvasionZoneID != 0)
+                        _lwQuestSignals.mark(demoncore::living::NativeQuestSignals::Expiry);
+                    WorldLegionInvasionZoneID = 0;
+                }""")
+    change(quest_cpp,"    needWait = false;\n}\n\nvoid QuestDataStoreMgr::SetQuestObjectiveBuggedState",
+        "    needWait = false;\n    _lwQuestSignals.mark(demoncore::living::NativeQuestSignals::Reset);\n}\n\nvoid QuestDataStoreMgr::SetQuestObjectiveBuggedState")
+    change(quest_cpp,"    }\n}\n\nvoid QuestDataStoreMgr::ForceStartLegionAssault",
+        "    }\n    _lwQuestSignals.mark(demoncore::living::NativeQuestSignals::Clear);\n}\n\nvoid QuestDataStoreMgr::ForceStartLegionAssault")
+    change(quest_cpp,"    needWait = false;\n}\n\nuint32 QuestDataStoreMgr::GetWorldQuestFactionAnalog",
+        "    needWait = false;\n    _lwQuestSignals.mark(demoncore::living::NativeQuestSignals::Reset);\n}\n\nuint32 QuestDataStoreMgr::GetWorldQuestFactionAnalog")
+    event_h="src/server/game/Events/GameEventMgr.h"
+    change(event_h,'#include "SharedDefines.h"','#include "SharedDefines.h"\n#include "NativeInvasionSignals.h"')
+    change(event_h,"    uint32 GetCountOfRepeatEvent(uint32 event) const;\nprivate:",
+        """    uint32 GetCountOfRepeatEvent(uint32 event) const;
+    uint64 ConsumeLivingWorldEventSignals() noexcept { return _lwEventSignals.consume(); }
+private:
+    demoncore::living::NativeEventSignals _lwEventSignals;""")
+    event_cpp="src/server/game/Events/GameEventMgr.cpp"
+    change(event_cpp,"        sOutdoorPvPMgr->HandleGameEventStart(event_id);\n        return false;",
+        "        sOutdoorPvPMgr->HandleGameEventStart(event_id);\n        _lwEventSignals.mark(event_id);\n        return false;")
+    change(event_cpp,"    sOutdoorPvPMgr->HandleGameEventStart(event_id);\n\n    return conditions_met;",
+        "    sOutdoorPvPMgr->HandleGameEventStart(event_id);\n    _lwEventSignals.mark(event_id);\n\n    return conditions_met;")
+    change(event_cpp,"}\n\nvoid GameEventMgr::LoadFromDB()",
+        "    _lwEventSignals.mark(event_id);\n}\n\nvoid GameEventMgr::LoadFromDB()")
     # Validate all anchors before modifying any source.
     for p,data in files.items():p.write_bytes(data)
 
