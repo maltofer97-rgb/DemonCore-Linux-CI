@@ -1,4 +1,6 @@
 #include "ScriptMgr.h"
+#include "QuestData.h"
+#include "GameEventMgr.h"
 #include "Config.h"
 #include "LivingWorldLifecycle.h"
 #include "AsyncEventStore.h"
@@ -26,6 +28,7 @@ public:
         if (seconds>=0) {
             lifecycle_.update(diff, static_cast<std::uint64_t>(seconds));
             store_.update(diff, static_cast<std::uint64_t>(seconds));
+            nativeAssault_.hint(sQuestDataStore->ConsumeLivingWorldQuestSignals(),sGameEventMgr->ConsumeLivingWorldEventSignals());
             nativeAssault_.update(static_cast<std::uint64_t>(seconds));
         }
         if(ownerRequested_&&store_.healthy()&&store_.recovery().ready()) { owner_.start(true);ownerRequested_=false; }
