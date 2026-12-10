@@ -73,13 +73,13 @@ def recent(a,now):
 def counts(state,cat=None,now=None):
     now=utc(now);cat=cat or {}
     roles={a:0 for a in WEIGHTS}
-    for folder,pattern in (("audit-attempts",r"[0-9a-f]{24}"),("triage-attempts",r"T[0-9a-f]{24}"),("dev-attempts",r"A[0-9]{3}(?:R1)?")):
+    for folder,pattern in (("audit-attempts",r"[0-9a-f]{24}"),("triage-attempts",r"T[0-9a-f]{24}"),("dev-attempts",r"A[0-9]{3}(?:R1)?"),("native-attempts",r"N[0-9a-f]{40}")):
         for p in (state/"dispatcher"/folder).glob("*.json"):
             if not re.fullmatch(pattern,p.stem):continue
             if p.is_symlink() or not p.is_file() or p.stat().st_size>100000:raise ValueError("Invalid reservation file")
             a=json.loads(p.read_text())
             if not recent(a,now):continue
-            if folder=="triage-attempts":roles["Sentinel"]+=1
+            if folder in ("triage-attempts","native-attempts"):roles["Sentinel"]+=1
             elif folder=="audit-attempts":
                 role=a.get("task",{}).get("agent")
                 if role not in roles:raise ValueError("Unknown reserved audit agent")

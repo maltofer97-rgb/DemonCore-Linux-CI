@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "targets": [
+    {
+      "pr": 25,
+      "head": "a7e035c932292272246e63ab1261488dfc7ded1a",
+      "origin": "a4f7cf6399d319779c1b3c23880ca5e194af6159",
+      "branch": "integration/native-server-first",
+      "build_run": 48624541476,
+      "regression_run": 48624540993,
+      "build_workflow": 448833123,
+      "regression_workflow": 448054409,
+      "files": [
+        ".github/workflows/demoncore-native.yml",
+        "dispatcher/audit.py",
+        "dispatcher/develop.py",
+        "dispatcher/policy.json",
+        "native/README.md",
+        "native/apply_native.py",
+        "native/patches.json",
+        "native/tasks.json",
+        "native/test_native.py"
+      ]
+    }
+  ]
+}
