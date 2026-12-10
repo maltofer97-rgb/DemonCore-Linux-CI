@@ -1,5 +1,8 @@
 name: Sentinel isolated Go protocol verification
 on:
+  push:
+    branches: ['verify/sentinel-go-protocol']
+    paths: ['.github/workflows/dispatcher-smoke.yml']
   workflow_dispatch:
     inputs:
       extra_usage_off:
@@ -19,14 +22,14 @@ concurrency:
   cancel-in-progress: false
 jobs:
   smoke:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/verify/sentinel-go-protocol' && github.actor == github.repository_owner && github.run_attempt == 1 && inputs.extra_usage_off == true
+    if: github.ref == 'refs/heads/verify/sentinel-go-protocol' && github.actor == github.repository_owner && github.run_attempt == 1 && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.extra_usage_off == true))
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
       - name: One bounded Go request; no checkout or external executable
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          SCENARIO: ${{ inputs.scenario }}
+          SCENARIO: ${{ inputs.scenario || 'negative' }}
         run: |
           python3 - <<'PY'
           import os, json, math, urllib.request, urllib.error
@@ -79,6 +82,7 @@ jobs:
                   usage=r["usage"]
                   if usage["opencode"]["billing_source"]!="go-plus" or type(usage["cost"]) not in (int,float) or usage["cost"]!=0:
                       raise ValueError("Unexpected billing source or cost")
+                  print("GO billing verified: go-plus cost=0",flush=True)
                   choices=r["choices"]
                   if len(choices)!=1 or choices[0]["finish_reason"]!="stop": raise ValueError("Incomplete answer")
                   message=choices[0]["message"]
