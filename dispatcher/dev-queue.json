@@ -7,13 +7,13 @@
       "weekly": 0.0
     },
     "peak_percent": 0.0,
-    "remaining_units": 5,
-    "reserved_units": 11,
+    "remaining_units": 2,
+    "reserved_units": 14,
     "role_units": {
-      "Arcanist": 1,
+      "Arcanist": 2,
       "Atlas": 2,
-      "Phantom": 1,
-      "Sentinel": 5,
+      "Phantom": 2,
+      "Sentinel": 6,
       "Titan": 2
     },
     "soft_weights": {
@@ -26,17 +26,115 @@
     "version": 1,
     "window_hours": 6
   },
+  "community_leads": [
+    {
+      "agent": "Arcanist",
+      "id": "9429cac5943bdd11ddb21c7e6cc71a8199f6939e1f83339ab236b0dd2e645c2c",
+      "report": "DC-D94",
+      "signal": "spells",
+      "state": "waiting_native_research",
+      "url": "https://github.com/Titans-Project/LegionCore-Reforged/issues/81"
+    },
+    {
+      "agent": "Atlas",
+      "id": "f21ee12bd897ba29d7236a1e768be31c45e5eb5707b215b31d625d2eba5f2af3",
+      "report": "DC-D11",
+      "signal": "scenario",
+      "state": "advisory_ready",
+      "url": "https://github.com/Titans-Project/LegionCore-Reforged/issues/92"
+    },
+    {
+      "agent": "Atlas",
+      "id": "b7a016fd7294eb26f1d2de0db3c097a721af37f05f18c9beafa1016e1f931ecf",
+      "report": "DC-D11",
+      "signal": "scenario",
+      "state": "advisory_ready",
+      "url": "https://github.com/Titans-Project/LegionCore-Reforged/issues/91"
+    },
+    {
+      "agent": "Atlas",
+      "id": "555661da58bd70e4bed4a35dfe3bee7b0017bca81c5cd59f7947bf174833e992",
+      "report": "DC-D11",
+      "signal": "scenario",
+      "state": "advisory_ready",
+      "url": "https://github.com/Titans-Project/LegionCore-Reforged/issues/87"
+    },
+    {
+      "agent": "Titan",
+      "id": "d82c3510abb05ebf5fbf5fbd668b31a870a13b6272be4475e3f4ba41575e50f4",
+      "report": "DC-D03",
+      "signal": "core",
+      "state": "advisory_ready",
+      "url": "https://github.com/Titans-Project/LegionCore-Reforged/issues/89"
+    },
+    {
+      "agent": "Arcanist",
+      "id": "0845c631a07dd47de25110cd54c3b5f2b8cdbd973916c2c36fd67dc3cc27aeb2",
+      "report": "DC-D94",
+      "signal": "spells",
+      "state": "waiting_native_research",
+      "url": "https://github.com/Titans-Project/LegionCore-Reforged/issues/86"
+    },
+    {
+      "agent": "Arcanist",
+      "id": "9044be710e285159ed1c3752339269764953ce8fd796b0d981f2db651f9a4ad4",
+      "report": "DC-D94",
+      "signal": "spells",
+      "state": "waiting_native_research",
+      "url": "https://github.com/Titans-Project/LegionCore-Reforged/issues/85"
+    },
+    {
+      "agent": "Titan",
+      "id": "0f9fe4fc07ff426e094c0fc82bf8d64cf96e1cde385df4c241ac9c6f553782c7",
+      "report": "DC-D03",
+      "signal": "core",
+      "state": "advisory_ready",
+      "url": "https://github.com/Titans-Project/LegionCore-Reforged/issues/83"
+    },
+    {
+      "agent": "Titan",
+      "id": "db9b5e032a177d2c57f5b4de6b0f25fd8c392087d870155a753f0588b4eae398",
+      "report": "DC-D03",
+      "signal": "core",
+      "state": "advisory_ready",
+      "url": "https://github.com/Titans-Project/LegionCore-Reforged/issues/66"
+    },
+    {
+      "agent": "Titan",
+      "id": "49835e3d7a31e2e141075ad6bca250ce45f2a0cd55a2180eacfa5a9359b384af",
+      "report": "DC-D03",
+      "signal": "core",
+      "state": "advisory_ready",
+      "url": "https://github.com/Titans-Project/LegionCore-Reforged/issues/82"
+    },
+    {
+      "agent": "Arcanist",
+      "id": "ab12a85f9fdcefdda5b08fcc55ed14e687a0c412166359b3a33816daffb27c0b",
+      "report": "DC-D94",
+      "signal": "spells",
+      "state": "waiting_native_research",
+      "url": "https://github.com/Titans-Project/LegionCore-Reforged/issues/79"
+    },
+    {
+      "agent": "Phantom",
+      "id": "e90f1b0f2979c45b47730a256ba8b02c43a4c3ad3b7af00f159701e7e44e25b3",
+      "report": "DC-D91",
+      "signal": "bots",
+      "state": "advisory_ready",
+      "url": "https://github.com/Titans-Project/LegionCore-Reforged/issues/74"
+    }
+  ],
   "dynamic_tasks": [
     {
       "agent": "Sentinel",
       "evidence": {
-        "contract": "A202",
-        "fingerprint": "54291fef1f8b5772ce379d6004b889666ad0baa8e1eaafbe174c6e6ea1c03815",
-        "version": 2
+        "run": "48617895507",
+        "sha": "b8c0259af8752d828e074b4a5388d087554b9ff7",
+        "version": 3
       },
-      "id": "T19e796fcc2813923f0da294e",
-      "kind": "generated",
-      "priority": -1,
+      "id": "T5be5ce7d22cba9c7c4fdfbff",
+      "kind": "ci",
+      "priority": 0,
       "state": "ready"
     },
     {
@@ -98,6 +196,16 @@
     {
       "agent": "Sentinel",
       "evidence": {
+        "report": "DC-D91"
+      },
+      "id": "T8dcfaffb83b4e935b9879dde",
+      "kind": "report",
+      "priority": 1,
+      "state": "ready"
+    },
+    {
+      "agent": "Sentinel",
+      "evidence": {
         "contract": "A205",
         "fingerprint": "54291fef1f8b5772ce379d6004b889666ad0baa8e1eaafbe174c6e6ea1c03815",
         "version": 2
@@ -151,6 +259,39 @@
       "id": "Tfe46e8590391133b13472cfd",
       "kind": "generated",
       "priority": 1,
+      "state": "ready"
+    },
+    {
+      "agent": "Sentinel",
+      "evidence": {
+        "fingerprint": "bf239733f09acc55056b500f43b27200b7b5b9892fc2d0c8bc658f885cd873fa",
+        "lead": "e90f1b0f2979c45b47730a256ba8b02c43a4c3ad3b7af00f159701e7e44e25b3"
+      },
+      "id": "T5e0f00ffd849bbc66a2d81c1",
+      "kind": "community_lead",
+      "priority": 3,
+      "state": "ready"
+    },
+    {
+      "agent": "Sentinel",
+      "evidence": {
+        "fingerprint": "e8bc715f1621d2d3bf2cd9310cd1560b11a7c2998db3b99b895cbfa192c67af4",
+        "lead": "f21ee12bd897ba29d7236a1e768be31c45e5eb5707b215b31d625d2eba5f2af3"
+      },
+      "id": "T9162c51f126ee02562d2a1bb",
+      "kind": "community_lead",
+      "priority": 3,
+      "state": "ready"
+    },
+    {
+      "agent": "Sentinel",
+      "evidence": {
+        "fingerprint": "371c9642da7d178434899ccb0b9e3f398740f4f5ba1620efc2d0c680b230f833",
+        "lead": "d82c3510abb05ebf5fbf5fbd668b31a870a13b6272be4475e3f4ba41575e50f4"
+      },
+      "id": "Teb07c0ab5b484865140209a4",
+      "kind": "community_lead",
+      "priority": 3,
       "state": "ready"
     }
   ],
@@ -245,7 +386,7 @@
       "reports": [
         "DC-D14"
       ],
-      "state": "waiting_sentinel"
+      "state": "waiting_new_evidence"
     },
     {
       "depends": [],
@@ -406,6 +547,13 @@
       "sha": "3e1785031f2cf36a2e215e5a46d256005d4ae82a"
     },
     {
+      "ci_version": 3,
+      "key": "ci:48617895507",
+      "priority": 0,
+      "reason": "inspect failed trusted CI; no automatic infrastructure patch",
+      "sha": "b8c0259af8752d828e074b4a5388d087554b9ff7"
+    },
+    {
       "key": "generated:A104:901d87eb9b4a40e343413b0fab266c05f931650dfd80cedc099975573d80ea97",
       "priority": 1,
       "reason": "independent specification admission before candidate generation",
@@ -461,6 +609,26 @@
       "key": "report:DC-D14",
       "priority": 1,
       "reason": "review findings and establish a fixed acceptance contract"
+    },
+    {
+      "key": "report:DC-D91",
+      "priority": 1,
+      "reason": "review findings and establish a fixed acceptance contract"
+    },
+    {
+      "key": "community:f21ee12bd897ba29d7236a1e768be31c45e5eb5707b215b31d625d2eba5f2af3:e8bc715f1621d2d3bf2cd9310cd1560b11a7c2998db3b99b895cbfa192c67af4",
+      "priority": 3,
+      "reason": "review public lead with related research; advisory only"
+    },
+    {
+      "key": "community:d82c3510abb05ebf5fbf5fbd668b31a870a13b6272be4475e3f4ba41575e50f4:371c9642da7d178434899ccb0b9e3f398740f4f5ba1620efc2d0c680b230f833",
+      "priority": 3,
+      "reason": "review public lead with related research; advisory only"
+    },
+    {
+      "key": "community:e90f1b0f2979c45b47730a256ba8b02c43a4c3ad3b7af00f159701e7e44e25b3:bf239733f09acc55056b500f43b27200b7b5b9892fc2d0c8bc658f885cd873fa",
+      "priority": 3,
+      "reason": "review public lead with related research; advisory only"
     }
   ],
   "version": 1

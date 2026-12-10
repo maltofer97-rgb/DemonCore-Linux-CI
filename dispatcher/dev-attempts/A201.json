@@ -1,0 +1,1 @@
+{"id": "A201", "state": "reserved", "run": "48619657971", "agent": "Arcanist", "reserved_at": "2026-12-10T18:44:47.735903+00:00", "day": "2026-12-10", "quota_at_reservation": {"rolling": 0.0, "weekly": 0.0, "monthly": 0.0}, "contract_sha256": "f1853ff52e87bae8aa89593d7609e09631b55dc73e863a79e07b48317261ec20"}
