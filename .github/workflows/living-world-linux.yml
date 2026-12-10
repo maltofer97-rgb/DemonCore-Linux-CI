@@ -148,7 +148,7 @@ jobs:
           test "$(printf '%s\n' "$creature_target" | wc -l)" -eq 1
           test "$(printf '%s\n' "$summon_target" | wc -l)" -eq 1
           compat_targets=()
-          for name in MapInstanced GameEventMgr PlayerbotAI PlayerbotMgr; do
+          for name in MapInstanced GameEventMgr QuestData PlayerbotAI PlayerbotMgr; do
             obj=$(awk -F': ' -v name="$name" '$1 ~ ("/" name "[.]cpp[.]o$") {print $1}' logs/ninja-targets.txt)
             test -n "$obj"
             test "$(printf '%s\n' "$obj" | wc -l)" -eq 1
