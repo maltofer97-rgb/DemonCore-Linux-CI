@@ -2,11 +2,9 @@
 #include "Config.h"
 #include "LivingWorldLifecycle.h"
 #include "AsyncEventStore.h"
-// Native adapter is compiled but not activated until a map-thread coordinator is proven.
+// Native NPC world effects are separately opt-in and disabled by default.
 #include "LegionNpcAdapter.h"
-#include "NativeMapNpcCoordinator.h"
-#include "NpcOwnerStatements.h"
-#include <memory>
+#include "AsyncNpcOwnerPump.h"
 #include <chrono>
 namespace {
 class LivingWorldScript final : public WorldScript {
@@ -15,8 +13,10 @@ public:
     void OnStartup() override {
         const bool enabled=sConfigMgr->GetBoolDefault("LivingWorld.Enabled", false);
         lifecycle_.start(enabled);
-        store_.start(enabled && sConfigMgr->GetBoolDefault("LivingWorld.DatabaseEnabled", false),
-            sConfigMgr->GetBoolDefault("LivingWorld.RecoveryEnabled", false));
+        const bool db=enabled&&sConfigMgr->GetBoolDefault("LivingWorld.DatabaseEnabled",false);
+        const bool recovery=sConfigMgr->GetBoolDefault("LivingWorld.RecoveryEnabled",false);
+        store_.start(db,recovery);
+        ownerRequested_=db&&recovery&&sConfigMgr->GetBoolDefault("LivingWorld.NpcWorldEnabled",false);
     }
     void OnUpdate(uint32 diff) override {
         const auto seconds=std::chrono::duration_cast<std::chrono::seconds>(
@@ -25,28 +25,30 @@ public:
             lifecycle_.update(diff, static_cast<std::uint64_t>(seconds));
             store_.update(diff, static_cast<std::uint64_t>(seconds));
         }
-        // No schedule definitions loaded or gameplay actions admitted yet.
+        if(ownerRequested_&&store_.healthy()&&store_.recovery().ready()) { owner_.start(true);ownerRequested_=false; }
+        owner_.update();
     }
     void OnLivingWorldMapUpdate(Map* map) override {
-        auto c=std::atomic_load(&native_);
+        auto c=owner_.coordinator();
         if(c&&map)c->onMapTick(*map);
     }
     void OnLivingWorldNpcRemoved(uint32 map,uint32 instance,uint64 id,uint64 attempt,uint64 epoch,uint64 high,uint64 low,bool wasAlive) override {
-        auto c=std::atomic_load(&native_);
+        auto c=owner_.coordinator();
         if(c)c->onRemoved(map,instance,id,attempt,epoch,{high,low},wasAlive);
     }
     void OnLivingWorldMapDestroyed(Map* map) override {
-        auto c=std::atomic_load(&native_);
+        auto c=owner_.coordinator();
         if(c&&map)c->onMapDestroyed(*map);
     }
+    void OnShutdownInitiate(ShutdownExitCode,ShutdownMask) override { owner_.requestDrain(); }
+    // Cancellation never rearms a drained or draining owner in this process.
     void OnShutdown() override {
-        auto c=std::atomic_exchange(&native_,std::shared_ptr<demoncore::living::NativeMapNpcCoordinator>{});
-        if(c)c->mailbox().stop();
+        owner_.stop();
         store_.stop(); lifecycle_.stop();
     }
 private:
-    // Intentionally null: the durable async owner/readback pump must be wired before activation.
-    std::shared_ptr<demoncore::living::NativeMapNpcCoordinator> native_;
+    bool ownerRequested_=false;
+    demoncore::living::AsyncNpcOwnerPump owner_;
     demoncore::living::Lifecycle lifecycle_;
     demoncore::living::AsyncEventStore store_;
 };
