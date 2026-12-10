@@ -22,9 +22,9 @@ class CycleTests(unittest.TestCase):
             batch="a"*24;run="123";repo="owner/repo"
             p=state/"dispatcher/audit-attempts";p.mkdir(parents=True)
             entries=audit.EVIDENCE["D10"]
-            (p/(batch+".json")).write_text(json.dumps({"batch":batch,"run":run,"task":{"id":"DC-D10"},"entries":entries}))
+            (p/(batch+".json")).write_text(json.dumps({"batch":batch,"run":run,"task":{"id":"DC-D10","agent":"Titan"},"entries":entries}))
             raw=b"Fixture: restore only an active matching identity and epoch, never spawn twice."
-            m={"batch":batch,"core":audit.CORE,"bots":audit.BOTS,"complete":True,"results":[{"id":"DC-D10","status":"review_required","sources":entries,"report_sha256":hashlib.sha256(raw).hexdigest(),"source_context_sha256":"b"*64}]}
+            m={"batch":batch,"core":audit.CORE,"bots":audit.BOTS,"complete":True,"results":[{"id":"DC-D10","agent":"Titan","status":"review_required","billing_source":"go-plus","cost":0,"sources":entries,"report_sha256":hashlib.sha256(raw).hexdigest(),"source_context_sha256":"b"*64}]}
             meta={"id":123,"workflow_id":447409641,"head_branch":"main","run_attempt":1,"status":"completed","repository":{"full_name":repo},"head_repository":{"full_name":repo},"head_sha":"a"*40}
             jobs=[{"name":n,"conclusion":"success"} for n in ("reserve","audit")]
             artifacts=[{"name":"demoncore-audit-reports","expired":False,"size_in_bytes":1000}]

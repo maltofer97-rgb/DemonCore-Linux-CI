@@ -37,9 +37,9 @@ def record_audit(state,batch,run,out):
     files={"manifest.json":raw}
     if m["complete"] is True:
         report=read_file(out/(rid+".md"))
-        if row["status"]!="review_required" or row["sources"]!=a["entries"] or hashlib.sha256(report).hexdigest()!=row["report_sha256"]:
+        if not triage.verified_report(row,report) or row["sources"]!=a["entries"]:
             raise ValueError("Research digest mismatch")
-        if not re.fullmatch(r"[0-9a-f]{64}",row["source_context_sha256"]): raise ValueError("Context digest missing")
+        if a["task"].get("agent")!=row.get("agent"): raise ValueError("Research role mismatch")
         files[rid+".md"]=report
     elif m["complete"] is not False or row["status"]!="stopped":
         raise ValueError("Invalid outcome")
