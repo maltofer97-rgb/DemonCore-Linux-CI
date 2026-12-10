@@ -17,7 +17,7 @@ struct NpcDeathNotice {
     std::uint32_t map=0,instance=0;
     std::uint64_t id=0,attempt=0,epoch=0;
     RuntimeGuid guid;
-    bool valid()const{return !instance&&id&&attempt&&epoch&&guid.valid();}
+    bool valid()const{return validWorldRoute(map,instance)&&id&&attempt&&epoch&&guid.valid();}
     bool operator==(const NpcDeathNotice& n)const {
         return map==n.map&&instance==n.instance&&id==n.id&&attempt==n.attempt&&epoch==n.epoch&&guid==n.guid;
     }
@@ -42,7 +42,7 @@ public:
     }
     std::optional<MapNpcCommand> take(std::uint32_t map,std::uint32_t instance,bool onMapThread) {
         std::lock_guard<std::mutex> g(lock_);
-        if(!onMapThread||instance||stopped_)return {};
+        if(!onMapThread||!validWorldRoute(map,instance)||stopped_)return {};
         for(auto it=pending_.begin();it!=pending_.end();++it) {
             if(it->npc.map!=map||it->npc.instance!=instance)continue;
             auto c=*it;pending_.erase(it);
