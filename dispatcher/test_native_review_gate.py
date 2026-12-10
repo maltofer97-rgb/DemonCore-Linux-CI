@@ -26,6 +26,11 @@ class NativeGateTests(unittest.TestCase):
         self.assertTrue(gate.base_observed(b,b,a,b))
         self.assertFalse(gate.base_observed(b,c,a,b))
         self.assertFalse(gate.base_observed(b,a,a,c))
+    def test_infrastructure_dependency(self):
+        second=gate.targets()[1]
+        self.assertEqual(second["depends_on"],25)
+        self.assertEqual(gate.required_kinds(second),("regression",))
+        self.assertEqual(gate.required_kinds(self.t),("build","regression"))
     def test_exact_success(self):
         t=self.t;k="build"
         r={"id":t[k+"_run"],"workflow_id":t[k+"_workflow"],"head_sha":t["head"],"head_branch":t["branch"],
@@ -40,5 +45,5 @@ class NativeGateTests(unittest.TestCase):
             now=dt.datetime(2026,12,10,tzinfo=dt.timezone.utc)
             p.write_text(json.dumps({"agent":"Sentinel",**budget.stamp({"rolling":0,"weekly":0,"monthly":0},now)}))
             self.assertEqual(budget.counts(root,now=now)["Sentinel"],1)
-            with patch.object(gate,"exact_context",side_effect=AssertionError("reserved task must not be reviewed again")):
+            with patch.object(gate,"targets",return_value=[self.t]), patch.object(gate,"exact_context",side_effect=AssertionError("reserved task must not be reviewed again")):
                 self.assertIsNone(gate.select(root))
