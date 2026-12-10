@@ -82,6 +82,8 @@ jobs:
             git -C state push origin HEAD:dispatcher-state
           fi
   propose:
+    outputs:
+      invalid_candidate: ${{ steps.generate.outputs.invalid_candidate }}
     needs: reserve
     if: needs.reserve.outputs.task != '' && github.run_attempt == 1
     runs-on: ubuntu-24.04
@@ -100,6 +102,7 @@ jobs:
           {"model":"opencode-go/glm-5.3","policies":[{"action":"provider.use","resource":"*","effect":"deny"},{"action":"provider.use","resource":"opencode-go","effect":"allow"},{"action":"tool.use","resource":"*","effect":"deny"},{"action":"mcp.use","resource":"*","effect":"deny"},{"action":"plugin.use","resource":"*","effect":"deny"},{"action":"skill.use","resource":"*","effect":"deny"},{"action":"websearch.use","resource":"*","effect":"deny"},{"action":"experimental.server.pair","resource":"*","effect":"deny"}],"permissions":[{"action":"*","resource":"*","effect":"deny"}]}
           JSON
       - name: Generate candidate data only
+        id: generate
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
         run: python3 dispatcher/develop.py propose
@@ -202,6 +205,7 @@ jobs:
       REVIEW_RESULT: ${{ needs.review.result }}
       PUBLISH_RESULT: ${{ needs.publish.result }}
       REVIEW_REJECTED: ${{ needs.review.outputs.rejected }}
+      INVALID_CANDIDATE: ${{ needs.propose.outputs.invalid_candidate }}
       TEST_FAILED: ${{ needs.test.outputs.failed }}
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
@@ -216,6 +220,7 @@ jobs:
           m=json.loads(p.read_text())
           assert m["run"]==os.environ["GITHUB_RUN_ID"]
           m.update({k:os.environ[k.upper()+"_RESULT"] for k in ("propose","test","review","publish")})
+          if os.environ["INVALID_CANDIDATE"]=="true": m["failure_kind"]="invalid_candidate"
           if os.environ["TEST_FAILED"]=="true": m["failure_kind"]="test_failure"
           if os.environ["REVIEW_REJECTED"]=="true": m["failure_kind"]="sentinel_reject"
           m["state"]="draft_published" if m["publish"]=="success" else "stopped"
