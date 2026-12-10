@@ -17,10 +17,40 @@ concurrency:
   group: demoncore-go
   cancel-in-progress: false
 jobs:
+  reserve:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    outputs:
+      batch: ${{ steps.reserve.outputs.batch }}
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: dispatcher-state
+          path: state
+      - name: Reserve research before inference
+        id: reserve
+        env:
+          STATE_DIR: ${{ github.workspace }}/state
+        run: |
+          python3 dispatcher/audit.py reserve
+          git -C state config user.name "DemonCore dispatcher"
+          git -C state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if test -d state/dispatcher/audit-attempts; then git -C state add -- dispatcher/audit-attempts; fi
+          if ! git -C state diff --cached --quiet; then
+            git -C state commit -m "Reserve autonomous research"
+            git -C state push origin HEAD:dispatcher-state
+          fi
   audit:
+    needs: reserve
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && needs.reserve.outputs.batch != ''
     outputs:
       has_report: ${{ steps.execute.outputs.has_report }}
     steps:
@@ -43,6 +73,7 @@ jobs:
       - name: Execute bounded read-only queue
         id: execute
         env:
+          AUDIT_BATCH: ${{ needs.reserve.outputs.batch }}
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           REPORT_DIR: ${{ runner.temp }}/demoncore-reports
           STATE_DIR: ${{ github.workspace }}/state
@@ -62,8 +93,8 @@ jobs:
           retention-days: 3
           if-no-files-found: error
   record:
-    needs: audit
-    if: needs.audit.outputs.has_report == 'true'
+    needs: [reserve, audit]
+    if: github.ref == 'refs/heads/main' && needs.audit.outputs.has_report == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -79,13 +110,28 @@ jobs:
       - name: Record immutable batch result without executing report content
         env:
           REPORT_DIR: ${{ runner.temp }}/demoncore-reports
+          AUDIT_BATCH: ${{ needs.reserve.outputs.batch }}
         run: |
           python3 - <<'PY'
           import json, pathlib, os, re, shutil
           root=pathlib.Path(os.environ["REPORT_DIR"])
           manifest=json.loads((root/"manifest.json").read_text())
           batch=manifest["batch"]
-          assert re.fullmatch(r"[0-9a-f]{24}",batch)
+          assert re.fullmatch(r"[0-9a-f]{24}",batch) and batch==os.environ["AUDIT_BATCH"]
+          reservation=json.loads((pathlib.Path("dispatcher/audit-attempts")/(batch+".json")).read_text())
+          assert reservation["run"]==os.environ["GITHUB_RUN_ID"] and reservation["batch"]==batch
+          assert len(manifest["results"])==1
+          result=manifest["results"][0]
+          assert result["id"]==reservation["task"]["id"]
+          expected={"manifest.json"}
+          if manifest["complete"]:
+              import hashlib
+              assert result["status"]=="review_required" and result["sources"]==reservation["entries"]
+              name=result["id"]+".md"
+              assert hashlib.sha256((root/name).read_bytes()).hexdigest()==result["report_sha256"]
+              expected.add(name)
+          else: assert result["status"]=="stopped"
+          assert {p.name for p in root.iterdir()}==expected
           target=pathlib.Path("dispatcher/results")/batch
           target.mkdir(parents=True,exist_ok=True)
           for p in root.iterdir():
