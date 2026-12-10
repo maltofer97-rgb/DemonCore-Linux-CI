@@ -114,6 +114,10 @@ def replenish(state):
     for row in result["tasks"]:
         if row["id"] in blocked_specs and row["state"]=="waiting_sentinel":row["state"]="waiting_new_evidence"
     result["dynamic_tasks"]=dynamic.dynamic_tasks(eligible,attempts)
+    result["triage_daily_remaining"]=dynamic.review_budget_remaining(state)
+    if not result["triage_daily_remaining"]:
+        for row in result["tasks"]:
+            if row["state"]=="waiting_sentinel" and factory.GENERATED.fullmatch(row["id"]):row["state"]="waiting_review_budget"
     p=state/"dispatcher/dev-queue.json";p.parent.mkdir(parents=True,exist_ok=True)
     p.write_text(json.dumps(result,indent=2,sort_keys=True)+"\n")
     print("Queue:",sum(r["state"]=="ready" for r in result["tasks"]),"ready;",len(result["triage"]),"triage records",flush=True)

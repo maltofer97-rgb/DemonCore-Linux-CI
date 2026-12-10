@@ -101,3 +101,26 @@ class FactoryTests(unittest.TestCase):
                     (root/"test.cpp").write_text(t["test"])
                     subprocess.run(["g++","-std=c++17","-Wall","-Wextra","-Werror","-pedantic","-fsanitize=undefined",str(root/"test.cpp"),"-o",str(root/"test")],check=True,timeout=10)
                     subprocess.run([str(root/"test")],check=True,timeout=3)
+
+    def test_exact_legacy_negative_only_and_daily_budget(self):
+        import spec_review
+        with tempfile.TemporaryDirectory() as d:
+            state=pathlib.Path(d)
+            reason="The supplied evidence does not include the original isolated EffectIndexFence.h source or otherwise demonstrate the required inline indexAllowed predicate and its exact namespace/signature. It also expressly lacks license and provenance metadata, so licensing and compatibility cannot be established."
+            raw=json.dumps({"contract":"","decision":"NEEDS_EVIDENCE","reason":reason},ensure_ascii=True,sort_keys=True,separators=(",",":")).encode()
+            self.assertEqual(hashlib.sha256(raw).hexdigest(),spec_review.OLD_A201_REPORT)
+            old={"id":spec_review.OLD_A201,"state":"reviewed","report_sha256":spec_review.OLD_A201_REPORT,"task":{"evidence":{"contract":"A201","fingerprint":spec_review.OLD_FINGERPRINT}}}
+            p=state/"dispatcher/triage-results";p.mkdir(parents=True)
+            (p/(old["id"]+".md")).write_bytes(raw)
+            self.assertTrue(spec_review.allow_migration(state,old))
+            self.assertFalse(spec_review.allow_migration(state,{**old,"state":"reserved"}))
+            self.assertFalse(spec_review.allow_migration(state,{**old,"approved_contract":"A201"}))
+            (p/(old["id"]+".md")).write_bytes(raw+b" ")
+            self.assertFalse(spec_review.allow_migration(state,old))
+            now=dt.datetime(2026,12,10,tzinfo=dt.timezone.utc)
+            rows=triage.dynamic_tasks([{"key":"report:DC-D14"},{"key":"generated:A202:"+"b"*64,"review_version":2},{"key":"generated:A201:"+"b"*64,"review_version":2},{"key":"ci:1","sha":"a"*40},{"key":"ci:2","sha":"a"*40}],{})
+            self.assertEqual([r["evidence"].get("contract") for r in rows[:2]],["A201","A202"])
+            for i in range(triage.DAILY_LIMIT):self.assertTrue(triage.reserve(state,rows,i+1,now))
+            self.assertEqual(triage.review_budget_remaining(state,now),0)
+            self.assertEqual(triage.reserve(state,rows,100,now),"")
+            self.assertEqual(triage.review_budget_remaining(state,now+dt.timedelta(days=1)),triage.DAILY_LIMIT)

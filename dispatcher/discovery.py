@@ -37,7 +37,13 @@ LICENSES={"MIT","GPL-2.0","GPL-2.0-only","GPL-2.0-or-later","GPL-3.0","GPL-3.0-o
 MAX_PENDING=8
 MAX_BYTES=2_000_000
 # Public immutable fallback, checked at the pinned revision, never an invented search result.
-DONOR_FALLBACK={"classes":[("wowdev/WoWDBDefs","README.md","dcc52f39eb07829a277f34922e1aaa218acea9aa","d2fc60751c19221c0eb90342c5d8d57952984e46")]}
+DONOR_FALLBACK={
+    "classes":[("wowdev/WoWDBDefs","README.md","dcc52f39eb07829a277f34922e1aaa218acea9aa","d2fc60751c19221c0eb90342c5d8d57952984e46")],
+    "core":[("slash0x/DestinyCore","README.md","2d631f4e79b1d1dd0bcc674f97436ae4785700e0","1c568a907ad160025676cda43ee7a6faab98d374")],
+    "playerbots":[("mod-playerbots/mod-playerbots","README.md","b239315262c40ddb968ed6f14878aded345e908a","1b5205168da62e3f2c1a4235ec61a1db44cc8b5b")],
+    "living-world":[("Hisha/mod-living-world","README.md","116926ef9ce42ee0bba223c1e406cf62cedd9904","a415b2fcc752b524913668d2903fd2858aa2047f")],
+    "economy":[("electrobutterfly/mod-playerbots-auctioneer","README.md","52db93f1884e1f37785553d51df22e9de951f8ff","43ef3c045c69ce70b594324421a97f73ab4b3c92")],
+}
 
 def http_status(stage,exc):
     print("Discovery HTTP",stage,"status",exc.code,flush=True)
@@ -156,6 +162,9 @@ def donor_window(topic,rows,api,raw=None):
     try:results=api("search/repositories?"+q)["items"][:5]
     except urllib.error.HTTPError as exc:
         http_status("donor-search",exc)
+        results=[]
+    except (urllib.error.URLError,TimeoutError) as exc:
+        print("Discovery donor search stopped:",type(exc).__name__,flush=True)
         results=[]
     seen={s["repo"].lower() for d in rows.values() for s in d["sources"] if s["repo"] not in (CORE_REPO,BOTS_REPO)}
     for item in results:

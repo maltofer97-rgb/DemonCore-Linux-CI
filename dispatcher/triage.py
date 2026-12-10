@@ -35,7 +35,10 @@ def dynamic_tasks(items, attempts, completed=(), ci_version=2):
             evidence={"contract":contract,"fingerprint":fingerprint}
             version=item.get("review_version",1)
             if version not in (1,2):continue
-            if version==2:evidence["version"]=2
+            if version==2:
+                evidence["version"]=2
+                # User requested these two existing contracts first, within the same daily budget.
+                if contract in ("A201","A202"):priority=-2 if contract=="A201" else -1
         elif re.fullmatch(r"report:DC-D[0-9]{2}", key):
             kind, priority = "report", 1
             evidence = {"report": key[7:]}
@@ -57,11 +60,15 @@ def load_attempts(state):
     return {p.stem:json.loads(p.read_text()) for p in (state/"dispatcher/triage-attempts").glob("*.json")
             if ID.fullmatch(p.stem) and p.is_file() and not p.is_symlink()}
 
+def review_budget_remaining(state,now=None):
+    day=(now or dt.datetime.now(dt.timezone.utc)).date().isoformat()
+    return max(0,DAILY_LIMIT-sum(a.get("day")==day for a in load_attempts(state).values()))
+
 def reserve(state, rows, run, now=None):
     now=now or dt.datetime.now(dt.timezone.utc)
     day=now.date().isoformat()
     attempts=load_attempts(state)
-    if sum(a.get("day")==day for a in attempts.values())>=DAILY_LIMIT:
+    if not review_budget_remaining(state,now):
         return ""
     p=state/"dispatcher/triage-attempts";p.mkdir(parents=True,exist_ok=True)
     for row in rows:
