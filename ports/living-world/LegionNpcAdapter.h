@@ -53,7 +53,7 @@ public:
     }
 private:
     bool context(const NpcIdentity& n)const {
-        return std::this_thread::get_id()==thread_&&n.valid()&&map_.GetId()==n.map&&map_.GetInstanceId()==n.instance&&
+        return std::this_thread::get_id()==thread_&&map_.IsLivingWorldUpdateThread()&&n.valid()&&map_.GetId()==n.map&&map_.GetInstanceId()==n.instance&&
             !map_.Instanceable()&&!map_.CanCreatedZone();
     }
     TempSummon* resolve(const NpcIdentity& n) {
