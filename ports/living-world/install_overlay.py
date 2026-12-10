@@ -2,8 +2,10 @@
 import pathlib, shutil, subprocess, sys
 root=pathlib.Path(sys.argv[1]).resolve()
 assert subprocess.check_output(["git","-C",str(root),"rev-parse","HEAD"],text=True).strip()=="4cf91b4806e285ab14d3053de13282783addf01f"
+from install_native_identity import install
 target=root/"modules/mod-living-world"
 assert not target.exists(), "Refusing to overwrite existing module"
+install(root)
 src=pathlib.Path(__file__).resolve().parent
 (target/"src").mkdir(parents=True)
 (target/"conf").mkdir()
