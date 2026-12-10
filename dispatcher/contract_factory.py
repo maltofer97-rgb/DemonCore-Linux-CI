@@ -86,6 +86,14 @@ def evidence(state,batch,rid):
     a=json.loads(read_bounded(state/"dispatcher/audit-attempts"/(batch+".json")))
     if a.get("batch")!=batch or a.get("task",{}).get("id")!=rid or a["task"].get("agent")!=row["agent"] or a.get("entries")!=row.get("sources") or not isinstance(row.get("sources"),list) or not row["sources"]:raise ValueError("Research reservation mismatch")
     sources=row["sources"]
+    import discovery
+    if discovery.ID.fullmatch(rid):
+        d=discovery.load(state).get(rid)
+        if not d or discovery.entries(d)!=sources or discovery.task(d)!=a["task"]:raise ValueError("Discovered source reservation mismatch")
+    else:
+        root=pathlib.Path(__file__).resolve().parent
+        pins={(p["repo"],p["path"],p["sha"]) for p in json.loads((root/"evidence.json").read_text())}
+        if any(tuple(s) not in pins for s in sources):raise ValueError("Source not in trusted pin inventory")
     if any(not isinstance(s,list) or len(s)!=3 or not all(isinstance(v,str) for v in s) or not re.fullmatch(r"[0-9a-f]{40}",s[2]) for s in sources):raise ValueError("Invalid source list")
     return raw.decode("utf-8"),digest(mraw+b"\0"+raw),sources,row["agent"]
 
