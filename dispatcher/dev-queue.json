@@ -152,7 +152,7 @@
       "reports": [
         "DC-D11"
       ],
-      "state": "ready"
+      "state": "draft_or_merged"
     },
     {
       "depends": [
