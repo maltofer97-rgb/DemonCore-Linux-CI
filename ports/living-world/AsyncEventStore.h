@@ -1,27 +1,21 @@
 #pragma once
 #include "DatabaseEnv.h"
 #include "QueryCallback.h"
-#include "EventStatements.h"
-#include "NativeContentPolicy.h"
 #include "RecoveryStatements.h"
 #include "InvasionRecovery.h"
 #include <optional>
 #include <string>
 namespace demoncore::living {
 // Owned and polled only by WorldScript. No blocking DB work in OnUpdate.
-// One outstanding query or transaction, no external game actions.
+// Read-only bounded snapshot; no schedule mutation or external game actions.
 class AsyncEventStore {
 public:
     void start(bool enabled,bool recover=false) { stop(); enabled_=enabled; recoveryPending_=enabled&&recover; }
-    void stop() { enabled_=false; query_.reset(); tx_.reset(); elapsed_=0; cursor_=0; pendingPass_=false; recoveryPending_=false; snapshot_.clear(); }
-    void update(std::uint32_t diff,std::uint64_t now) {
+    void stop() { enabled_=false; query_.reset(); elapsed_=0; recoveryPending_=false; snapshot_.clear(); }
+    void update(std::uint32_t diff,std::uint64_t /*now*/) {
         if (!enabled_) return;
         if (query_) {
             if (query_->InvokeIfReady()) query_.reset();
-            return;
-        }
-        if (tx_) {
-            if (tx_->InvokeIfReady()) tx_.reset();
             return;
         }
         elapsed_+=diff;
@@ -59,18 +53,9 @@ public:
     bool healthy() const { return enabled_; }
     const RecoverySnapshot& recovery() const { return snapshot_; }
 private:
-    void submit(const Statements& statements) {
-        if (statements.empty() || tx_) { enabled_=false;return; }
-        auto transaction=CharacterDatabase.BeginTransaction();
-        for (const auto& sql:statements) transaction->Append(sql.c_str());
-        tx_.emplace(CharacterDatabase.AsyncCommitTransaction(transaction));
-        tx_->AfterComplete([this](bool ok){ if (!ok) enabled_=false; });
-    }
-    bool enabled_=false,pendingPass_=false,recoveryPending_=false;
+    bool enabled_=false,recoveryPending_=false;
     RecoverySnapshot snapshot_;
     std::uint64_t elapsed_=0;
-    std::uint32_t cursor_=0;
     std::optional<QueryCallback> query_;
-    std::optional<TransactionCallback> tx_;
 };
 }
