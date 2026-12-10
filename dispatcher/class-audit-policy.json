@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "agent": "Arcanist",
+  "model": "mimo-v2.6-flash",
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "client_build": 26972,
+  "classes": [
+    "death_knight",
+    "demon_hunter",
+    "druid",
+    "hunter",
+    "mage",
+    "monk",
+    "paladin",
+    "priest",
+    "rogue",
+    "shaman",
+    "warlock",
+    "warrior"
+  ],
+  "source_files": [
+    "spell_dk.cpp",
+    "spell_dh.cpp",
+    "spell_druid.cpp",
+    "spell_hunter.cpp",
+    "spell_mage.cpp",
+    "spell_monk.cpp",
+    "spell_paladin.cpp",
+    "spell_priest.cpp",
+    "spell_rogue.cpp",
+    "spell_shaman.cpp",
+    "spell_warlock.cpp",
+    "spell_warrior.cpp"
+  ],
+  "checks": [
+    "native script registration and SQL bindings",
+    "spell and aura effect indices against 26972 data",
+    "resource costs and cooldowns",
+    "proc recursion and target/phase validation",
+    "talents and specialization",
+    "damage/healing and aura removal",
+    "Playerbots parity and actual cast tests"
+  ],
+  "limits": {
+    "max_requests_per_run": 1,
+    "max_runs_per_day": 1,
+    "shared_quota_percent_exclusive_upper_bound": 10,
+    "extra_usage_disabled": true,
+    "billing_source": "go-plus",
+    "cost": 0,
+    "no_retry": true,
+    "no_fallback": true
+  },
+  "output": "advisory findings only; source evidence and reproducible test required; all code changes Draft PR; Sentinel independent review; no merge"
+}

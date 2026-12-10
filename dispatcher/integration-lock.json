@@ -1,0 +1,37 @@
+[
+  {
+    "pr": 1,
+    "sha": "019e061e3f14b3fd1e60bc0f019c0e45af0186f1",
+    "tree": "ports/living-world"
+  },
+  {
+    "pr": 2,
+    "sha": "b69ec17d9ad03e8db4c68714e039128f08e73bd1",
+    "task": "A001"
+  },
+  {
+    "pr": 3,
+    "sha": "876b06dafa38942c2824c8b757edcdb17b05f1e4",
+    "task": "A002"
+  },
+  {
+    "pr": 4,
+    "sha": "547b9d4a149aecebacfcd07a52e62ff9f8bdd45b",
+    "task": "A003"
+  },
+  {
+    "pr": 5,
+    "sha": "cf0bb9ccc55031db280690ea5d3ffef4a58fc3c8",
+    "task": "A004"
+  },
+  {
+    "pr": 6,
+    "sha": "6514f73f394a82bffcea59a917906eff1df5f86a",
+    "task": "A005"
+  },
+  {
+    "pr": 7,
+    "sha": "3eeaada264613e7150afe53f2f5c9b9895b3b48c",
+    "task": "A006"
+  }
+]
