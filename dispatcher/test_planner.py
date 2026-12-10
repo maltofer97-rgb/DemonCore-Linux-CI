@@ -18,6 +18,11 @@ class PlannerTests(unittest.TestCase):
         rows=self.rows(plan(set(),a,set(),[]))
         self.assertNotIn("A001R1",rows)
         self.assertEqual(rows["A001"]["state"],"retry_exhausted")
+    def test_invalid_candidate_retry_once(self):
+        a={"A007":{"state":"stopped","propose":"failure","failure_kind":"invalid_candidate"}}
+        self.assertEqual(self.rows(plan({"DC-D05"},a,set(),[]))["A007R1"]["state"],"ready")
+        a["A007R1"]={"state":"stopped"}
+        self.assertEqual(self.rows(plan({"DC-D05"},a,set(),[]))["A007"]["state"],"retry_exhausted")
     def test_no_retry_ambiguous(self):
         rows=self.rows(plan(set(),{"A001":{"state":"reserved"}},set(),[]))
         self.assertNotIn("A001R1",rows)
