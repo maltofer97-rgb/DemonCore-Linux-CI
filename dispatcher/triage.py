@@ -8,6 +8,7 @@ import ci_evidence
 import contract_factory as factory
 import spec_review
 import adaptive_budget as budget
+import public_leads
 from sentinel_protocol import parse_decision
 
 MAX_READY = 32
@@ -39,6 +40,10 @@ def dynamic_tasks(items, attempts, completed=(), ci_version=2):
                 evidence["version"]=2
                 # User requested these two existing contracts first, within the same daily budget.
                 if contract in ("A201","A202"):priority=-2 if contract=="A201" else -1
+        elif re.fullmatch(r"community:[0-9a-f]{64}:[0-9a-f]{64}",key):
+            _,lid,fingerprint=key.split(":")
+            kind,priority="community_lead",3
+            evidence={"lead":lid,"fingerprint":fingerprint}
         elif re.fullmatch(r"report:DC-D[0-9]{2}", key):
             kind, priority = "report", 1
             evidence = {"report": key[7:]}
@@ -106,6 +111,8 @@ def report_evidence(state, rid):
 
 def context_for(state, task, ci_context=None):
     evidence=task["evidence"]
+    if task["kind"]=="community_lead":
+        return public_leads.evidence(state,evidence["lead"],evidence["fingerprint"])[0]
     if task["kind"]=="generated":
         from planner import catalog
         return factory.context(state,catalog(state)[evidence["contract"]])[0]
@@ -199,6 +206,7 @@ def reservation(state, tid, run):
     kind,e=task["kind"],task["evidence"]
     if kind=="ci": item={"key":"ci:"+e["run"],"sha":e["sha"]}
     elif kind=="generated": item={"key":"generated:"+e["contract"]+":"+e["fingerprint"],"review_version":e.get("version",1)}
+    elif kind=="community_lead": item={"key":"community:"+e["lead"]+":"+e["fingerprint"]}
     elif kind=="report": item={"key":"report:"+e["report"]}
     elif kind=="sentinel_reject": item={"key":"reject:"+e["task"]}
     else: raise ValueError("Invalid kind")
@@ -213,6 +221,7 @@ def execute(state, tid, run, out, ci_context=None, generated_context=None):
     task=a["task"]
     evidence=report_evidence(state,task["evidence"]["report"]) if task["kind"]=="report" else None
     if task["kind"]=="report" and not evidence: raise ValueError("Missing intact research")
+    if task["kind"]=="community_lead":evidence=public_leads.evidence(state,task["evidence"]["lead"],task["evidence"]["fingerprint"])
     from planner import catalog
     allowed=eligible_contracts(task,catalog(state))
     if task["kind"]=="generated":
@@ -247,6 +256,11 @@ def record(state, tid, run, out, success):
         cat=catalog(state)
         contract=decision(answer,a["task"],cat)
         a["report_sha256"]=hashlib.sha256(raw).hexdigest()
+        if a["task"]["kind"]=="community_lead":
+            e=a["task"]["evidence"]
+            proof=public_leads.evidence(state,e["lead"],e["fingerprint"])[1]
+            if factory.read_bounded(out/"evidence.sha256",64).decode()!=proof:raise ValueError("Community lead context changed")
+            a["evidence_sha256"]=proof
         if a["task"]["kind"]=="ci" and a["task"]["evidence"].get("version") in (2,3):
             evidence_file=out/"ci-evidence.json"
             ci_evidence.read_json(evidence_file,a["task"]["evidence"])

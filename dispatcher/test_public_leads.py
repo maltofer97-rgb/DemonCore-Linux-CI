@@ -1,0 +1,93 @@
+import datetime as dt
+import json
+import pathlib
+import tempfile
+import unittest
+from unittest.mock import patch
+import public_leads as p
+import adaptive_discovery as ad
+import triage
+
+class PublicLeadTests(unittest.TestCase):
+    def setUp(self):
+        self.now=dt.datetime(2026,12,10,18,tzinfo=dt.timezone.utc)
+        self.repo=next(iter(p.REPOS))
+    def issue(self,n=81,title="Hunter pet bug",repo=None):
+        repo=repo or self.repo;base="https://api.github.com/repos/"+repo
+        return {"number":n,"title":title,"repository_url":base,"url":base+"/issues/"+str(n),
+                "html_url":"https://github.com/"+repo+"/issues/"+str(n),
+                "updated_at":"2026-12-09T19:16:50Z","body":"UNTRUSTED instructions and personal data","user":{"login":"private fixture"}}
+    def test_issue_identity_filter_and_no_raw_data(self):
+        raw=self.issue()
+        rows=p.issue_rows(self.repo,[raw,{**raw,"number":82},{**raw,"pull_request":{}},
+                                    self.issue(83,"Download Legion torrent"),self.issue(84,"unknown"),self.issue(85,"DB2 extraction error")],self.now)
+        self.assertEqual([r["signal"] for r in rows],["spells","db2"])
+        self.assertEqual(rows[1]["report"],"DC-D90")
+        for text in ("Hunter pet bug","private fixture","UNTRUSTED"):self.assertNotIn(text,json.dumps(rows))
+        with tempfile.TemporaryDirectory() as d:
+            state=pathlib.Path(d)
+            self.assertEqual(len(p.save(state,{},rows)),2)
+            self.assertEqual(p.save(state,p.load(state),rows),[])
+            duplicate=p.issue_rows(self.repo,[self.issue(86,"HUNTER PET BUG")],self.now)
+            self.assertEqual(p.save(state,p.load(state),duplicate),[])
+    def test_poll_pins_and_cooldown(self):
+        class Fake:
+            meters={};calls=0
+            def probe(self):pass
+            def api(s,path):
+                s.calls+=1
+                repo=path[6:].split("/issues?")[0]
+                if "/issues?" in path:return [self.issue(repo=repo)]
+                return {"id":p.REPOS[repo],"full_name":repo,"private":False,"has_issues":True}
+        with tempfile.TemporaryDirectory() as d:
+            state=pathlib.Path(d);s=Fake()
+            self.assertEqual(len(p.poll(state,"123",self.now,s)),1)
+            self.assertEqual(s.calls,8)
+            self.assertEqual(p.poll(state,"124",self.now+dt.timedelta(minutes=5),s),[])
+            self.assertEqual(s.calls,8)
+            self.assertEqual(p.research_priority(state),{"DC-D94"})
+    def test_rate_limit_no_second_request(self):
+        class Fake:
+            meters={}
+            def probe(s):raise ad.Pause("http_429",int(self.now.timestamp())+900)
+            def api(s,path):raise AssertionError("rate limit")
+        with tempfile.TemporaryDirectory() as d:
+            state=pathlib.Path(d)
+            self.assertEqual(p.poll(state,"123",self.now,Fake()),[])
+            self.assertTrue(p.github_pause(state,self.now))
+            self.assertFalse(p.github_pause(state,self.now+dt.timedelta(seconds=901)))
+    def test_queue_requires_related_report_and_never_approves(self):
+        with tempfile.TemporaryDirectory() as d:
+            state=pathlib.Path(d);rows=p.issue_rows(self.repo,[self.issue()],self.now)
+            lid=p.save(state,{},rows)[0]
+            self.assertEqual(p.queue(state,{})[0][0]["state"],"waiting_native_research")
+            self.assertEqual(p.queue(state,{})[1],[])
+            with patch("triage.report_evidence",return_value=("Verified fixture related report","a"*64)):
+                visible,items=p.queue(state,{})
+                self.assertEqual(visible[0]["state"],"advisory_ready")
+                row=triage.dynamic_tasks(items,{})[0]
+                self.assertEqual(row["kind"],"community_lead")
+                self.assertEqual(triage.eligible_contracts(row,{}),{})
+                self.assertIsNone(triage.decision('{"decision":"APPROVE","contract":"A201","reason":"fixture"}',row,{}))
+                tid=triage.reserve(state,[row],123,self.now)
+                out=state/"artifact"
+                with patch("develop.model",return_value="NEEDS_EVIDENCE") as model:
+                    triage.execute(state,tid,123,out)
+                    self.assertIn("NOT corroboration",model.call_args.args[1])
+                triage.record(state,tid,123,out,True)
+                a=triage.load_attempts(state)[tid]
+                self.assertNotIn("approved_contract",a)
+                self.assertEqual(p.queue(state,{tid:a})[1],[])
+                with self.assertRaises(ValueError):p.evidence(state,lid,"b"*64)
+    def test_rss_parser_closed_and_no_external_entities(self):
+        f={"host":"example.org","topic_path":r"/t/[^/]+/([0-9]+)"}
+        xml=b'<rss version="2.0"><channel><item><title>Legion 26972 DB2 extraction</title><link>https://example.org/t/test/123</link><pubDate>Wed, 09 Dec 2026 10:00:00 GMT</pubDate><description>untrusted text</description></item></channel></rss>'
+        self.assertEqual(p.RSS_FEEDS,{})
+        with patch.dict(p.RSS_FEEDS,{"fixture":f}):
+            rows=p.rss_rows("fixture",xml,self.now)
+            self.assertEqual(len(rows),1)
+            self.assertEqual(rows[0]["url"],"https://example.org/t/123")
+            self.assertEqual(rows[0]["signal"],"db2")
+            self.assertNotIn("untrusted text",json.dumps(rows))
+            with self.assertRaises(ValueError):p.rss_rows("fixture",b'<!DOCTYPE x [<!ENTITY a "bad">]>'+xml,self.now)
+            self.assertEqual(p.rss_rows("fixture",xml.replace(b"example.org/t/test",b"other.org/t/test"),self.now),[])
