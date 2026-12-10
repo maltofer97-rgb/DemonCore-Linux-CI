@@ -33,6 +33,35 @@ struct MapNpcReceipt {
 class MapNpcCoordinator {
 public:
     explicit MapNpcCoordinator(std::uint64_t epoch):epoch_(epoch){}
+    // Readiness probe never grants permission to mutate the world.
+    bool requestProbe(const MapNpcCommand& c) {
+        std::lock_guard<std::mutex> g(lock_);
+        if(stopped_||draining_||probe_||!c.npc.valid()||c.npc.epoch!=epoch_||c.op!=MapNpcOp::Spawn||
+            c.guid.valid()||c.deadline<=Clock::now()||c.deadline>Clock::now()+std::chrono::seconds(5))return false;
+        probe_=c;probeResult_.reset();return true;
+    }
+    std::optional<MapNpcCommand> takeProbe(std::uint32_t map,std::uint32_t zone,bool onMapThread) {
+        std::lock_guard<std::mutex> g(lock_);
+        if(!onMapThread||stopped_||draining_||!probe_||probeTaken_||probe_->deadline<=Clock::now()||
+            probe_->npc.map!=map||probe_->npc.instance!=zone)return {};
+        probeTaken_=true;return probe_;
+    }
+    bool completeProbe(const NpcIdentity& n,bool ready) {
+        std::lock_guard<std::mutex> g(lock_);
+        if(!probe_||!probeTaken_||probeResult_||!(probe_->npc==n)||probe_->deadline<=Clock::now())return false;
+        probeResult_=ready;return true;
+    }
+    std::optional<bool> pollProbe(const NpcIdentity& n) {
+        std::lock_guard<std::mutex> g(lock_);
+        if(!probe_||!(probe_->npc==n))return false;
+        if(!probeResult_&&probe_->deadline>Clock::now())return {};
+        bool ready=probeResult_.value_or(false)&&probe_->deadline>Clock::now();
+        probe_.reset();probeResult_.reset();probeTaken_=false;return ready;
+    }
+    void cancelProbe() {
+        std::lock_guard<std::mutex> g(lock_);
+        probe_.reset();probeResult_.reset();probeTaken_=false;
+    }
     bool submit(const MapNpcCommand& c) {
         std::lock_guard<std::mutex> g(lock_);
         if(!c.npc.valid()||c.npc.epoch!=epoch_||c.deadline<=Clock::now()||c.deadline>Clock::now()+std::chrono::seconds(5)||
@@ -128,5 +157,8 @@ private:
     std::set<std::pair<std::uint64_t,MapNpcOp>> seen_;
     std::map<std::uint64_t,NpcDeathNotice> deaths_;
     std::deque<NpcDeathNotice> pendingDeaths_;
+    std::optional<MapNpcCommand> probe_;
+    std::optional<bool> probeResult_;
+    bool probeTaken_=false;
 };
 }
