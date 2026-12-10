@@ -58,3 +58,7 @@ jobs:
           "$RUNNER_TEMP/native-assault-observation"
           export ASSAULT_EMITTER="$RUNNER_TEMP/native-assault-observation"
           python3 ports/living-world/test_native_assault_sql.py
+
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -pthread -fsanitize=undefined -fno-sanitize-recover=all ports/living-world/test_native_invasion_signals.cpp -o "$RUNNER_TEMP/native-invasion-signals"
+          "$RUNNER_TEMP/native-invasion-signals"
+          echo 'PASS native lifecycle signal coalescing and concurrent producers'
