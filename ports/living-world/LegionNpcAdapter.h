@@ -5,6 +5,7 @@
 #include "ObjectMgr.h"
 #include <cmath>
 #include <thread>
+#include <optional>
 namespace demoncore::living {
 // Must be constructed and used only by the map's own update thread.
 // No automatic activation: a trusted coordinator must provide a newly won
@@ -36,15 +37,22 @@ public:
         if(!context(n)||!freshRead||!exclusiveOwner||!resolveExact(n,guid))return false;
         return fence_.adopt(n,guid,true,true,true);
     }
+    std::optional<RuntimeGuid> boundGuid(const NpcIdentity& n) const {
+        if(!context(n))return {};
+        auto* item=fence_.owned(n.id);
+        if(!item||!(item->identity==n))return {};
+        return item->guid;
+    }
     bool observed(const NpcIdentity& n) {
         return context(n)&&resolve(n)!=nullptr;
     }
-    CleanupResult cleanup(const NpcIdentity& n,bool durableRetired,bool freshRead) {
+    CleanupResult cleanup(const NpcIdentity& n,bool durableRetired,bool freshRead,bool drain=false) {
         if (!context(n)||!durableRetired||!freshRead)return CleanupResult::NotAuthorized;
         auto* item=fence_.owned(n.id);
         if (!item||!(item->identity==n))return CleanupResult::NotAuthorized;
         auto* c=resolve(n);
         if (!c)return CleanupResult::Deferred;
+        if(drain&&!c->IsAlive())return CleanupResult::Deferred; // never rearm a dead NPC as a clean drain
         const auto& guid=c->GetGUID();
         if(!fence_.authorizesCleanup(n,{guid.GetHighPart(),guid.GetLowPart()},true,true,true))return CleanupResult::NotAuthorized;
         if(!fence_.markCleanup(n.id))return CleanupResult::Uncertain;
