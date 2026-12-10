@@ -23,12 +23,12 @@ inline std::string selectRemoval(std::uint64_t epoch,std::uint64_t token,bool dr
         (draining?"":" AND n.desired='retired'")+
         " ORDER BY n.npc_id LIMIT 1) w ON 1=1";
 }
-inline std::string selectSpawn(std::uint64_t epoch,std::uint64_t token) {
+inline std::string selectSpawn(std::uint64_t epoch,std::uint64_t token,std::uint64_t after=0) {
     return "SELECT w.* FROM (SELECT 1) seed LEFT JOIN (SELECT n.npc_id,n.event_id,n.due_at,n.stage,n.stage_revision,n.creature_entry,n.map_id,p.x,p.y,p.z,p.o,p.zone_id "
         "FROM lw_invasion_npc n JOIN lw_npc_placement p ON p.npc_id=n.npc_id "
         "JOIN lw_event_instance i ON i.event_id=n.event_id AND i.due_at=n.due_at AND i.stage=n.stage AND i.revision=n.stage_revision "
         "JOIN lw_invasion_stage_start s ON s.event_id=n.event_id AND s.due_at=n.due_at AND s.stage=n.stage AND s.revision=n.stage_revision "
-        "WHERE ((n.map_id IN (1220,1669) AND p.zone_id>0) OR (n.map_id NOT IN (1220,1669) AND p.zone_id=0)) AND n.desired='present' AND i.phase='running' AND "+ownerMatch(epoch,token,"active")+
+        "WHERE n.npc_id>"+num(after)+" AND ((n.map_id IN (1220,1669) AND p.zone_id>0) OR (n.map_id NOT IN (1220,1669) AND p.zone_id=0)) AND n.desired='present' AND i.phase='running' AND "+ownerMatch(epoch,token,"active")+
         " AND NOT EXISTS(SELECT 1 FROM lw_npc_world_attempt a WHERE a.npc_id=n.npc_id AND a.epoch="+num(epoch)+")"
         " AND (n.attempt_id IS NULL OR EXISTS(SELECT 1 FROM lw_npc_world_attempt a JOIN lw_npc_owner_epoch e ON e.epoch=a.epoch "
         "WHERE a.npc_id=n.npc_id AND a.attempt_id=n.attempt_id AND a.epoch<"+num(epoch)+" AND a.zone_id=p.zone_id AND a.state='removed' AND a.disposition='drain' AND e.state='released'))"
