@@ -10,7 +10,7 @@ def api(path):
     return json.loads(run("gh","api",f"repos/{REPO}/{path}").stdout)
 def git(*args):return run("git",*args).stdout.strip()
 def contract(t):
-    return {k:t[k] for k in ("agent","model","file","spec","test")}
+    return {k:t.get(k) for k in ("agent","model","file","spec","test","admission","reports","depends")}
 def load_historical(sha,tid):
     for p in ("dispatcher/dev-tasks.json","dispatcher/dev-recipes.json"):
         result=run("git","show",sha+":"+p,check=False)
@@ -32,16 +32,21 @@ def publish(tid,raw):
         raise RuntimeError("Existing non-draft or closed PR")
     git("fetch","--no-tags","origin","main")
     base=git("rev-parse","FETCH_HEAD")
+    assert contract(load_historical(base,tid))==contract(t)
     existing=run("git","ls-remote","--exit-code","--heads","origin","refs/heads/"+branch,check=False)
     if existing.returncode==0:
         git("fetch","--no-tags","origin","refs/heads/"+branch)
         head=git("rev-parse","FETCH_HEAD")
-        assert git("diff","--name-status",head+"^",head)=="A\t"+path
+        # The recovered branch must contain exactly one candidate commit over a trusted main ancestor.
+        parent=git("rev-parse",head+"^")
+        assert len(git("rev-list","--parents","-n","1",head).split())==2
+        run("git","merge-base","--is-ancestor",parent,base)
+        assert contract(load_historical(parent,tid))==contract(t)
+        assert git("diff","--name-status",parent,head)=="A\t"+path
         assert run("git","show",head+":"+path).stdout==raw
     elif existing.returncode==2:
         # Work on the current main; never push an old workflow tree.
         # The exact tested task contract must still match the latest base.
-        assert contract(load_historical(base,tid))==contract(t)
         git("switch","--detach",base)
         dest=ROOT/path
         if dest.exists():raise RuntimeError("Refuse overwrite")
