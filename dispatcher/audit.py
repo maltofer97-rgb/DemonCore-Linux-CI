@@ -10,6 +10,7 @@ import tempfile
 import urllib.request
 import urllib.error
 import time
+from develop import validate_meters
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ROLES = {"Titan": ("glm-5.3",25), "Phantom": ("deepseek-v4.1-flash",35), "Atlas": ("mimo-v2.6-flash",20), "Sentinel": ("minimax-m3",15)}
@@ -104,12 +105,7 @@ def main():
     if not key: raise SystemExit("Missing credential")
     def quota():
         meters=get("https://opencode.ai/inference/go/v1/usage",{"Authorization":"Bearer "+key,"User-Agent":"DemonCore-Dispatcher/0.1","Accept":"application/json"})["usage"]
-        result={}
-        for w in ("rolling","weekly","monthly"):
-            pct=float(meters[w]["percent"])
-            if meters[w]["status"]!="ok" or not math.isfinite(pct) or not 0<=pct<10: raise RuntimeError("Quota gate closed")
-            result[w]=pct
-        return result
+        return validate_meters(meters)
     stage="source";result={"id":task["id"],"agent":name,"status":"stopped"}
     try:
         context=sources(entries)
