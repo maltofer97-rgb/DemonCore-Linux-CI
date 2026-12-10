@@ -37,6 +37,14 @@ int main(){
     assert(!validWorldRoute(0,100)&&!validWorldRoute(1220,0)&&validWorldRoute(1669,200));
     auto zcmd=spawn;zcmd.npc=z;
     auto ocmd=spawn;ocmd.npc=other;
+    assert(zones.requestProbe(zcmd));
+    assert(!zones.takeProbe(1220,0,true)&&!zones.takeProbe(1220,200,true));
+    assert(!zones.pollProbe(z));
+    auto probe=zones.takeProbe(1220,100,true);assert(probe&&probe->npc==z);
+    assert(!zones.completeProbe(other,true));
+    assert(zones.completeProbe(z,true));
+    assert(zones.pollProbe(z)==true);
+    assert(!zones.take(1220,100,true)); // probe is never a spawn command
     assert(zones.submit(zcmd)&&zones.submit(ocmd));
     assert(!zones.take(1220,0,true)&&!zones.take(1220,300,true));
     auto selected=zones.take(1220,200,true);assert(selected&&selected->npc==other);
