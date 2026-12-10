@@ -27,6 +27,7 @@ inline std::string selectSpawn(std::uint64_t epoch,std::uint64_t token) {
     return "SELECT w.* FROM (SELECT 1) seed LEFT JOIN (SELECT n.npc_id,n.event_id,n.due_at,n.stage,n.stage_revision,n.creature_entry,n.map_id,p.x,p.y,p.z,p.o "
         "FROM lw_invasion_npc n JOIN lw_npc_placement p ON p.npc_id=n.npc_id "
         "JOIN lw_event_instance i ON i.event_id=n.event_id AND i.due_at=n.due_at AND i.stage=n.stage AND i.revision=n.stage_revision "
+        "JOIN lw_invasion_stage_start s ON s.event_id=n.event_id AND s.due_at=n.due_at AND s.stage=n.stage AND s.revision=n.stage_revision "
         "WHERE n.desired='present' AND i.phase='running' AND "+ownerMatch(epoch,token,"active")+
         " AND NOT EXISTS(SELECT 1 FROM lw_npc_world_attempt a WHERE a.npc_id=n.npc_id AND a.epoch="+num(epoch)+")"
         " AND (n.attempt_id IS NULL OR EXISTS(SELECT 1 FROM lw_npc_world_attempt a JOIN lw_npc_owner_epoch e ON e.epoch=a.epoch "
