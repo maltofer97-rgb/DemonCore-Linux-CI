@@ -39,9 +39,14 @@ public:
             actual=adapter->boundGuid(cmd->npc);
         }
         if(!actual||!(*actual==cmd->guid)){queue_.stop();return;}
-        if(adapter->cleanup(cmd->npc,true,true,cmd->op==MapNpcOp::Drain)!=CleanupResult::RemovalRequested)
+        const auto& n=cmd->npc;
+        const bool died=queue_.knowsDeath({n.map,n.instance,n.id,n.attempt,n.epoch,cmd->guid});
+        if(adapter->cleanup(cmd->npc,true,true,cmd->op==MapNpcOp::Drain&&!died)!=CleanupResult::RemovalRequested)
             queue_.stop();
         // No success here; native post-delete callback is required.
+    }
+    void onDeath(const NpcDeathNotice& n) {
+        if(n.epoch==epoch_&&!queue_.nativeDeath(n))queue_.stop();
     }
     void onRemoved(std::uint32_t map,std::uint32_t instance,std::uint64_t id,std::uint64_t attempt,std::uint64_t epoch,RuntimeGuid guid,bool wasAlive) {
         if(epoch!=epoch_)return;
