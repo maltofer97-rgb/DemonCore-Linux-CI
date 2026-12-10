@@ -28,7 +28,19 @@ jobs:
         with:
           ref: dispatcher-state
           path: state
-          persist-credentials: false
+      - name: Recover retained research artifacts without inference
+        env:
+          STATE_DIR: ${{ github.workspace }}/state
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 dispatcher/recover_artifacts.py
+          git -C state config user.name "DemonCore dispatcher"
+          git -C state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C state add -- dispatcher
+          if ! git -C state diff --cached --quiet; then
+            git -C state commit -m "Recover retained research artifact"
+            git -C state push origin HEAD:dispatcher-state
+          fi
       - name: Recover reviewed but unpublished candidate
         env:
           STATE_DIR: ${{ github.workspace }}/state
