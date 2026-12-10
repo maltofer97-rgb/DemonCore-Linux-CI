@@ -138,6 +138,56 @@
       "acceptance": "No duplicate inference; no automatic retry of ambiguous consumed request; no paid fallback",
       "status": "pending",
       "requires_source_and_license_clearance": true
+    },
+    {
+      "id": "DC-D14",
+      "agent": "Arcanist",
+      "priority": "P1",
+      "donors": "DemonCore-Legion/DemonCore",
+      "task": "Audit exact pinned Victory Rush, Arcane Barrage and Glide excerpts. Identify testable hypotheses, not confirmed defects without 26972 SpellInfo, native SQL bindings and real casts. Include Playerbots parity. Do not prescribe speculative fixes.",
+      "acceptance": "Exact pinned file/line evidence, independent Sentinel review, fixed reproducible tests before any Draft PR. No new gameplay until real cast evidence.",
+      "status": "pending",
+      "requires_source_and_license_clearance": true
+    },
+    {
+      "id": "DC-D15",
+      "agent": "Arcanist",
+      "priority": "P1",
+      "donors": "DemonCore-Legion/DemonCore",
+      "task": "Read-only class-mechanic audit for client 26972. Anti-Magic Shell (raid member), 50462: Confirm 26972 binding and whether the legacy raid aura is reachable. If reachable, check finite absorb budget and repeated magical hits; do not infer a cap. Spirit Link, 98020: Check whether selected target GUIDs can fail resolution; sum and divisor currently use different candidate sets. Verify alive/phase/group filtering and rounding; no presumed retail formula. Hand of Sacrifice, 6940: Verify threshold crossing and split-damage ordering; caster death, immune target, simultaneous hits, no unintended damage loss. Historical Wowhead/Blizzard material is supporting context only; no modern retail values, no source scraping, no assumptions about missing client/DB evidence.",
+      "acceptance": "Exact pinned file and line evidence, SQL binding and 26972 SpellInfo verification, reproducible player and Playerbots cast cases; uncertain findings remain hypotheses. Independent Sentinel review required before gameplay Draft PR. No retry or paid fallback.",
+      "status": "pending",
+      "requires_source_and_license_clearance": true
+    },
+    {
+      "id": "DC-D16",
+      "agent": "Arcanist",
+      "priority": "P1",
+      "donors": "DemonCore-Legion/DemonCore",
+      "task": "Read-only class-mechanic audit for client 26972. Incarnation forms: Apply, refresh, swap form, dispel, death, spec change; correct model and aura restoration. Dire Beast, 120679: Valid/missing target and zone, one energize, correct summon ownership, lifetime and despawn; bot parity. Storm, Earth and Fire, 137639: Check clone cleanup on aura removal, teleport, map unload, death; stale summon slots and missing AI. Historical Wowhead/Blizzard material is supporting context only; no modern retail values, no source scraping, no assumptions about missing client/DB evidence.",
+      "acceptance": "Exact pinned file and line evidence, SQL binding and 26972 SpellInfo verification, reproducible player and Playerbots cast cases; uncertain findings remain hypotheses. Independent Sentinel review required before gameplay Draft PR. No retry or paid fallback.",
+      "status": "pending",
+      "requires_source_and_license_clearance": true
+    },
+    {
+      "id": "DC-D17",
+      "agent": "Arcanist",
+      "priority": "P1",
+      "donors": "DemonCore-Legion/DemonCore",
+      "task": "Read-only class-mechanic audit for client 26972. Trail of Light / legacy Spirit Shell hook: Check actual 26972 binding and reachability before judging legacy Spirit Shell; previous-target range/phase, heal once, distinct casters. Garrote, 703: Stealth snapshot and Subterfuge, silence, refresh stacking, failed/missed cast, death-trigger cooldown. Burning Rush, 111400: Toggle cancellation, repeated CheckCast, exact health threshold, periodic tick suppression and removal. Historical Wowhead/Blizzard material is supporting context only; no modern retail values, no source scraping, no assumptions about missing client/DB evidence.",
+      "acceptance": "Exact pinned file and line evidence, SQL binding and 26972 SpellInfo verification, reproducible player and Playerbots cast cases; uncertain findings remain hypotheses. Independent Sentinel review required before gameplay Draft PR. No retry or paid fallback.",
+      "status": "pending",
+      "requires_source_and_license_clearance": true
+    },
+    {
+      "id": "DC-D18",
+      "agent": "Sentinel",
+      "priority": "P1",
+      "donors": "DemonCore-Legion/DemonCore",
+      "task": "Independent adverse review of these source hypotheses. Reject unsupported reachability, numeric formula and runtime claims; do not rely on Arcanist conclusions. Anti-Magic Shell (raid member), 50462: Confirm 26972 binding and whether the legacy raid aura is reachable. If reachable, check finite absorb budget and repeated magical hits; do not infer a cap. Spirit Link, 98020: Check whether selected target GUIDs can fail resolution; sum and divisor currently use different candidate sets. Verify alive/phase/group filtering and rounding; no presumed retail formula. Historical Wowhead/Blizzard material is supporting context only; no modern retail values, no source scraping, no assumptions about missing client/DB evidence.",
+      "acceptance": "Exact pinned file and line evidence, SQL binding and 26972 SpellInfo verification, reproducible player and Playerbots cast cases; uncertain findings remain hypotheses. Independent Sentinel review required before gameplay Draft PR. No retry or paid fallback.",
+      "status": "pending",
+      "requires_source_and_license_clearance": true
     }
   ]
 }

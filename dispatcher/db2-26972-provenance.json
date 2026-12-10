@@ -1,0 +1,94 @@
+{
+  "build": "7.3.5.26972",
+  "channel": "Retail",
+  "build_config": "3b0517b51edbe0b96f6ac5ea7eaaed38",
+  "cdn_config": "e36a8e77a07a33b6e3ec3ef980575cc5",
+  "build_registry": "https://wowtools.work/builds/",
+  "schema_repo": "wowdev/WoWDBDefs",
+  "schema_commit": "dcc52f39eb07829a277f34922e1aaa218acea9aa",
+  "scope": "Layout evidence only; no verified client DB2 bytes or exported spell records. Some layouts are shared with other builds.",
+  "tables": [
+    {
+      "table": "Spell",
+      "blob": "8f23036dc1b77c68d049685e44f3da328c9a767e",
+      "layout": [
+        "2273DFFF",
+        "60BB6C3F"
+      ],
+      "native_layout": "2273DFFF"
+    },
+    {
+      "table": "SpellEffect",
+      "blob": "c7263f54e26c600e16b79959ddf8ed5d83b8a1d2",
+      "layout": [
+        "3244098B"
+      ],
+      "native_layout": "3244098B"
+    },
+    {
+      "table": "SpellPower",
+      "blob": "82fef66aee466c24c1ca3dae722184ff6e27bd82",
+      "layout": [
+        "8E5E46EC"
+      ],
+      "native_layout": "8E5E46EC"
+    },
+    {
+      "table": "SpellCooldowns",
+      "blob": "ad1ed4d6a29ff666c3993029c0749ef016d4ecc7",
+      "layout": [
+        "CA8D8B3C",
+        "2FE23858"
+      ],
+      "native_layout": "CA8D8B3C"
+    },
+    {
+      "table": "SpellMisc",
+      "blob": "217b193a40bdba718fbc19b69f8fd6e63cce3bdb",
+      "layout": [
+        "CDC114D5"
+      ],
+      "native_layout": "CDC114D5"
+    },
+    {
+      "table": "SpellAuraOptions",
+      "blob": "a0ead1040a820f64e18e2cab8d4ebf9b87169689",
+      "layout": [
+        "E05BE94F"
+      ],
+      "native_layout": "E05BE94F"
+    },
+    {
+      "table": "SpellTargetRestrictions",
+      "blob": "c23a5f19ee1629a77994eb9246f798e6a43ad2c1",
+      "layout": [
+        "7B330026"
+      ],
+      "native_layout": "7B330026"
+    },
+    {
+      "table": "SpellClassOptions",
+      "blob": "a119631a071cbb10d7d57baa6782e3f74320c19b",
+      "layout": [
+        "80FBD67A",
+        "E3225DE2"
+      ],
+      "native_layout": "80FBD67A"
+    }
+  ],
+  "core_metadata": {
+    "commit": "4cf91b4806e285ab14d3053de13282783addf01f",
+    "path": "src/server/game/DataStores/DB2Metadata.h",
+    "blob": "82a81e34f9af6701983de80f90f4c99f911972b3"
+  },
+  "community_csv_reference": {
+    "repository": "zzz1999/LegionChinese",
+    "commit": "b47c82aec29b48d144320da82d30e139e4bdd0c3",
+    "path": "sources.json",
+    "table": "Spell",
+    "locale": "enUS",
+    "url": "https://wago.tools/db2/Spell/csv?build=7.3.5.26972&locale=enUS",
+    "reported_sha256": "943e4118b4cdc59f1447dfc05ebfadcb31cab6627fce2cd7ef517a4b8b014335",
+    "status": "external assertion only, not verified locally; no downloaded bytes"
+  }
+}
