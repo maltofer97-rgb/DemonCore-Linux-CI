@@ -7,13 +7,13 @@
       "weekly": 0.0
     },
     "peak_percent": 0.0,
-    "remaining_units": 2,
-    "reserved_units": 14,
+    "remaining_units": 0,
+    "reserved_units": 16,
     "role_units": {
-      "Arcanist": 2,
+      "Arcanist": 3,
       "Atlas": 2,
       "Phantom": 2,
-      "Sentinel": 6,
+      "Sentinel": 7,
       "Titan": 2
     },
     "soft_weights": {
@@ -307,7 +307,7 @@
         "DC-D05"
       ],
       "retry_of": "A007",
-      "state": "ready"
+      "state": "waiting_go_budget"
     },
     {
       "depends": [],
@@ -376,7 +376,7 @@
       "reports": [
         "DC-D14"
       ],
-      "state": "ready"
+      "state": "draft_or_merged"
     },
     {
       "depends": [],
@@ -396,7 +396,7 @@
       "reports": [
         "DC-D14"
       ],
-      "state": "waiting_sentinel"
+      "state": "waiting_review_budget"
     },
     {
       "depends": [],
@@ -406,7 +406,7 @@
       "reports": [
         "DC-D14"
       ],
-      "state": "waiting_sentinel"
+      "state": "waiting_review_budget"
     },
     {
       "depends": [],
@@ -416,7 +416,7 @@
       "reports": [
         "DC-D14"
       ],
-      "state": "waiting_sentinel"
+      "state": "waiting_review_budget"
     },
     {
       "depends": [
@@ -452,7 +452,7 @@
       "reports": [
         "DC-D10"
       ],
-      "state": "ready"
+      "state": "waiting_go_budget"
     },
     {
       "depends": [
@@ -476,7 +476,7 @@
       "reports": [
         "DC-D03"
       ],
-      "state": "ready"
+      "state": "waiting_go_budget"
     },
     {
       "depends": [],
@@ -508,7 +508,7 @@
       "reports": [
         "DC-D05"
       ],
-      "state": "waiting_sentinel"
+      "state": "waiting_review_budget"
     },
     {
       "depends": [],
@@ -518,7 +518,7 @@
       "reports": [
         "DC-D10"
       ],
-      "state": "waiting_sentinel"
+      "state": "waiting_review_budget"
     },
     {
       "depends": [],
@@ -528,17 +528,10 @@
       "reports": [
         "DC-D09"
       ],
-      "state": "waiting_sentinel"
+      "state": "waiting_review_budget"
     }
   ],
   "triage": [
-    {
-      "ci_version": 3,
-      "key": "ci:48581788330",
-      "priority": 0,
-      "reason": "inspect failed trusted CI; no automatic infrastructure patch",
-      "sha": "bcebbc8ba5d51a27971b2a83dac59f3686a74a84"
-    },
     {
       "ci_version": 3,
       "key": "ci:48597060281",
