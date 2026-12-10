@@ -76,6 +76,17 @@ def model(model_id,prompt,structured=False,kind=None):
         return values
     checked.seen=False
     return call_agent(key,model_id,prompt,checked,structured=structured)
+def select_ready(queue,cat,attempts,allocation):
+    # Explicit owner priority for one already approved contract. It cannot change
+    # the hashed contract or bypass admission, reservations, or reviewer capacity.
+    if queue["publication_blocked"] or not budget.permits(allocation,"development"):
+        return None
+    if queue["dynamic_tasks"] and queue["dynamic_tasks"][0]["priority"]<0 and budget.permits(allocation,"triage"):
+        return None
+    ready=[t for t in queue["tasks"] if t["state"]=="ready" and not (attempts/(t["id"]+".json")).exists()]
+    ready.sort(key=lambda t:(0 if t["id"]=="A201" else 1,t["priority"],budget.rank(cat[t["id"].removesuffix("R1")]["agent"],allocation),t["id"]))
+    return ready[0] if ready else None
+
 def reserve():
     state=pathlib.Path(os.environ["STATE_DIR"])
     p=state/"dispatcher/dev-attempts";p.mkdir(parents=True,exist_ok=True)
@@ -83,11 +94,7 @@ def reserve():
     queue=replenish(state,values=values)
     cat=catalog(state)
     allocation=queue["adaptive_budget"]
-    ready=[t for t in queue["tasks"] if t["state"]=="ready" and not (p/(t["id"]+".json")).exists()]
-    ready.sort(key=lambda t:(t["priority"],budget.rank(cat[t["id"].removesuffix("R1")]["agent"],allocation),t["id"]))
-    selected=ready[0] if ready and budget.permits(allocation,"development") else None
-    # A priority specification approval is an independent gate, not optional work.
-    if queue["dynamic_tasks"] and queue["dynamic_tasks"][0]["priority"]<0 and budget.permits(allocation,"triage"):selected=None
+    selected=select_ready(queue,cat,p,allocation)
     if selected:
         with (p/(selected["id"]+".json")).open("x") as f:
             record={"id":selected["id"],"state":"reserved","run":os.environ["GITHUB_RUN_ID"],"agent":cat[selected["id"].removesuffix("R1")]["agent"],**budget.stamp(values)}
