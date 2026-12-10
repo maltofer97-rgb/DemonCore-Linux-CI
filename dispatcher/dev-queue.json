@@ -86,54 +86,6 @@
   ],
   "triage": [
     {
-      "key": "ci:48395646814",
-      "priority": 0,
-      "reason": "inspect failed trusted CI; no automatic infrastructure patch",
-      "sha": "de0fed8215a1bbd57ed30162fb9916fe2bd07278"
-    },
-    {
-      "key": "ci:48395704244",
-      "priority": 0,
-      "reason": "inspect failed trusted CI; no automatic infrastructure patch",
-      "sha": "9b62aac8768eb97fe20e32f2c9cfd782f4f5e424"
-    },
-    {
-      "key": "ci:48395707116",
-      "priority": 0,
-      "reason": "inspect failed trusted CI; no automatic infrastructure patch",
-      "sha": "5a4792069cb628223e22e53a3d8b486f3330efa6"
-    },
-    {
-      "key": "ci:48395825236",
-      "priority": 0,
-      "reason": "inspect failed trusted CI; no automatic infrastructure patch",
-      "sha": "ec9a1e2581937718c090c5ff05936524d4f8b00d"
-    },
-    {
-      "key": "ci:48396946817",
-      "priority": 0,
-      "reason": "inspect failed trusted CI; no automatic infrastructure patch",
-      "sha": "f466d037768cdd7c6c01fb40f056eec0c36c8c4b"
-    },
-    {
-      "key": "ci:48432905003",
-      "priority": 0,
-      "reason": "inspect failed trusted CI; no automatic infrastructure patch",
-      "sha": "9b42ee2d570a5b26a08ab7119fc9c5f0d26b86f0"
-    },
-    {
-      "key": "ci:48467483304",
-      "priority": 0,
-      "reason": "inspect failed trusted CI; no automatic infrastructure patch",
-      "sha": "9b42ee2d570a5b26a08ab7119fc9c5f0d26b86f0"
-    },
-    {
-      "key": "ci:48482987861",
-      "priority": 0,
-      "reason": "inspect failed trusted CI; no automatic infrastructure patch",
-      "sha": "9b42ee2d570a5b26a08ab7119fc9c5f0d26b86f0"
-    },
-    {
       "key": "report:DC-D01",
       "priority": 1,
       "reason": "review findings and establish a fixed acceptance contract"
