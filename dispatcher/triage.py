@@ -60,17 +60,30 @@ def reserve(state, rows, run, now=None):
         return tid
     return ""
 
+def report_evidence(state, rid):
+    """Return a deterministic, intact, bounded report and its provenance fingerprint."""
+    for p in sorted((state/"dispatcher/results").glob("*/manifest.json")):
+        if p.is_symlink() or not re.fullmatch(r"[0-9a-f]{24}",p.parent.name): continue
+        m=json.loads(p.read_text())
+        if m.get("batch")!=p.parent.name or m.get("complete") is not True: continue
+        if m.get("core")!="4cf91b4806e285ab14d3053de13282783addf01f" or m.get("bots")!="ab4f4b182a27a2720d23e7ae89fae5ede53a9296": continue
+        for row in m.get("results",[]):
+            if row.get("id")!=rid or row.get("status")!="review_required": continue
+            report=p.with_name(rid+".md")
+            if not report.is_file() or report.is_symlink() or not 0<report.stat().st_size<=100000: continue
+            raw=report.read_bytes(); digest=hashlib.sha256(raw).hexdigest()
+            if "report_sha256" in row and row["report_sha256"]!=digest: continue
+            fingerprint=hashlib.sha256(p.read_bytes()+b"\\0"+raw).hexdigest()
+            return raw.decode("utf-8")[:8000],fingerprint
+    return None
+
 def context_for(state, task):
     evidence=task["evidence"]
     if task["kind"]=="report":
         rid=evidence["report"]
         if not re.fullmatch(r"DC-D[0-9]{2}",rid): raise ValueError("Invalid report")
-        for p in sorted((state/"dispatcher/results").glob("*/manifest.json")):
-            m=json.loads(p.read_text())
-            if any(r.get("id")==rid and r.get("status")=="review_required" for r in m.get("results",[])):
-                report=p.with_name(rid+".md")
-                if report.is_file() and not report.is_symlink():
-                    with report.open(encoding="utf-8") as f: return f.read(8000)
+        result=report_evidence(state,rid)
+        if result: return result[0]
     if task["kind"]=="sentinel_reject":
         tid=evidence["task"]
         if not re.fullmatch(r"A[0-9]{3}(?:R1)?",tid): raise ValueError("Invalid task")
@@ -116,7 +129,8 @@ def approved_contracts(state, cat):
         rid=task.get("evidence",{}).get("report","")
         if dynamic_tasks([{"key":"report:"+rid}],{})!=[task]: continue
         contract=decision(raw.decode("utf-8"),task,cat)
-        if contract and contract==a.get("approved_contract") and a.get("contract_sha256")==contract_digest(cat[contract]): admitted.add(contract)
+        evidence=report_evidence(state,rid)
+        if contract and evidence and a.get("evidence_sha256")==evidence[1] and contract==a.get("approved_contract") and a.get("contract_sha256")==contract_digest(cat[contract]): admitted.add(contract)
     return admitted
 
 def prompt(state, task):
@@ -154,9 +168,13 @@ def reservation(state, tid, run):
 def execute(state, tid, run, out):
     from develop import model, MODELS
     _,a=reservation(state,tid,run)
-    answer=model(MODELS["Sentinel"],prompt(state,a["task"]))
+    task=a["task"]
+    evidence=report_evidence(state,task["evidence"]["report"]) if task["kind"]=="report" else None
+    if task["kind"]=="report" and not evidence: raise ValueError("Missing intact research")
+    answer=model(MODELS["Sentinel"],prompt(state,task))
     out.mkdir(parents=True,exist_ok=True)
     (out/"report.md").write_text(answer,encoding="utf-8")
+    if evidence: (out/"evidence.sha256").write_text(evidence[1])
 
 def record(state, tid, run, out, success):
     p,a=reservation(state,tid,run)
@@ -173,6 +191,10 @@ def record(state, tid, run, out, success):
             f.write(raw)
         a["report_sha256"]=hashlib.sha256(raw).hexdigest()
         if contract:
+            evidence=report_evidence(state,a["task"]["evidence"]["report"])
+            proof=out/"evidence.sha256"
+            if not evidence or not proof.is_file() or proof.is_symlink() or proof.stat().st_size!=64 or proof.read_text()!=evidence[1]: raise ValueError("Research changed after review")
+            a["evidence_sha256"]=evidence[1]
             a["approved_contract"]=contract
             a["contract_sha256"]=contract_digest(catalog()[contract])
     a["state"]="reviewed" if success else "stopped"
