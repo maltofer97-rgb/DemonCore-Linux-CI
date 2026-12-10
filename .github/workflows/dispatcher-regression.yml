@@ -1,0 +1,21 @@
+name: Dispatcher regression tests
+on:
+  pull_request:
+    paths:
+      - 'dispatcher/**'
+      - '.github/workflows/dispatcher*.yml'
+      - '.github/workflows/demoncore-*.yml'
+  push:
+    branches: ['fix/dispatcher-recovery']
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - run: python3 -m compileall -q dispatcher
+      - run: python3 -m unittest discover -s dispatcher -p 'test_*.py' -v
