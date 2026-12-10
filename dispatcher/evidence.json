@@ -52,5 +52,41 @@
     "path": "src/mod_playerbots_city_life.cpp",
     "sha": "84d531cdbf1c0808f83fc955d72a350bf079ef04",
     "ref": "a95b40fab299ad86c8d1ede2901dc36e0832b08f"
+  },
+  {
+    "repo": "Hisha/mod-living-world",
+    "path": "src/core/RuntimeSignalManager.cpp",
+    "sha": "28d80376f242f58f68037ae6d3ec4cc413cab04c",
+    "ref": "116926ef9ce42ee0bba223c1e406cf62cedd9904"
+  },
+  {
+    "repo": "Hisha/mod-living-world",
+    "path": "src/invasions/InvasionRuntime.h",
+    "sha": "4fd89c9a561075436df1e27aaa6811ba2b00adf9",
+    "ref": "116926ef9ce42ee0bba223c1e406cf62cedd9904"
+  },
+  {
+    "repo": "Hisha/mod-living-world",
+    "path": "LICENSE",
+    "sha": "7e29268092e49279dc423dd1f5122690be4d8cf7",
+    "ref": "116926ef9ce42ee0bba223c1e406cf62cedd9904"
+  },
+  {
+    "repo": "mod-playerbots/mod-playerbots",
+    "path": "src/Util/ThreatHelpers.h",
+    "sha": "432aba9e0cbd3448734ad280fa81b9167deedb99",
+    "ref": "b239315262c40ddb968ed6f14878aded345e908a"
+  },
+  {
+    "repo": "youp211/azerothcore-humanlike-playerbots",
+    "path": "docs/internals/09-playstyles.md",
+    "sha": "003de1e2228a5878a707d1507194903f58832772",
+    "ref": "d245a78234638beeb7e2e125b2c61dc1c3c07de5"
+  },
+  {
+    "repo": "electrobutterfly/mod-playerbots-auctioneer",
+    "path": "README.md",
+    "sha": "43ef3c045c69ce70b594324421a97f73ab4b3c92",
+    "ref": "52db93f1884e1f37785553d51df22e9de951f8ff"
   }
 ]
