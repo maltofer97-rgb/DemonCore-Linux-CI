@@ -67,7 +67,7 @@ def plan(reports,attempts,published,ci,approved=(),cat=None):
         if t.get("generated") and tid not in approved and tid not in complete and set(t["reports"])<=reports:
             triage.append({"key":"generated:"+tid+":"+t["generated"]["evidence_sha256"],"priority":1,"reason":"independent approval of generated fixed contract"})
     # Unmapped completed audit findings become explicit research backlog, not arbitrary executable tests.
-    mapped={s for t in cat.values() for s in t.get("reports",[])}
+    mapped={s for t in cat.values() if not t.get("generated") for s in t.get("reports",[])}
     gated={s for t in cat.values() if t.get("admission")=="sentinel" and t["id"] not in approved for s in t.get("reports",[])}
     for rid in sorted((reports-mapped)|(reports&gated)):
         triage.append({"key":"report:"+rid,"priority":1,"reason":"review findings and establish a fixed acceptance contract"})

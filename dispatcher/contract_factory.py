@@ -178,6 +178,23 @@ def context(state,t):
     if fingerprint!=d["evidence_sha256"]:raise ValueError("Generated source changed")
     return text[:12000],fingerprint
 
+def source_digest(state,t):
+    d=t["generated"]
+    context(state,t)
+    row=json.loads(read_bounded(state/"dispatcher/results"/d["batch"]/"manifest.json"))["results"][0]
+    return row["source_context_sha256"]
+
+def check_source_context(state,t,text):
+    if not isinstance(text,str) or not 0<len(text)<=12000 or digest(text.encode())!=source_digest(state,t):raise ValueError("Pinned source context mismatch")
+    return text
+
+def collect_source_context(state,t):
+    import audit,discovery
+    d=t["generated"];rid=d["report"]
+    _,_,sources,_=evidence(state,d["batch"],rid)
+    pins=discovery.load(state)[rid]["sources"] if discovery.ID.fullmatch(rid) else []
+    return check_source_context(state,t,audit.sources(sources,pins))
+
 def daily_allowed(state,now=None):
     day=(now or dt.datetime.now(dt.timezone.utc)).date().isoformat()
     count=0

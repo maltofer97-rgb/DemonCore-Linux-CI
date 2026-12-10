@@ -36,13 +36,16 @@ LICENSES={"MIT","GPL-2.0","GPL-2.0-only","GPL-2.0-or-later","GPL-3.0","GPL-3.0-o
 MAX_PENDING=8
 MAX_BYTES=2_000_000
 
+def safe_repo(repo):
+    return isinstance(repo,str) and REPO.fullmatch(repo) is not None and all(part not in (".","..") for part in repo.split("/"))
+
 def safe_path(p):
     return isinstance(p,str) and 0<len(p)<=240 and all(re.fullmatch(r"[A-Za-z0-9_.-]+",part) and part not in (".","..") for part in p.split("/"))
 
 def source(s):
     if not isinstance(s,dict) or set(s)!={"repo","path","ref","sha","first","last"}:
         raise ValueError("Invalid source descriptor")
-    if not isinstance(s["repo"],str) or not REPO.fullmatch(s["repo"]) or not safe_path(s["path"]) or not HEX.fullmatch(s["ref"]) or not HEX.fullmatch(s["sha"]):
+    if not safe_repo(s["repo"]) or not safe_path(s["path"]) or not HEX.fullmatch(s["ref"]) or not HEX.fullmatch(s["sha"]):
         raise ValueError("Invalid source pin")
     if type(s["first"]) is not int or type(s["last"]) is not int or not 1<=s["first"]<=s["last"]<=200000 or s["last"]-s["first"]>=100:
         raise ValueError("Invalid source range")
@@ -125,7 +128,7 @@ def donor_window(topic,rows,api):
     seen={s["repo"].lower() for d in rows.values() for s in d["sources"] if s["repo"] not in (CORE_REPO,BOTS_REPO)}
     for item in results:
         repo=item.get("full_name","")
-        if not REPO.fullmatch(repo) or repo.lower() in seen or repo in (CORE_REPO,BOTS_REPO) or item.get("private") is not False or item.get("archived") is True or item.get("fork") is True:continue
+        if not safe_repo(repo) or repo.lower() in seen or repo in (CORE_REPO,BOTS_REPO) or item.get("private") is not False or item.get("archived") is True or item.get("fork") is True:continue
         hint=(item.get("license") or {}).get("spdx_id","NOASSERTION")
         if hint not in LICENSES:hint="NOASSERTION"
         try:
