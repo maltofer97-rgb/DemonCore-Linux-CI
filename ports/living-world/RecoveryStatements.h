@@ -41,6 +41,11 @@ inline Statements claimSpawn(std::uint32_t id,std::uint64_t due,std::uint32_t st
         " AND EXISTS(SELECT 1 FROM lw_event_instance WHERE "+currentStage(id,due,stage,revision)+")"
     };
 }
+// Read explicit retirement for an exact owned NPC. No row / error never authorizes removal.
+inline std::string cleanupRead(std::uint64_t npc) {
+    if (!npc) return {};
+    return "SELECT npc_id,event_id,due_at,stage,stage_revision,attempt_id,creature_entry,map_id FROM lw_invasion_npc WHERE desired='retired' AND npc_id="+std::to_string(npc);
+}
 inline Statements retireNpc(std::uint32_t id,std::uint64_t due,std::uint32_t stage,std::uint64_t revision,std::uint64_t npc) {
     if (!id || !stage || stage>64 || !revision || !npc) return {};
     const auto k=identity(id,due);
