@@ -19,7 +19,7 @@ p.add_argument("--config-template",required=True,type=pathlib.Path,help="pinned 
 p.add_argument("--entry",required=True,type=int)
 for axis in ("x","y","z","o"):p.add_argument("--"+axis,required=True,type=float)
 a=p.parse_args()
-if not (0<a.entry<=4294967295 and all(math.isfinite(v) for v in (a.x,a.y,a.z,a.o)) and abs(a.x)<17000 and abs(a.y)<17000 and -2000<=a.z<=10000 and 0<=a.o<6.283186):
+if not (0<a.entry<=4294967295 and not 900001<=a.entry<=900099 and all(math.isfinite(v) for v in (a.x,a.y,a.z,a.o)) and abs(a.x)<17000 and abs(a.y)<17000 and -2000<=a.z<=10000 and 0<=a.o<6.283186):
     raise SystemExit("Invalid reviewed fixture placement")
 src=pathlib.Path(__file__).resolve().parents[1]
 data=a.data.resolve()
@@ -90,6 +90,10 @@ with tempfile.TemporaryDirectory(prefix=prefix) as temp:
             raise RuntimeError("Require fresh database without Living World state")
         if query("SELECT COUNT(*) FROM creature_template WHERE entry="+str(a.entry),"world_legion")!="1":
             raise RuntimeError("Fixture creature template missing")
+        if query("SELECT COUNT(*) FROM creature WHERE id="+str(a.entry),"world_legion")!="0":
+            raise RuntimeError("Use a synthetic fixture entry with no native spawns")
+        if query("SELECT COUNT(*) FROM quest_objectives WHERE Type=0 AND ObjectID="+str(a.entry),"world_legion")!="0":
+            raise RuntimeError("Fixture entry must not be a native quest objective")
         migrations=sorted((src/"sql").glob("00[1-7]_*.sql"))
         if [m.name[:3] for m in migrations]!=[f'{i:03}' for i in range(1,8)]:raise RuntimeError('Missing migration')
         for migration in migrations:query(migration.read_text())
