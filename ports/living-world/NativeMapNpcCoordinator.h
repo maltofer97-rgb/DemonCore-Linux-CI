@@ -1,0 +1,57 @@
+#pragma once
+#include "MapNpcCoordinator.h"
+#include "LegionNpcAdapter.h"
+#include <memory>
+namespace demoncore::living {
+// Only construct after an exclusive durable owner acquisition/readback.
+// The caller must serialize stage changes against effect dispatch and persist
+// every receipt; this class alone does not authorize gameplay or DB release.
+class NativeMapNpcCoordinator {
+public:
+    explicit NativeMapNpcCoordinator(std::uint64_t epoch):epoch_(epoch),queue_(epoch){}
+    MapNpcCoordinator& mailbox(){return queue_;}
+    void onMapTick(Map& map) {
+        if(!map.IsLivingWorldUpdateThread()||map.GetInstanceId()||map.Instanceable()||map.CanCreatedZone())return;
+        auto cmd=queue_.take(map.GetId(),map.GetInstanceId(),true);
+        if(!cmd)return;
+        std::shared_ptr<LegionNpcAdapter> adapter;
+        {
+            std::lock_guard<std::mutex> g(registryLock_);
+            auto it=adapters_.find(map.GetId());
+            if(it==adapters_.end()) {
+                if(adapters_.size()>=64){queue_.stop();return;}
+                it=adapters_.emplace(map.GetId(),Entry{&map,std::make_shared<LegionNpcAdapter>(map,epoch_)}).first;
+            }
+            // Never reuse an adapter for a replacement map; fail closed instead.
+            if(it->second.map!=&map){queue_.stop();return;}
+            adapter=it->second.adapter;
+        }
+        if(cmd->deadline<=std::chrono::steady_clock::now()){queue_.stop();return;}
+        if(cmd->op==MapNpcOp::Spawn) {
+            const bool ok=adapter->spawn(cmd->npc,cmd->x,cmd->y,cmd->z,cmd->o,true,true);
+            const auto guid=adapter->boundGuid(cmd->npc);
+            if(!queue_.finishSpawn(cmd->npc,guid.value_or(RuntimeGuid{}),ok&&guid.has_value()))queue_.stop();
+            return;
+        }
+        auto actual=adapter->boundGuid(cmd->npc);
+        if(!actual) {
+            if(!adapter->adopt(cmd->npc,cmd->guid,true,true)){queue_.stop();return;}
+            actual=adapter->boundGuid(cmd->npc);
+        }
+        if(!actual||!(*actual==cmd->guid)){queue_.stop();return;}
+        if(adapter->cleanup(cmd->npc,true,true,cmd->op==MapNpcOp::Drain)!=CleanupResult::RemovalRequested)
+            queue_.stop();
+        // No success here; native post-delete callback is required.
+    }
+    void onRemoved(std::uint32_t map,std::uint32_t instance,std::uint64_t id,std::uint64_t attempt,std::uint64_t epoch,RuntimeGuid guid) {
+        if(epoch!=epoch_)return;
+        if(!queue_.nativeRemoved(map,instance,id,attempt,epoch,guid))queue_.stop();
+    }
+private:
+    struct Entry {Map* map;std::shared_ptr<LegionNpcAdapter> adapter;};
+    std::uint64_t epoch_;
+    MapNpcCoordinator queue_;
+    std::mutex registryLock_;
+    std::map<std::uint32_t,Entry> adapters_;
+};
+}
