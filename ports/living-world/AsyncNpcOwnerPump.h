@@ -92,9 +92,10 @@ public:
         case Step::CheckRemove: checkAttempt("removing",disposition(),cmd_.guid,Step::Dispatch);break;
         case Step::Dispatch: {
             auto c=coordinator();
-            cmd_.deadline=Clock::now()+std::chrono::seconds(4);
+            const bool spawn=cmd_.op==MapNpcOp::Spawn;
+            cmd_.deadline=Clock::now()+std::chrono::seconds(spawn?4:180);
             if(!c||!c->mailbox().submit(cmd_)){fail();break;}
-            effectDeadline_=Clock::now()+std::chrono::seconds(10);
+            effectDeadline_=Clock::now()+std::chrono::seconds(spawn?10:185);
             step_=Step::WaitReceipt;break;
         }
         case Step::WaitReceipt: receive();break;
