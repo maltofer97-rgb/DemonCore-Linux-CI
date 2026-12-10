@@ -61,6 +61,7 @@ class ProtocolTests(unittest.TestCase):
                     else:
                         with self.assertRaises(ValueError):call_agent("fixture-key",model,"test",quota)
                     self.assertEqual(b.return_value.open.call_count,1)
+                    self.assertEqual(b.return_value.open.call_args.kwargs["timeout"],150 if model=="mimo-v2.6-flash" else 90)
                     req=b.return_value.open.call_args.args[0]
                     self.assertEqual(json.loads(req.data)["model"],model)
                     self.assertNotIn("tools",json.loads(req.data))
