@@ -5,6 +5,8 @@
 #include <set>
 #include <tuple>
 #include <vector>
+#include <utility>
+#include <cstddef>
 namespace demoncore::living {
 constexpr std::size_t RecoveryLimit=1024;
 struct InvasionKey {
@@ -17,7 +19,7 @@ struct InvasionKey {
 struct RecoveryRow {
     InvasionKey invasion;
     std::uint32_t stageCount=0;
-    std::uint64_t markerRevision=0,npcId=0;
+    std::uint64_t markerRevision=0,npcId=0,npcRevision=0;
     std::uint32_t slot=0,entry=0,map=0;
     bool retired=false;
 };
@@ -33,17 +35,17 @@ public:
         for (const auto& r:rows) {
             const auto& k=r.invasion;
             if (!k.event) {
-                if (rows.size()!=1 || k.due || k.stage || k.revision || r.stageCount || r.markerRevision || r.npcId || r.slot || r.entry || r.map || r.retired) return false;
+                if (rows.size()!=1 || k.due || k.stage || k.revision || r.stageCount || r.markerRevision || r.npcId || r.npcRevision || r.slot || r.entry || r.map || r.retired) return false;
                 continue;
             }
             if (!k.stage || k.stage>r.stageCount || r.stageCount>64 || !k.revision || r.markerRevision!=k.revision) return false;
             auto pair=events.emplace(std::make_pair(k.event,k.due),k);
             if (!pair.second && pair.first->second.key()!=k.key()) return false;
             if (!r.npcId) {
-                if (r.slot || r.entry || r.map || r.retired) return false;
+                if (r.npcRevision || r.slot || r.entry || r.map || r.retired) return false;
                 continue;
             }
-            if (!r.slot || r.slot>128 || !r.entry || !ids.insert(r.npcId).second ||
+            if (r.npcRevision!=k.revision || !r.slot || r.slot>128 || !r.entry || !ids.insert(r.npcId).second ||
                 !slots.emplace(k.event,k.due,k.stage,r.slot).second) return false;
         }
         rows_=rows;ready_=true;return true;
