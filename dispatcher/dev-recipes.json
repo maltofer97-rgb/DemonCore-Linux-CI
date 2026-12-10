@@ -71,5 +71,48 @@
     ],
     "spec": "Original standalone C++17 namespace demoncore::living, inline std::uint32_t spawnAllowance(std::uint32_t live,std::uint32_t limit,std::uint32_t requested,std::uint32_t tickBudget). Return min(requested,tickBudget,limit-live) if live<limit, else 0. No I/O or donor code.",
     "test": "#include \"SpawnBudget.h\"\n#include <cassert>\n#include <limits>\nusing namespace demoncore::living;\nint main(){assert(spawnAllowance(5,10,8,3)==3);assert(spawnAllowance(9,10,8,3)==1);assert(spawnAllowance(10,10,8,3)==0);assert(spawnAllowance(11,10,8,3)==0);assert(spawnAllowance(0,10,0,3)==0);assert(spawnAllowance(0,10,8,0)==0);auto m=std::numeric_limits<std::uint32_t>::max();assert(spawnAllowance(m-1,m,m,m)==1);}"
+  },
+  {
+    "id": "A009",
+    "agent": "Titan",
+    "model": "glm-5.3",
+    "file": "ports/living-world/ShutdownFence.h",
+    "priority": 1,
+    "depends": [
+      "A002"
+    ],
+    "reports": [
+      "DC-D01"
+    ],
+    "spec": "Original standalone C++17 namespace demoncore::living, inline bool acceptsWork(std::uint64_t currentGeneration,std::uint64_t requestedGeneration,bool stopping). Return true iff both generations match and are nonzero and stopping is false. Pure predicate, no I/O, pointers or donor code.",
+    "test": "#include \"ShutdownFence.h\"\n#include <cassert>\nusing namespace demoncore::living;\nint main(){assert(acceptsWork(1,1,false));assert(!acceptsWork(1,1,true));assert(!acceptsWork(1,2,false));assert(!acceptsWork(0,0,false));assert(!acceptsWork(0,1,false));}"
+  },
+  {
+    "id": "A010",
+    "agent": "Titan",
+    "model": "glm-5.3",
+    "file": "ports/living-world/LifecycleFence.h",
+    "priority": 1,
+    "depends": [
+      "A002"
+    ],
+    "reports": [
+      "DC-D03"
+    ],
+    "spec": "Original standalone C++17 namespace demoncore::living, inline bool validLifecycle(std::uint64_t expected,std::uint64_t actual,std::uint64_t expectedEpoch,std::uint64_t actualEpoch,bool active). True iff active, matching nonzero IDs and matching nonzero epochs. No I/O, pointers or donor code.",
+    "test": "#include \"LifecycleFence.h\"\n#include <cassert>\nusing namespace demoncore::living;\nint main(){assert(validLifecycle(1,1,2,2,true));assert(!validLifecycle(0,0,2,2,true));assert(!validLifecycle(1,2,2,2,true));assert(!validLifecycle(1,1,0,0,true));assert(!validLifecycle(1,1,2,3,true));assert(!validLifecycle(1,1,2,2,false));}"
+  },
+  {
+    "id": "A011",
+    "agent": "Atlas",
+    "model": "mimo-v2.6-flash",
+    "file": "ports/living-world/ProgressionGate.h",
+    "priority": 1,
+    "depends": [],
+    "reports": [
+      "DC-D11"
+    ],
+    "spec": "Original standalone C++17 namespace demoncore::living, inline bool progressionAllowed(std::uint32_t reached,std::uint32_t required,std::uint32_t maxStage,bool enabled). True iff enabled and 1<=required<=reached<=maxStage and maxStage>0. No I/O, expansion-specific IDs or donor code.",
+    "test": "#include \"ProgressionGate.h\"\n#include <cassert>\nusing namespace demoncore::living;\nint main(){assert(progressionAllowed(3,2,3,true));assert(!progressionAllowed(1,2,3,true));assert(!progressionAllowed(4,2,3,true));assert(!progressionAllowed(1,0,3,true));assert(!progressionAllowed(0,0,0,true));assert(!progressionAllowed(3,2,3,false));}"
   }
 ]
