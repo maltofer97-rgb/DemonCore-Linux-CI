@@ -3,6 +3,7 @@
 #include "QueryCallback.h"
 #include "NativeMapNpcCoordinator.h"
 #include "NpcPumpQueries.h"
+#include "NpcDeathStatements.h"
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -40,7 +41,19 @@ public:
             else if(tx_&&tx_->InvokeIfReady())tx_.reset();
             return;
         }
+        // Process death only after a spawned entity has been bound, and before
+        // acknowledging removal or releasing ownership. Never replace cmd_.
+        if(step_==Step::Poll||step_==Step::Ack||step_==Step::Release) {
+            if(auto c=coordinator())if(auto n=c->mailbox().deathNotice()){
+                death_=*n;resume_=step_;step_=Step::RecordDeath;
+            }
+        }
         switch(step_) {
+        case Step::RecordDeath: write(recordNpcDeath(death_,token_),Step::CheckDeath);break;
+        case Step::CheckDeath: read(readNpcDeath(death_,token_),[this](QueryResult r){
+            if(!one(r,1)||r->Fetch()[0].IsNull()||r->Fetch()[0].GetUInt64()!=death_.id){fail();return;}
+            step_=resume_;
+        });break;
         case Step::ReadOwner: readOwner(false);break;
         case Step::Acquire:
             if(drainRequested_.load()){step_=Step::Off;break;}
@@ -90,7 +103,7 @@ private:
     using Clock=std::chrono::steady_clock;
     enum class Step {Off,ReadOwner,Acquire,CheckAcquire,Poll,SelectRemoval,SelectSpawn,
         Claim,CheckClaim,RequestRemove,CheckRemove,Dispatch,WaitReceipt,Bind,CheckBind,
-        Ack,CheckAck,BeginDrain,CheckDrain,Release,CheckRelease,Released,Failed};
+        Ack,CheckAck,BeginDrain,CheckDrain,Release,CheckRelease,RecordDeath,CheckDeath,Released,Failed};
     static std::uint64_t randomToken(){
         std::random_device rd;
         const auto n=(std::uint64_t(rd())<<32)|std::uint64_t(rd());
@@ -220,6 +233,8 @@ private:
     bool draining_=false;
     std::uint64_t epoch_=0,token_=0;
     MapNpcCommand cmd_{};
+    NpcDeathNotice death_{};
+    Step resume_=Step::Poll;
     Clock::time_point pollAt_{},dbDeadline_{},effectDeadline_{};
     std::optional<QueryCallback> query_;
     std::optional<TransactionCallback> tx_;
