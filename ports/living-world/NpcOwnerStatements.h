@@ -35,7 +35,7 @@ inline Statements claimOwnedNpc(const NpcIdentity& n,std::uint64_t token) {
     auto npc="npc_id="+num(n.id)+" AND "+k+" AND stage="+num(n.invasion.stage)+" AND stage_revision="+num(n.invasion.revision)+" AND creature_entry="+num(n.entry)+" AND map_id="+num(n.map)+" AND desired='present'";
     return {OwnerLock,"UPDATE lw_event_instance SET revision=revision WHERE "+k,
         "INSERT INTO lw_npc_world_attempt(npc_id,epoch,attempt_id) SELECT n.npc_id,"+num(n.epoch)+","+num(n.attempt)+" FROM lw_invasion_npc n WHERE "+npc+" AND "+owned+
-        " AND EXISTS(SELECT 1 FROM lw_event_instance WHERE "+stage+") AND NOT EXISTS(SELECT 1 FROM lw_npc_world_attempt WHERE npc_id=n.npc_id AND epoch="+num(n.epoch)+")"
+        " AND EXISTS(SELECT 1 FROM lw_event_instance WHERE "+stage+") AND EXISTS(SELECT 1 FROM lw_invasion_stage_start s WHERE s.event_id=n.event_id AND s.due_at=n.due_at AND s.stage=n.stage AND s.revision=n.stage_revision) AND EXISTS(SELECT 1 FROM lw_npc_placement p WHERE p.npc_id=n.npc_id) AND NOT EXISTS(SELECT 1 FROM lw_npc_world_attempt WHERE npc_id=n.npc_id AND epoch="+num(n.epoch)+")"
         " AND (n.attempt_id IS NULL OR EXISTS(SELECT 1 FROM lw_npc_world_attempt a JOIN lw_npc_owner_epoch e ON e.epoch=a.epoch WHERE a.npc_id=n.npc_id AND a.attempt_id=n.attempt_id AND a.epoch<"+num(n.epoch)+" AND a.state='removed' AND a.disposition='drain' AND e.state='released'))",
         "UPDATE lw_invasion_npc SET attempt_id="+num(n.attempt)+" WHERE "+npc+" AND "+owned+" AND EXISTS(SELECT 1 FROM lw_npc_world_attempt WHERE "+attemptKey(n)+")"};
 }
