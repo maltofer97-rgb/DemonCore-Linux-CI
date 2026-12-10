@@ -2,6 +2,8 @@
 #include "DatabaseEnv.h"
 #include "QueryCallback.h"
 #include "EventStatements.h"
+#include "RecoveryStatements.h"
+#include "InvasionRecovery.h"
 #include <optional>
 #include <string>
 namespace demoncore::living {
@@ -9,8 +11,8 @@ namespace demoncore::living {
 // One outstanding query or transaction, no external game actions.
 class AsyncEventStore {
 public:
-    void start(bool enabled) { stop(); enabled_=enabled; }
-    void stop() { enabled_=false; query_.reset(); tx_.reset(); elapsed_=0; cursor_=0; pendingPass_=false; }
+    void start(bool enabled,bool recover=false) { stop(); enabled_=enabled; recoveryPending_=enabled&&recover; }
+    void stop() { enabled_=false; query_.reset(); tx_.reset(); elapsed_=0; cursor_=0; pendingPass_=false; recoveryPending_=false; snapshot_.clear(); }
     void update(std::uint32_t diff,std::uint64_t now) {
         if (!enabled_) return;
         if (query_) {
@@ -24,7 +26,31 @@ public:
         elapsed_+=diff;
         if (elapsed_<1000) return;
         elapsed_=0;
-        if (pendingPass_) {
+        if (recoveryPending_) {
+            recoveryPending_=false;
+            query_.emplace(CharacterDatabase.AsyncQuery(RecoverySelect).WithCallback([this](QueryResult result) {
+                std::vector<RecoveryRow> rows;
+                if (!result || result->GetRowCount()>RecoveryLimit || result->GetFieldCount()!=12) { enabled_=false;return; }
+                do {
+                    auto f=result->Fetch();
+                    RecoveryRow r{};
+                    if (!f[0].IsNull()) {
+                        if (f[1].IsNull() || f[2].IsNull() || f[3].IsNull() || f[4].IsNull() || f[5].IsNull()) { enabled_=false;return; }
+                        r.invasion={f[0].GetUInt32(),f[1].GetUInt64(),f[2].GetUInt32(),f[3].GetUInt64()};
+                        r.stageCount=f[4].GetUInt32();r.markerRevision=f[5].GetUInt64();
+                        if (!f[6].IsNull()) {
+                            for (unsigned i=7;i<12;++i) if(f[i].IsNull()){enabled_=false;return;}
+                            r.npcId=f[6].GetUInt64();r.slot=f[7].GetUInt32();r.entry=f[8].GetUInt32();r.map=f[9].GetUInt32();
+                            const auto desired=f[10].GetString();
+                            if(desired!="present"&&desired!="retired"){enabled_=false;return;}
+                            r.retired=desired=="retired";r.npcRevision=f[11].GetUInt64();
+                        }
+                    }
+                    rows.push_back(r);
+                } while(result->NextRow());
+                if (!snapshot_.load(rows)) enabled_=false;
+            }));
+        } else if (pendingPass_) {
             pendingPass_=false;
             query_.emplace(CharacterDatabase.AsyncQuery(
                 "SELECT event_id,due_at FROM lw_event_outbox WHERE status='pending' ORDER BY due_at,event_id LIMIT 1"
@@ -44,6 +70,7 @@ public:
         }
     }
     bool healthy() const { return enabled_; }
+    const RecoverySnapshot& recovery() const { return snapshot_; }
 private:
     void submit(const Statements& statements) {
         if (statements.empty() || tx_) { enabled_=false;return; }
@@ -52,7 +79,8 @@ private:
         tx_.emplace(CharacterDatabase.AsyncCommitTransaction(transaction));
         tx_->AfterComplete([this](bool ok){ if (!ok) enabled_=false; });
     }
-    bool enabled_=false,pendingPass_=false;
+    bool enabled_=false,pendingPass_=false,recoveryPending_=false;
+    RecoverySnapshot snapshot_;
     std::uint64_t elapsed_=0;
     std::uint32_t cursor_=0;
     std::optional<QueryCallback> query_;
