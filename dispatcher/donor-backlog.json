@@ -188,6 +188,55 @@
       "acceptance": "Exact pinned file and line evidence, SQL binding and 26972 SpellInfo verification, reproducible player and Playerbots cast cases; uncertain findings remain hypotheses. Independent Sentinel review required before gameplay Draft PR. No retry or paid fallback.",
       "status": "pending",
       "requires_source_and_license_clearance": true
+    },
+    {
+      "id": "DC-D96",
+      "agent": "Titan",
+      "priority": "P0",
+      "donors": "Chronoicle/Chronicles@8c4cf6f8573acd3c5da98c225827001d04d079c2; pinned DemonCore and Playerbots",
+      "task": "Compare exact cooldown clock and corpse/map teardown source. Confirm missing fixes from 0f3d61f and 6f201cd; queue 0deeeba LFG reward normalization, 24d34bf XP row checks, 5c4cc88 Blood Mirror/Ravager and a34f340 damage scaling for separate pinned follow-up evidence. Preserve native threading. No wholesale cherry-picks.",
+      "acceptance": "File/line evidence, runtime vs Unix clock proof, map ownership and shutdown order, narrowly scoped candidate and regression cases; already fixed 9fa5276, 0593571, a505eeb, 2543289 and Spell/Aura random-target guard must not be duplicated. No runtime claim.",
+      "status": "pending",
+      "requires_source_and_license_clearance": true
+    },
+    {
+      "id": "DC-D97",
+      "agent": "Phantom",
+      "priority": "P0",
+      "donors": "Chronoicle/Chronicles@8c4cf6f8573acd3c5da98c225827001d04d079c2; pinned DemonCore and Playerbots",
+      "task": "Compare QuestBot, DungeonRun and DungeonBotAI with native PlayerbotMgr/PlayerbotAI. Design opt-in headless quest and dungeon test adapter, not replacement PartyBot sessions or combat rotations; verify quest objective, routing, wipe/reset, log ownership and bounded scheduling.",
+      "acceptance": "Native hook mapping; fixture tests for logout, map change, quest credit, no duplicate rewards, timeout, one tank/healer/three DPS; no new bot accounts or live runtime, no copied code before license clearance.",
+      "status": "pending",
+      "requires_source_and_license_clearance": true
+    },
+    {
+      "id": "DC-D98",
+      "agent": "Atlas",
+      "priority": "P1",
+      "donors": "Chronoicle/Chronicles@8c4cf6f8573acd3c5da98c225827001d04d079c2; pinned DemonCore and Playerbots",
+      "task": "Compare SmartAI and spell_area SQL semantics and quest auditor rules; inventory remaining 186 donor fix files for subsequent per-migration schema review. Prioritize instance encounter completion, quest progression, missing paths, phase conditions. Never execute donor SQL or trust fixed counts from donor DB.",
+      "acceptance": "Read-only SELECT preconditions, exact schema and enum checks, per-row idempotence, transaction/rollback and FK/quest-state tests on disposable DB. No mass updates or live DB writes; distinguish actual defects from hypotheses.",
+      "status": "pending",
+      "requires_source_and_license_clearance": true
+    },
+    {
+      "id": "DC-D99",
+      "agent": "Sentinel",
+      "priority": "P0",
+      "donors": "Chronoicle/Chronicles@8c4cf6f8573acd3c5da98c225827001d04d079c2; pinned DemonCore and Playerbots",
+      "task": "Independent provenance, copyright and license assessment: root LICENSE GPLv3, COPYING legacy GPLv2, file headers and third-party rights; Playerbots module license not confirmed. Review first-wave C++/SQL and headless tool contracts independently, reject undocumented assumptions.",
+      "acceptance": "Exact commit and blob pins, per-file license evidence and attribution; independent negative tests, no copied code or execution before clearance, draft-only, owner-only merge; review each proposed adaptation separately.",
+      "status": "pending",
+      "requires_source_and_license_clearance": true
+    }
+  ],
+  "primary_donors": [
+    {
+      "repo": "Chronoicle/Chronicles",
+      "ref": "8c4cf6f8573acd3c5da98c225827001d04d079c2",
+      "license_hint": "GPL-3.0",
+      "license_clearance": "per-file required; COPYING legacy GPLv2; Playerbots license unconfirmed",
+      "mode": "read-only; adaptation only after independent review"
     }
   ]
 }
