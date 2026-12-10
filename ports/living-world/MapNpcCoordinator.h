@@ -84,6 +84,7 @@ public:
         std::lock_guard<std::mutex> g(lock_);
         return draining_&&!stopped_&&pending_.empty()&&inflight_.empty()&&receipts_.empty();
     }
+    bool stopped(){std::lock_guard<std::mutex> g(lock_);return stopped_;}
     void stop(){std::lock_guard<std::mutex> g(lock_);stopped_=true;}
 private:
     using Clock=std::chrono::steady_clock;
