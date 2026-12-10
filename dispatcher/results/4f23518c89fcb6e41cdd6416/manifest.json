@@ -1,0 +1,15 @@
+{
+  "batch": "4f23518c89fcb6e41cdd6416",
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "bots": "ab4f4b182a27a2720d23e7ae89fae5ede53a9296",
+  "results": [
+    {
+      "id": "DC-D15",
+      "agent": "Arcanist",
+      "status": "stopped",
+      "stage": "inference",
+      "reason": "TimeoutError"
+    }
+  ],
+  "complete": false
+}
