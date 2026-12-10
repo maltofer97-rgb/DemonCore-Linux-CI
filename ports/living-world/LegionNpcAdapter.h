@@ -1,5 +1,6 @@
 #pragma once
 #include "NpcWorldFence.h"
+#include "NativeContentPolicy.h"
 #include "Map.h"
 #include "TemporarySummon.h"
 #include "ObjectMgr.h"
@@ -18,7 +19,7 @@ public:
     LegionNpcAdapter(const LegionNpcAdapter&)=delete;
     LegionNpcAdapter& operator=(const LegionNpcAdapter&)=delete;
     bool spawn(const NpcIdentity& n,float x,float y,float z,float o,bool freshClaim,bool exclusiveOwner) {
-        if (!context(n)||!std::isfinite(x)||!std::isfinite(y)||!std::isfinite(z)||!std::isfinite(o)) return false;
+        if (!contentAllowsSpawn(n)||!context(n)||!std::isfinite(x)||!std::isfinite(y)||!std::isfinite(z)||!std::isfinite(o)) return false;
         Position pos;
         pos.Relocate(x,y,z,o);
         if (!pos.IsPositionValid()||!map_.IsGridLoaded(x,y)||!sObjectMgr->GetCreatureTemplate(n.entry))return false;
