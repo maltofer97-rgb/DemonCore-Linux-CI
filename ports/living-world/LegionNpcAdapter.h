@@ -22,15 +22,20 @@ public:
         pos.Relocate(x,y,z,o);
         if (!pos.IsPositionValid()||!map_.IsGridLoaded(x,y)||!sObjectMgr->GetCreatureTemplate(n.entry))return false;
         if (!fence_.begin(n,freshClaim,exclusiveOwner,true))return false;
-        auto* summon=map_.SummonCreature(n.entry,pos);
+        const LivingWorldNpcTag tag{n.id,n.attempt,n.epoch};
+        auto* summon=map_.SummonCreature(n.entry,pos,nullptr,0,nullptr,ObjectGuid::Empty,0,0,ObjectGuid::Empty,nullptr,&tag);
         if (!summon || !summon->IsInWorld() || summon->IsPreDelete() || summon->GetMap()!=&map_ ||
             summon->GetEntry()!=n.entry || summon->GetDBTableGUIDLow() || !summon->GetSummonerGUID().IsEmpty())return false;
-        summon->SetTempSummonType(TEMPSUMMON_MANUAL_DESPAWN);
+        if (!matchesTag(*summon,n)||summon->GetSummonType()!=TEMPSUMMON_MANUAL_DESPAWN)return false;
         const auto& guid=summon->GetGUID();
         return fence_.bind(n,{guid.GetHighPart(),guid.GetLowPart()});
     }
     // Missing/unloaded entities are ambiguous. Never respawn or remove another
     // entity with the same entry, position or truncated GUID.
+    bool adopt(const NpcIdentity& n,RuntimeGuid guid,bool freshRead,bool exclusiveOwner) {
+        if(!context(n)||!freshRead||!exclusiveOwner||!resolveExact(n,guid))return false;
+        return fence_.adopt(n,guid,true,true,true);
+    }
     bool observed(const NpcIdentity& n) {
         return context(n)&&resolve(n)!=nullptr;
     }
@@ -54,12 +59,20 @@ private:
     TempSummon* resolve(const NpcIdentity& n) {
         auto* owned=fence_.owned(n.id);
         if(!owned||!(owned->identity==n))return nullptr;
-        ObjectGuid guid;guid.SetRawValue(owned->guid.high,owned->guid.low);
+        return resolveExact(n,owned->guid);
+    }
+    static bool matchesTag(const TempSummon& summon,const NpcIdentity& n) {
+        const auto& tag=summon.GetLivingWorldNpcTag();
+        return tag.Valid()&&tag.logicalId==n.id&&tag.attempt==n.attempt&&tag.epoch==n.epoch;
+    }
+    TempSummon* resolveExact(const NpcIdentity& n,RuntimeGuid raw) {
+        if(!raw.valid())return nullptr;
+        ObjectGuid guid;guid.SetRawValue(raw.high,raw.low);
         auto* c=map_.GetCreature(guid);
         if(!c||!c->IsInWorld()||c->IsPreDelete()||c->IsDelete()||c->GetMap()!=&map_||
             c->GetEntry()!=n.entry||c->GetGUID()!=guid||c->GetDBTableGUIDLow())return nullptr;
         auto* summon=c->ToTempSummon();
-        if(!summon||!summon->GetSummonerGUID().IsEmpty()||summon->GetSummonType()!=TEMPSUMMON_MANUAL_DESPAWN)return nullptr;
+        if(!summon||!matchesTag(*summon,n)||!summon->GetSummonerGUID().IsEmpty()||summon->GetSummonType()!=TEMPSUMMON_MANUAL_DESPAWN)return nullptr;
         return summon;
     }
     Map& map_;
