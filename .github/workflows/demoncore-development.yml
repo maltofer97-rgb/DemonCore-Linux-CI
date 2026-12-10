@@ -1,6 +1,12 @@
 name: DemonCore autonomous development
 on:
   workflow_dispatch:
+    inputs:
+      request_id:
+        description: 'One-time trusted router request; empty for owner manual run'
+        required: false
+        type: string
+        default: ''
   schedule:
     - cron: '43 * * * *'
   push:
@@ -12,7 +18,43 @@ concurrency:
   group: demoncore-go
   cancel-in-progress: false
 jobs:
+  admission:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && vars.GO_EXTRA_USAGE_DISABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - name: Require owner for direct manual launch
+        if: github.event_name == 'workflow_dispatch' && inputs.request_id == ''
+        env:
+          ACTOR: ${{ github.actor }}
+          OWNER: ${{ github.repository_owner }}
+        run: test "$ACTOR" = "$OWNER"
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        if: github.event_name == 'workflow_dispatch' && inputs.request_id != ''
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        if: github.event_name == 'workflow_dispatch' && inputs.request_id != ''
+        with:
+          ref: dispatcher-state
+          path: state
+      - name: Consume one-time request before inference
+        if: github.event_name == 'workflow_dispatch' && inputs.request_id != ''
+        env:
+          STATE_DIR: ${{ github.workspace }}/state
+          REQUEST_ID: ${{ inputs.request_id }}
+          COMMAND_KIND: develop
+        run: |
+          python3 dispatcher/command_gate.py
+          git -C state config user.name "DemonCore dispatcher"
+          git -C state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C state add -- dispatcher/command-attempts
+          git -C state commit -m "Claim dispatcher request"
+          git -C state push origin HEAD:dispatcher-state
   recover:
+    needs: admission
     if: github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -28,7 +70,19 @@ jobs:
         with:
           ref: dispatcher-state
           path: state
-          persist-credentials: false
+      - name: Recover retained research artifacts without inference
+        env:
+          STATE_DIR: ${{ github.workspace }}/state
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 dispatcher/recover_artifacts.py
+          git -C state config user.name "DemonCore dispatcher"
+          git -C state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C state add -- dispatcher
+          if ! git -C state diff --cached --quiet; then
+            git -C state commit -m "Recover retained research artifact"
+            git -C state push origin HEAD:dispatcher-state
+          fi
       - name: Recover reviewed but unpublished candidate
         env:
           STATE_DIR: ${{ github.workspace }}/state
@@ -58,6 +112,7 @@ jobs:
       actions: read
     outputs:
       task: ${{ steps.reserve.outputs.task }}
+      triage: ${{ steps.reserve.outputs.triage }}
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
@@ -72,7 +127,7 @@ jobs:
           STATE_DIR: ${{ github.workspace }}/state
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 dispatcher/test_planner.py
+          python3 -m unittest discover -s dispatcher -p 'test_*.py'
           python3 dispatcher/develop.py reserve
           git -C state config user.name "DemonCore dispatcher"
           git -C state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -82,6 +137,8 @@ jobs:
             git -C state push origin HEAD:dispatcher-state
           fi
   propose:
+    outputs:
+      invalid_candidate: ${{ steps.generate.outputs.invalid_candidate }}
     needs: reserve
     if: needs.reserve.outputs.task != '' && github.run_attempt == 1
     runs-on: ubuntu-24.04
@@ -92,14 +149,8 @@ jobs:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
           persist-credentials: false
-      - run: npm install -g @opencode/cli@2.5.0
-      - name: Enforce Go-only and deny tools
-        run: |
-          sudo install -d -m 0755 /etc/opencode
-          sudo tee /etc/opencode/opencode.json >/dev/null <<'JSON'
-          {"model":"opencode-go/glm-5.3","policies":[{"action":"provider.use","resource":"*","effect":"deny"},{"action":"provider.use","resource":"opencode-go","effect":"allow"},{"action":"tool.use","resource":"*","effect":"deny"},{"action":"mcp.use","resource":"*","effect":"deny"},{"action":"plugin.use","resource":"*","effect":"deny"},{"action":"skill.use","resource":"*","effect":"deny"},{"action":"websearch.use","resource":"*","effect":"deny"},{"action":"experimental.server.pair","resource":"*","effect":"deny"}],"permissions":[{"action":"*","resource":"*","effect":"deny"}]}
-          JSON
       - name: Generate candidate data only
+        id: generate
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
         run: python3 dispatcher/develop.py propose
@@ -157,13 +208,6 @@ jobs:
         with:
           name: candidate
           path: ${{ runner.temp }}/demoncore-dev
-      - run: npm install -g @opencode/cli@2.5.0
-      - name: Enforce Go-only and deny tools
-        run: |
-          sudo install -d -m 0755 /etc/opencode
-          sudo tee /etc/opencode/opencode.json >/dev/null <<'JSON'
-          {"model":"opencode-go/glm-5.3","policies":[{"action":"provider.use","resource":"*","effect":"deny"},{"action":"provider.use","resource":"opencode-go","effect":"allow"},{"action":"tool.use","resource":"*","effect":"deny"},{"action":"mcp.use","resource":"*","effect":"deny"},{"action":"plugin.use","resource":"*","effect":"deny"},{"action":"skill.use","resource":"*","effect":"deny"},{"action":"websearch.use","resource":"*","effect":"deny"},{"action":"experimental.server.pair","resource":"*","effect":"deny"}],"permissions":[{"action":"*","resource":"*","effect":"deny"}]}
-          JSON
       - name: Independent Sentinel review
         id: review
         env:
@@ -202,6 +246,7 @@ jobs:
       REVIEW_RESULT: ${{ needs.review.result }}
       PUBLISH_RESULT: ${{ needs.publish.result }}
       REVIEW_REJECTED: ${{ needs.review.outputs.rejected }}
+      INVALID_CANDIDATE: ${{ needs.propose.outputs.invalid_candidate }}
       TEST_FAILED: ${{ needs.test.outputs.failed }}
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
@@ -216,6 +261,7 @@ jobs:
           m=json.loads(p.read_text())
           assert m["run"]==os.environ["GITHUB_RUN_ID"]
           m.update({k:os.environ[k.upper()+"_RESULT"] for k in ("propose","test","review","publish")})
+          if os.environ["INVALID_CANDIDATE"]=="true": m["failure_kind"]="invalid_candidate"
           if os.environ["TEST_FAILED"]=="true": m["failure_kind"]="test_failure"
           if os.environ["REVIEW_REJECTED"]=="true": m["failure_kind"]="sentinel_reject"
           m["state"]="draft_published" if m["publish"]=="success" else "stopped"
@@ -226,3 +272,66 @@ jobs:
           git add -- dispatcher/dev-attempts
           git commit -m "Record autonomous development outcome"
           git push origin HEAD:dispatcher-state
+
+  triage_review:
+    needs: reserve
+    if: github.ref == 'refs/heads/main' && needs.reserve.outputs.triage != '' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    env:
+      TRIAGE_ID: ${{ needs.reserve.outputs.triage }}
+      STATE_DIR: ${{ github.workspace }}/state
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: dispatcher-state
+          path: state
+          persist-credentials: false
+      - name: Independent Sentinel review of typed evidence
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: TRIAGE_OUT="$RUNNER_TEMP/demoncore-triage" python3 dispatcher/triage.py execute
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: triage-report
+          path: ${{ runner.temp }}/demoncore-triage/
+          retention-days: 3
+          if-no-files-found: error
+  triage_record:
+    needs: [reserve, triage_review]
+    if: always() && github.ref == 'refs/heads/main' && needs.reserve.result == 'success' && needs.reserve.outputs.triage != '' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      TRIAGE_ID: ${{ needs.reserve.outputs.triage }}
+      TRIAGE_RESULT: ${{ needs.triage_review.result }}
+      STATE_DIR: ${{ github.workspace }}/state
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: dispatcher-state
+          path: state
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: needs.triage_review.result == 'success'
+        with:
+          name: triage-report
+          path: ${{ runner.temp }}/demoncore-triage
+      - name: Record advisory outcome without executing model output
+        run: |
+          TRIAGE_OUT="$RUNNER_TEMP/demoncore-triage" python3 dispatcher/triage.py record
+          git -C state config user.name "DemonCore dispatcher"
+          git -C state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C state add -- dispatcher/triage-attempts
+          if test -d state/dispatcher/triage-results; then git -C state add -- dispatcher/triage-results; fi
+          git -C state commit -m "Record independent triage outcome"
+          git -C state push origin HEAD:dispatcher-state

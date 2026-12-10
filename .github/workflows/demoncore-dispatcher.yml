@@ -1,6 +1,12 @@
 name: DemonCore autonomous audit dispatcher
 on:
   workflow_dispatch:
+    inputs:
+      request_id:
+        description: 'One-time trusted router request; empty for owner manual run'
+        required: false
+        type: string
+        default: ''
   schedule:
     - cron: '17 * * * *'
   push:
@@ -17,10 +23,89 @@ concurrency:
   group: demoncore-go
   cancel-in-progress: false
 jobs:
+  admission:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && vars.GO_EXTRA_USAGE_DISABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - name: Require owner for direct manual launch
+        if: github.event_name == 'workflow_dispatch' && inputs.request_id == ''
+        env:
+          ACTOR: ${{ github.actor }}
+          OWNER: ${{ github.repository_owner }}
+        run: test "$ACTOR" = "$OWNER"
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        if: github.event_name == 'workflow_dispatch' && inputs.request_id != ''
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        if: github.event_name == 'workflow_dispatch' && inputs.request_id != ''
+        with:
+          ref: dispatcher-state
+          path: state
+      - name: Consume one-time request before inference
+        if: github.event_name == 'workflow_dispatch' && inputs.request_id != ''
+        env:
+          STATE_DIR: ${{ github.workspace }}/state
+          REQUEST_ID: ${{ inputs.request_id }}
+          COMMAND_KIND: audit
+        run: |
+          python3 dispatcher/command_gate.py
+          git -C state config user.name "DemonCore dispatcher"
+          git -C state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C state add -- dispatcher/command-attempts
+          git -C state commit -m "Claim dispatcher request"
+          git -C state push origin HEAD:dispatcher-state
+  quota:
+    needs: admission
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - name: Check Go allowance before reservation
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: python3 dispatcher/develop.py quota
+  reserve:
+    needs: quota
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    outputs:
+      batch: ${{ steps.reserve.outputs.batch }}
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: dispatcher-state
+          path: state
+      - name: Reserve research before inference
+        id: reserve
+        env:
+          STATE_DIR: ${{ github.workspace }}/state
+        run: |
+          python3 dispatcher/audit.py reserve
+          git -C state config user.name "DemonCore dispatcher"
+          git -C state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if test -d state/dispatcher/audit-attempts; then git -C state add -- dispatcher/audit-attempts; fi
+          if ! git -C state diff --cached --quiet; then
+            git -C state commit -m "Reserve autonomous research"
+            git -C state push origin HEAD:dispatcher-state
+          fi
   audit:
+    needs: reserve
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && needs.reserve.outputs.batch != ''
     outputs:
       has_report: ${{ steps.execute.outputs.has_report }}
     steps:
@@ -32,17 +117,10 @@ jobs:
           ref: dispatcher-state
           path: state
           persist-credentials: false
-      - name: Install pinned CLI
-        run: npm install -g @opencode/cli@2.5.0
-      - name: Enforce Go-only and deny tools
-        run: |
-          sudo install -d -m 0755 /etc/opencode
-          sudo tee /etc/opencode/opencode.json >/dev/null <<'JSON'
-          {"model":"opencode-go/glm-5.3","policies":[{"action":"provider.use","resource":"*","effect":"deny"},{"action":"provider.use","resource":"opencode-go","effect":"allow"},{"action":"tool.use","resource":"*","effect":"deny"},{"action":"mcp.use","resource":"*","effect":"deny"},{"action":"plugin.use","resource":"*","effect":"deny"},{"action":"skill.use","resource":"*","effect":"deny"},{"action":"websearch.use","resource":"*","effect":"deny"},{"action":"experimental.server.pair","resource":"*","effect":"deny"}],"permissions":[{"action":"*","resource":"*","effect":"deny"}]}
-          JSON
       - name: Execute bounded read-only queue
         id: execute
         env:
+          AUDIT_BATCH: ${{ needs.reserve.outputs.batch }}
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           REPORT_DIR: ${{ runner.temp }}/demoncore-reports
           STATE_DIR: ${{ github.workspace }}/state
@@ -62,8 +140,8 @@ jobs:
           retention-days: 3
           if-no-files-found: error
   record:
-    needs: audit
-    if: needs.audit.outputs.has_report == 'true'
+    needs: [reserve, audit]
+    if: github.ref == 'refs/heads/main' && needs.audit.outputs.has_report == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -71,7 +149,11 @@ jobs:
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
           ref: dispatcher-state
+          path: state
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: demoncore-audit-reports
@@ -79,26 +161,21 @@ jobs:
       - name: Record immutable batch result without executing report content
         env:
           REPORT_DIR: ${{ runner.temp }}/demoncore-reports
+          AUDIT_BATCH: ${{ needs.reserve.outputs.batch }}
         run: |
           python3 - <<'PY'
-          import json, pathlib, os, re, shutil
-          root=pathlib.Path(os.environ["REPORT_DIR"])
-          manifest=json.loads((root/"manifest.json").read_text())
-          batch=manifest["batch"]
-          assert re.fullmatch(r"[0-9a-f]{24}",batch)
-          target=pathlib.Path("dispatcher/results")/batch
-          assert not target.exists()
-          target.mkdir(parents=True)
-          for p in root.iterdir():
-              assert p.is_file() and not p.is_symlink() and p.stat().st_size<100000
-              assert p.name=="manifest.json" or re.fullmatch(r"(?:DC-[0-9]{3,8}|DC-D[0-9]{2})\.md",p.name)
-              shutil.copyfile(p,target/p.name)
+          import os,pathlib,sys
+          sys.path.insert(0,"dispatcher")
+          from recover_artifacts import record_audit
+          record_audit(pathlib.Path("state"),os.environ["AUDIT_BATCH"],os.environ["GITHUB_RUN_ID"],pathlib.Path(os.environ["REPORT_DIR"]))
           PY
-          git config user.name "DemonCore dispatcher"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- dispatcher/results
-          git commit -m "Record autonomous audit batch"
-          git push origin HEAD:dispatcher-state
+          git -C state config user.name "DemonCore dispatcher"
+          git -C state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C state add -- dispatcher/results
+          if ! git -C state diff --cached --quiet; then
+            git -C state commit -m "Record autonomous audit batch"
+            git -C state push origin HEAD:dispatcher-state
+          fi
           python3 - <<'PY'
           import os,json,pathlib
           m=json.loads((pathlib.Path(os.environ["REPORT_DIR"])/"manifest.json").read_text())

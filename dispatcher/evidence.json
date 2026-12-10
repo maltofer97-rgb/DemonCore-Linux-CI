@@ -21,18 +21,144 @@
     "repo": "slash0x/DestinyCore",
     "path": "src/server/game/Scripting/ScriptMgr.h",
     "sha": "998e6c1d8ef079cca45de7fe665da2f9c56231ea",
-    "ref": "default branch"
+    "ref": "2d631f4e79b1d1dd0bcc674f97436ae4785700e0"
+  },
+  {
+    "repo": "Hisha/mod-living-world",
+    "path": "docs/Calendar.md",
+    "sha": "5b181431a80411e43d35dce9be20daf04f287318",
+    "ref": "116926ef9ce42ee0bba223c1e406cf62cedd9904"
+  },
+  {
+    "repo": "Hisha/mod-living-world",
+    "path": "src/core/CalendarManager.h",
+    "sha": "52a701d820304bf3426c02c60ac2434cedd75d16",
+    "ref": "116926ef9ce42ee0bba223c1e406cf62cedd9904"
+  },
+  {
+    "repo": "Hisha/mod-living-world",
+    "path": "src/core/CalendarManager.cpp",
+    "sha": "c83b37e3ecb3ea3a0b90dab7ed7d65747b9a4f2a",
+    "ref": "116926ef9ce42ee0bba223c1e406cf62cedd9904"
   },
   {
     "repo": "ZhengPeiRu21/mod-individual-progression",
     "path": "src/IndividualProgression.cpp",
     "sha": "865560587f0ebb202c4d73852f68358a3f398aeb",
-    "ref": "default branch"
+    "ref": "6075543c588d60af6a543bb6892839d1fe2c8e44"
   },
   {
     "repo": "vrzgames/mod-playerbots-city-life",
     "path": "src/mod_playerbots_city_life.cpp",
     "sha": "84d531cdbf1c0808f83fc955d72a350bf079ef04",
-    "ref": "default branch"
+    "ref": "a95b40fab299ad86c8d1ede2901dc36e0832b08f"
+  },
+  {
+    "repo": "Hisha/mod-living-world",
+    "path": "src/core/RuntimeSignalManager.cpp",
+    "sha": "28d80376f242f58f68037ae6d3ec4cc413cab04c",
+    "ref": "116926ef9ce42ee0bba223c1e406cf62cedd9904"
+  },
+  {
+    "repo": "Hisha/mod-living-world",
+    "path": "src/invasions/InvasionRuntime.h",
+    "sha": "4fd89c9a561075436df1e27aaa6811ba2b00adf9",
+    "ref": "116926ef9ce42ee0bba223c1e406cf62cedd9904"
+  },
+  {
+    "repo": "Hisha/mod-living-world",
+    "path": "LICENSE",
+    "sha": "7e29268092e49279dc423dd1f5122690be4d8cf7",
+    "ref": "116926ef9ce42ee0bba223c1e406cf62cedd9904"
+  },
+  {
+    "repo": "mod-playerbots/mod-playerbots",
+    "path": "src/Util/ThreatHelpers.h",
+    "sha": "432aba9e0cbd3448734ad280fa81b9167deedb99",
+    "ref": "b239315262c40ddb968ed6f14878aded345e908a"
+  },
+  {
+    "repo": "youp211/azerothcore-humanlike-playerbots",
+    "path": "docs/internals/09-playstyles.md",
+    "sha": "003de1e2228a5878a707d1507194903f58832772",
+    "ref": "d245a78234638beeb7e2e125b2c61dc1c3c07de5"
+  },
+  {
+    "repo": "electrobutterfly/mod-playerbots-auctioneer",
+    "path": "README.md",
+    "sha": "43ef3c045c69ce70b594324421a97f73ab4b3c92",
+    "ref": "52db93f1884e1f37785553d51df22e9de951f8ff"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/scripts/Spells/spell_warrior.cpp",
+    "sha": "07661ea838359e6ccbe847033989634347f6894b",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/scripts/Spells/spell_mage.cpp",
+    "sha": "7e3cd9086c91dbd3ec6eeecf4d34064bffc6d887",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/scripts/Spells/spell_dh.cpp",
+    "sha": "d76214e073803434367afd27672e86775bc0ff5e",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/scripts/Spells/spell_dk.cpp",
+    "sha": "aedf2dbb3fbbb7f85bc892c4111aace7bb7dc888",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/scripts/Spells/spell_shaman.cpp",
+    "sha": "354cd3636d5076608767f9b546791e22ad13e284",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/scripts/Spells/spell_paladin.cpp",
+    "sha": "e203708a756984d8ebb4e2942bf8bb2279e32e13",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/scripts/Spells/spell_druid.cpp",
+    "sha": "3791606a167191f7af69b84f6f54ffe85e71851e",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/scripts/Spells/spell_hunter.cpp",
+    "sha": "80ed88067b67de0d3616b6eb468d7a305ce3a296",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/scripts/Spells/spell_monk.cpp",
+    "sha": "f9e492684413c63ba69523a0319d4a6dfa2e628f",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/scripts/Spells/spell_priest.cpp",
+    "sha": "25ed2cef9ee0f3087754c3e171b6a858006098d4",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/scripts/Spells/spell_rogue.cpp",
+    "sha": "7ddb6fa85481beea6f1cf867a0d90e02d61db20d",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/scripts/Spells/spell_warlock.cpp",
+    "sha": "1848cc542064453af45198efc762b0debfda01fd",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
   }
 ]
