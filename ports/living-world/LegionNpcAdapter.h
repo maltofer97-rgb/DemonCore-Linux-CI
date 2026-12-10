@@ -53,6 +53,9 @@ public:
         if (!item||!(item->identity==n))return CleanupResult::NotAuthorized;
         auto* c=resolve(n);
         if (!c)return CleanupResult::Deferred;
+        // Preserve the native corpse/loot/skin lifecycle for both bots and players.
+        // Wait for the core to transition CORPSE to DEAD; never expedite loot decay.
+        if(!c->IsAlive()&&c->getDeathState()!=DEAD)return CleanupResult::Deferred;
         if(drain&&!c->IsAlive())return CleanupResult::Deferred; // never rearm a dead NPC as a clean drain
         const auto& guid=c->GetGUID();
         if(!fence_.authorizesCleanup(n,{guid.GetHighPart(),guid.GetLowPart()},true,true,true))return CleanupResult::NotAuthorized;
