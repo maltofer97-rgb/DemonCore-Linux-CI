@@ -49,3 +49,4 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic ports/living-world/emit_owner_statements.cpp -o "$RUNNER_TEMP/owner-emitter"
           export OWNER_EMITTER="$RUNNER_TEMP/owner-emitter"
           python3 ports/living-world/test_npc_owner_sql.py
+          python3 ports/living-world/test_async_npc_pump.py
