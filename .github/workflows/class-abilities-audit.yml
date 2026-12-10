@@ -2,7 +2,7 @@ name: Arcanist class ability source audit
 on:
   push:
     branches: [audit/class-abilities]
-    paths: ['dispatcher/class_audit.py','dispatcher/test_class_audit.py','dispatcher/class-audit-policy.json','.github/workflows/class-abilities-audit.yml']
+    paths: ['dispatcher/class_audit.py','dispatcher/test_class_audit.py','dispatcher/class-audit-policy.json','dispatcher/class-mechanics.json','dispatcher/class_data_audit.py','dispatcher/test_class_data_audit.py','.github/workflows/class-abilities-audit.yml']
 permissions:
   contents: read
 concurrency:
@@ -11,7 +11,18 @@ concurrency:
 jobs:
   source:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
+    services:
+      db:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: fixture-only
+          MYSQL_DATABASE: world_fixture
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=20
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
@@ -24,8 +35,27 @@ jobs:
           git -C core checkout --detach FETCH_HEAD
           python3 -m unittest discover -s dispatcher -p test_class_audit.py
           python3 dispatcher/class_audit.py core > class-inventory.json
+      - name: Audit isolated world and hotfix baselines
+        env:
+          DB_CONTAINER: ${{ job.services.db.id }}
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s dispatcher -p test_class_data_audit.py
+          mkdir -p class-data
+          world=(core/sql/base/world/world_database_*.sql)
+          hotfix=(core/sql/base/hotfixes/hotfixes_database_*.sql)
+          test "${#world[@]}" -eq 5
+          test "${#hotfix[@]}" -eq 2
+          sha256sum "${world[@]}" "${hotfix[@]}" > class-data/base-sha256.txt
+          docker exec "$DB_CONTAINER" mysql -uroot -pfixture-only -e 'CREATE DATABASE hotfix_fixture;'
+          cat "${world[@]}" | docker exec -i "$DB_CONTAINER" mysql -uroot -pfixture-only world_fixture > class-data/world-import.log 2>&1
+          cat "${hotfix[@]}" | docker exec -i "$DB_CONTAINER" mysql -uroot -pfixture-only hotfix_fixture > class-data/hotfix-import.log 2>&1
+          python3 dispatcher/class_data_audit.py core class-data
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
         with:
           name: class-inventory
-          path: class-inventory.json
+          path: |
+            class-inventory.json
+            class-data/
           retention-days: 3
