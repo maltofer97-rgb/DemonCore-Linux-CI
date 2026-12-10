@@ -40,7 +40,7 @@ def quota(key):
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self,*args,**kwargs): return None
     r=urllib.request.Request("https://opencode.ai/inference/go/v1/usage",headers={"Authorization":"Bearer "+key,"User-Agent":"DemonCore-Dispatcher/0.1","Accept":"application/json"})
-    with urllib.request.build_opener(NoRedirect()).open(r,timeout=25) as response:
+    with urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect()).open(r,timeout=25) as response:
         meters=json.load(response)["usage"]
     values=validate_meters(meters)
     print("Go quota gate passed",flush=True)
@@ -49,35 +49,8 @@ def model(model_id,prompt,structured=False):
     if model_id not in MODELS.values(): raise ValueError("Unapproved Go model")
     key=os.environ.pop("OPENCODE_API_KEY","")
     if not key: raise RuntimeError("Missing configured Go credential")
-    if structured:
-        if model_id!=MODELS["Sentinel"]: raise ValueError("Structured mode is Sentinel-only")
-        from sentinel_go import structured_call
-        return structured_call(key,prompt,quota)
-    before=quota(key)
-    with tempfile.TemporaryDirectory() as d:
-        tmp=pathlib.Path(d)
-        env={k:v for k,v in os.environ.items() if k in ("PATH","LANG","LC_ALL","SSL_CERT_FILE","SSL_CERT_DIR")}
-        env["HOME"]=str(tmp)
-        for field in ("DATA","CONFIG","CACHE","STATE"):
-            p=tmp/field.lower();p.mkdir();env["XDG_"+field+"_HOME"]=str(p)
-        work=tmp/"work";work.mkdir()
-        def cli(args,payload="",timeout=60):
-            p=subprocess.run(["opencode",*args,"--standalone"],input=payload,text=True,capture_output=True,env=env,cwd=work,timeout=timeout)
-            if p.returncode:raise RuntimeError("CLI failed")
-            return p.stdout
-        fixture=[{"id":"cred_demoncore_service","integrationID":"opencode","label":"DemonCore service account","active":True,"value":{"type":"key","key":key}}]
-        cli(["auth","import"],json.dumps(fixture))
-        models=set(cli(["models"]).splitlines())
-        if not models or any(not m.startswith("opencode-go/") for m in models) or "opencode-go/"+model_id not in models:raise RuntimeError("Provider gate")
-        try:
-            raw=cli(["run","--model","opencode-go/"+model_id,"--agent","plan","--format","json",prompt],timeout=240)
-            events=[json.loads(l) for l in raw.splitlines() if l.strip()]
-            if any(e.get("type") in ("error","tool_use") for e in events):raise RuntimeError("Unexpected event")
-            answer="".join(e.get("part",{}).get("text","") for e in events if e.get("type")=="text").strip()
-            if not answer or key in answer or len(answer)>16000:raise RuntimeError("Invalid output")
-        finally:after=quota(key)
-        if any(after[w]<before[w] for w in before): raise RuntimeError("Quota attribution uncertain")
-    return answer
+    from sentinel_go import call_agent
+    return call_agent(key,model_id,prompt,quota,structured=structured)
 def reserve():
     state=pathlib.Path(os.environ["STATE_DIR"])
     p=state/"dispatcher/dev-attempts";p.mkdir(parents=True,exist_ok=True)
