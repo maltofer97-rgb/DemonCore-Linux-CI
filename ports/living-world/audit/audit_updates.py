@@ -23,7 +23,13 @@ for line in query("SELECT name,hash,state FROM updates ORDER BY name;").splitlin
     if name in applied:raise ValueError("Duplicate update metadata")
     applied[name]=(h.lower(),state)
 paths=sorted((root/"sql/updates/world").rglob("*.sql"))
-assert len(paths)==790 and len({p.name for p in paths})==790
+# The pinned directory has 790 entries: 789 SQL files and .gitkeep.
+# Validate SQL files only; duplicate basenames make update metadata ambiguous.
+expected_sql_count=789
+if len(paths)!=expected_sql_count:
+    raise ValueError(f"Expected {expected_sql_count} pinned world SQL updates, got {len(paths)}")
+if len({p.name for p in paths})!=len(paths):
+    raise ValueError("Duplicate world SQL update basenames")
 status={}
 hits=[]
 guid_pattern=re.compile(r"\b(?:"+"|".join(map(str,sorted(ids)))+r")\b")
@@ -60,4 +66,4 @@ report={"core":manifest["core_commit"],"current_updates":len(paths),"metadata_co
         "scope":"read-only public baseline; numeric references are candidates, not proof of SQL effects; no update replay"}
 (out/"azshara-summary.json").write_text(json.dumps(report,indent=2))
 print("NATIVE UPDATE AUDIT",json.dumps(report,sort_keys=True),flush=True)
-print("PASS read-only Azshara link inventory and 790 active update metadata/hash comparisons")
+print(f"PASS read-only Azshara link inventory and {len(paths)} active update metadata/hash comparisons")
