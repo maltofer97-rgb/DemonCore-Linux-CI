@@ -1,7 +1,6 @@
 """Apply only to a disposable, already overlaid core checkout, never production."""
 import argparse
 import pathlib
-import re
 import subprocess
 
 p=argparse.ArgumentParser()
@@ -25,11 +24,9 @@ def replace(old,new):
 replace('#include "ScriptMgr.h"','#include "ScriptMgr.h"\n#include "MapManager.h"')
 replace('        lifecycle_.start(enabled);','        lifecycle_.start(enabled);\n        // TEST ONLY: map 0 is a non-instanced, non-zone-thread map in pinned Legion.\n        if(enabled) sMapMgr->CreateBaseMap(0);')
 replace('        if(c&&map)c->onMapTick(*map);',f'''        if(c&&map&&map->GetId()==0&&map->IsLivingWorldUpdateThread()&&!map->Instanceable()&&!map->CanCreatedZone()) {{
-            if(!map->IsGridLoaded({a.x:.9g}f,{a.y:.9g}f))
-                map->LoadGrid({a.x:.9g}f,{a.y:.9g}f);
+            if(!map->IsGridLoaded({a.x!r}f,{a.y!r}f))
+                map->LoadGrid({a.x!r}f,{a.y!r}f);
         }}
-        if(c&&map)c->onMapTick(*map);'''.replace("0f,","0.0f,").replace("0f)","0.0f)"))
-# Fix integer-valued literals (e.g. 123f is not a C++ float).
-s=re.sub(r"(?<![\w.])(-?\d+)f\b",r"\1.0f",s)
+        if(c&&map)c->onMapTick(*map);''')
 source.write_text(s)
 print("TEST-ONLY overlay installed; never distribute this binary")
