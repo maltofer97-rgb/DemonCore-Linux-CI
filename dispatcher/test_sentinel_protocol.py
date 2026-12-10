@@ -3,7 +3,7 @@ import json
 import unittest
 from unittest.mock import patch
 from sentinel_protocol import parse_decision
-from sentinel_go import structured_call
+from sentinel_go import structured_call, call_agent
 
 class ProtocolTests(unittest.TestCase):
     def test_exact_and_fenced_json(self):
@@ -47,5 +47,29 @@ class ProtocolTests(unittest.TestCase):
                 b.return_value.open.return_value=io.BytesIO(json.dumps(bad).encode())
                 with self.assertRaises(ValueError):structured_call("fixture-key","JSON test",quota)
                 self.assertEqual(b.return_value.open.call_count,1)
+
+    def test_all_agents_require_zero_cost_and_one_request(self):
+        quota=lambda k:{"rolling":0,"weekly":0,"monthly":0}
+        for model in ("glm-5.3","deepseek-v4.1-flash","mimo-v2.6-flash","minimax-m3"):
+            for cost in (0,0.01,None):
+                usage={"opencode":{"billing_source":"go-plus"},"cost":cost}
+                r={"usage":usage,"choices":[{"finish_reason":"stop","message":{"content":"READY"}}]}
+                if model=="minimax-m3":r={"usage":usage,"type":"message","role":"assistant","stop_reason":"end_turn","content":[{"type":"text","text":"READY"}]}
+                with self.subTest(model=model,cost=cost),patch("sentinel_go.urllib.request.build_opener") as b:
+                    b.return_value.open.return_value=io.BytesIO(json.dumps(r).encode())
+                    if cost==0:self.assertEqual(call_agent("fixture-key",model,"test",quota),"READY")
+                    else:
+                        with self.assertRaises(ValueError):call_agent("fixture-key",model,"test",quota)
+                    self.assertEqual(b.return_value.open.call_count,1)
+                    req=b.return_value.open.call_args.args[0]
+                    self.assertEqual(json.loads(req.data)["model"],model)
+                    self.assertNotIn("tools",json.loads(req.data))
+                    self.assertTrue(req.full_url.startswith("https://opencode.ai/inference/go/"))
+    def test_no_inference_on_quota_failure_or_unknown_model(self):
+        with patch("sentinel_go.urllib.request.build_opener") as b:
+            with self.assertRaises(ValueError):call_agent("fixture-key","paid-model","test",lambda k:{})
+            def closed(k):raise RuntimeError("Quota closed")
+            with self.assertRaises(RuntimeError):call_agent("fixture-key","glm-5.3","test",closed)
+            b.return_value.open.assert_not_called()
 
 if __name__=="__main__":unittest.main()
