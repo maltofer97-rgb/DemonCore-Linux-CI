@@ -28,7 +28,7 @@ public:
         std::lock_guard<std::mutex> g(lock_);
         if(!c.npc.valid()||c.npc.epoch!=epoch_||c.deadline<=Clock::now()||c.deadline>Clock::now()+std::chrono::seconds(5)||
             stopped_||(draining_&&c.op==MapNpcOp::Spawn)||(c.op==MapNpcOp::Spawn?c.guid.valid():!c.guid.valid())||
-            pending_.size()+inflight_.size()+receipts_.size()>=RecoveryLimit||!seen_.emplace(c.npc.id,c.op).second)return false;
+            seen_.size()>=RecoveryLimit*3||pending_.size()+inflight_.size()+receipts_.size()>=RecoveryLimit||!seen_.emplace(c.npc.id,c.op).second)return false;
         pending_.push_back(c);return true;
     }
     std::optional<MapNpcCommand> take(std::uint32_t map,std::uint32_t instance,bool onMapThread) {
@@ -63,6 +63,15 @@ public:
         if(!actualNativeRemoval||it==inflight_.end()||!(it->second.npc==n)||
             it->second.op==MapNpcOp::Spawn||!(it->second.guid==guid))return false;
         receipts_.push_back({n,guid,it->second.op,true,true});
+        inflight_.erase(it);return true;
+    }
+    bool nativeRemoved(std::uint32_t map,std::uint32_t instance,std::uint64_t id,std::uint64_t attempt,std::uint64_t epoch,RuntimeGuid guid) {
+        std::lock_guard<std::mutex> g(lock_);
+        auto it=inflight_.find(id);
+        if(it==inflight_.end())return false;
+        const auto& c=it->second;
+        if(c.op==MapNpcOp::Spawn||c.npc.map!=map||c.npc.instance!=instance||c.npc.attempt!=attempt||c.npc.epoch!=epoch||!(c.guid==guid))return false;
+        receipts_.push_back({c.npc,guid,c.op,true,true});
         inflight_.erase(it);return true;
     }
     std::optional<MapNpcReceipt> receipt() {
