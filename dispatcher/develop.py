@@ -67,11 +67,23 @@ def reserve():
     if selected:
         (p/(selected["id"]+".json")).write_text(json.dumps({"id":selected["id"],"state":"reserved","run":os.environ["GITHUB_RUN_ID"]}))
     with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("task="+(selected["id"] if selected else "")+"\n")
+def normalize_candidate(a):
+    a=a.strip()
+    if a.startswith("```") and a.endswith("```"):
+        first, sep, rest=a.partition("\n")
+        if not sep or first not in ("```", "```cpp", "```c++", "```h"):
+            raise ValueError("Invalid candidate fence")
+        a=rest.rsplit("\n",1)[0]
+    return validate(a+"\n")
+
 def propose():
     t=task();OUT.mkdir(parents=True,exist_ok=True)
     a=model(t["model"],"You are "+t["agent"]+". Implement this small original component for DemonCore Legion. Return only complete header text beginning #pragma once, no markdown. No tools, no copied donor code, no external dependencies or I/O. Specification: "+t["spec"]+"\nIf this is a retry, the previous candidate failed fixed tests or independent review; check every edge case.\nFixed acceptance tests:\n"+t["test"])
-    if a.startswith("```") and a.endswith("```"):a=a.split("\n",1)[1].rsplit("\n",1)[0]
-    a=validate(a+"\n")
+    try:
+        a=normalize_candidate(a)
+    except ValueError:
+        with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("invalid_candidate=true\n")
+        raise
     (OUT/"candidate.h").write_text(a)
     print(t["id"],t["agent"],"candidate produced",flush=True)
 def prepare():
