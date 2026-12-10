@@ -1,4 +1,5 @@
 #include "NpcPumpQueries.h"
+#include "NpcDeathStatements.h"
 #include <iostream>
 #include <string>
 int main(int argc,char** argv) {
@@ -19,7 +20,10 @@ int main(int argc,char** argv) {
         NpcIdentity n{u(4),u(5),epoch,{static_cast<std::uint32_t>(u(6)),u(7),static_cast<std::uint32_t>(u(8)),u(9)},static_cast<std::uint32_t>(u(10)),static_cast<std::uint32_t>(u(11)),0};
         RuntimeGuid g{u(12),u(13)};
         if(op=="read-attempt"){std::cout<<readAttempt(n,token)<<";\n";return 0;}
-        if(op=="claim")s=claimOwnedNpc(n,token);
+        NpcDeathNotice death{n.map,n.instance,n.id,n.attempt,n.epoch,g};
+        if(op=="read-death"){std::cout<<readNpcDeath(death,token)<<";\n";return 0;}
+        if(op=="death")s=recordNpcDeath(death,token);
+        else if(op=="claim")s=claimOwnedNpc(n,token);
         else if(op=="bind")s=bindOwnedNpc(n,token,g);
         else if(op=="remove-drain")s=requestOwnedRemoval(n,token,g,true);
         else if(op=="remove-retire")s=requestOwnedRemoval(n,token,g,false);
