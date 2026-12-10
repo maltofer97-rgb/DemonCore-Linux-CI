@@ -25,6 +25,7 @@ ids=query("SELECT npc_id FROM lw_invasion_npc WHERE event_id=7 ORDER BY slot;").
 a,b,legacy=map(int,ids)
 npc("claim",7,300,1,1,legacy,999)
 query(pathlib.Path(__file__).with_name("sql").joinpath("005_npc_placement.sql").read_text())
+query(pathlib.Path(__file__).with_name("sql").joinpath("006_npc_death.sql").read_text())
 query("INSERT INTO lw_npc_placement(npc_id,x,y,z,o) VALUES("+str(a)+",1,2,3,0),("+str(legacy)+",1,2,3,0);")
 with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
     list(pool.map(lambda t:own("acquire",0,t),range(10,16)))
@@ -60,7 +61,18 @@ act("bind",a,1002)
 assert act("read-attempt",a,1002).split("\t")==["live","none","123","456"]
 query("INSERT INTO lw_npc_placement(npc_id,x,y,z,o) VALUES("+str(b)+",1,2,3,0);")
 act("claim",b,1004);act("bind",b,1004,hi=124)
-npc("retire",7,300,1,1,b)
+act("death",b,1004,hi=123) # wrong full GUID
+eq("SELECT COUNT(*) FROM lw_npc_death;",0)
+query("CREATE TRIGGER lw_test_death BEFORE UPDATE ON lw_invasion_npc FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='test rollback';")
+try:act("death",b,1004,hi=124)
+except subprocess.CalledProcessError:pass
+else:raise AssertionError("Death transaction must fail")
+eq("SELECT COUNT(*) FROM lw_npc_death;",0)
+query("DROP TRIGGER lw_test_death;")
+act("death",b,1004,hi=124);act("death",b,1004,hi=124)
+eq("SELECT COUNT(*) FROM lw_npc_death;",1)
+assert act("read-death",b,1004,hi=124)==str(b)
+eq("SELECT desired FROM lw_invasion_npc WHERE npc_id="+str(b),"retired")
 assert own("select-retire",1,token).split("\t")[0]==str(b)
 act("remove-retire",b,1004,hi=124)
 act("ack",b,1004,hi=123)
@@ -100,4 +112,7 @@ eq("SELECT state FROM lw_npc_world_attempt WHERE epoch=2;","claimed")
 # An unacknowledged claim blocks clean release even if it never became live.
 own("drain",2,50);own("release",2,50);own("acquire",2,51)
 eq("SELECT CONCAT(epoch,':',state) FROM lw_npc_owner;","2:draining")
+eq("SELECT COUNT(*) FROM lw_npc_death;",1)
+assert act("read-death",b,1004,hi=124)=="" # old owner cannot authorize operations
+print("PASS durable death, duplicate notice, rollback, restart and no rearm")
 print("PASS exclusive owner race, ambiguous restart block, full GUID ack, clean epoch rearm, retired/legacy block")
