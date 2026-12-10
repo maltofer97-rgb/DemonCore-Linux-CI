@@ -130,12 +130,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          target=$(ninja -C build -t targets all | awk -F': ' '/mod_living_world\.cpp\.o: / {print $1}')
+          ninja -C build -t targets all > logs/ninja-targets.txt
+          target=$(cat logs/ninja-targets.txt | awk -F': ' '/mod_living_world\.cpp\.o: / {print $1}')
+          printf "module target: %s\n" "$target"
           test -n "$target"
           test "$(printf '%s\n' "$target" | wc -l)" -eq 1
-          map_target=$(ninja -C build -t targets all | awk -F': ' '/[/]Maps[/]Map\\.cpp\\.o: / {print $1}')
+          map_target=$(cat logs/ninja-targets.txt | awk -F': ' '/[/]Maps[/]Map\.cpp\.o: / {print $1}')
+          printf "map target: %s\n" "$map_target"
           test -n "$map_target"
-          test "$(printf '%s\\n' "$map_target" | wc -l)" -eq 1
+          test "$(printf '%s\n' "$map_target" | wc -l)" -eq 1
           ninja -C build -j3 "$target" "$map_target" 2>&1 | tee logs/compile.log
           echo 'PASS native Legion NPC adapter compilation'
       - name: Retain diagnostics
