@@ -7,6 +7,7 @@ import pathlib
 import re
 import urllib.parse
 import urllib.request
+import urllib.error
 
 CORE="4cf91b4806e285ab14d3053de13282783addf01f"
 BOTS="ab4f4b182a27a2720d23e7ae89fae5ede53a9296"
@@ -35,6 +36,31 @@ REPO=re.compile(r"[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}")
 LICENSES={"MIT","GPL-2.0","GPL-2.0-only","GPL-2.0-or-later","GPL-3.0","GPL-3.0-only","GPL-3.0-or-later","AGPL-3.0","AGPL-3.0-only","AGPL-3.0-or-later","Apache-2.0","BSD-2-Clause","BSD-3-Clause","MPL-2.0","NOASSERTION"}
 MAX_PENDING=8
 MAX_BYTES=2_000_000
+# Public immutable fallback, checked at the pinned revision, never an invented search result.
+DONOR_FALLBACK={
+    "classes":[("wowdev/WoWDBDefs","README.md","dcc52f39eb07829a277f34922e1aaa218acea9aa","d2fc60751c19221c0eb90342c5d8d57952984e46")],
+    "core":[("slash0x/DestinyCore","README.md","2d631f4e79b1d1dd0bcc674f97436ae4785700e0","1c568a907ad160025676cda43ee7a6faab98d374")],
+    "playerbots":[("mod-playerbots/mod-playerbots","README.md","b239315262c40ddb968ed6f14878aded345e908a","1b5205168da62e3f2c1a4235ec61a1db44cc8b5b")],
+    "living-world":[("Hisha/mod-living-world","README.md","116926ef9ce42ee0bba223c1e406cf62cedd9904","a415b2fcc752b524913668d2903fd2858aa2047f")],
+    "economy":[("electrobutterfly/mod-playerbots-auctioneer","README.md","52db93f1884e1f37785553d51df22e9de951f8ff","43ef3c045c69ce70b594324421a97f73ab4b3c92")],
+}
+
+def http_status(stage,exc):
+    print("Discovery HTTP",stage,"status",exc.code,flush=True)
+
+def raw_blob(repo,path,ref,sha):
+    if not safe_repo(repo) or not safe_path(path) or not HEX.fullmatch(ref) or not HEX.fullmatch(sha):raise ValueError("Invalid raw pin")
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self,*args,**kwargs):return None
+    req=urllib.request.Request("https://raw.githubusercontent.com/"+repo+"/"+ref+"/"+path,headers={"User-Agent":"DemonCore-readonly-discovery/2"})
+    with urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect()).open(req,timeout=12) as res:raw=res.read(MAX_BYTES+1)
+    data={"path":path,"size":len(raw),"sha":sha,"encoding":"base64","content":base64.b64encode(raw).decode()}
+    decode(data) # verify Git object hash, not merely HTTP status
+    return data
+
+def native_pin(repo,path,ref):
+    pins=json.loads((pathlib.Path(__file__).resolve().parent/"evidence.json").read_text())
+    return next((p["sha"] for p in pins if (p["repo"],p["path"],p["ref"])==(repo,path,ref)),None)
 
 def safe_repo(repo):
     return isinstance(repo,str) and REPO.fullmatch(repo) is not None and all(part not in (".","..") for part in repo.split("/"))
@@ -107,10 +133,19 @@ def public_api(path):
     if len(raw)>3_000_000:raise ValueError("Oversized public metadata")
     return json.loads(raw)
 
-def native_window(topic,slot,rows,api,excluded):
+def native_window(topic,slot,rows,api,excluded,raw=None):
     native=NATIVE[topic]
     repo,path,ref=native[slot%len(native)]
-    data=api("repos/"+repo+"/contents/"+path+"?ref="+ref)
+    pin=native_pin(repo,path,ref) if raw is not None else None
+    # Pinned source reads do not need the rate-limited GitHub REST API.
+    if pin:
+        try:data=raw(repo,path,ref,pin)
+        except urllib.error.HTTPError as exc:
+            http_status("native-raw",exc)
+            data=api("repos/"+repo+"/contents/"+path+"?ref="+ref)
+        if data.get("sha")!=pin:raise ValueError("Native inventory digest changed")
+    else:
+        data=api("repos/"+repo+"/contents/"+path+"?ref="+ref)
     if data.get("path")!=path:raise ValueError("Native path mismatch")
     lines=decode(data);sha=data["sha"]
     occupied=[(s["first"],s["last"]) for d in rows.values() for s in d["sources"] if s["repo"]==repo and s["sha"]==sha]
@@ -122,9 +157,15 @@ def native_window(topic,slot,rows,api,excluded):
         return source({"repo":repo,"path":path,"ref":ref,"sha":sha,"first":lo,"last":hi})
     return None
 
-def donor_window(topic,rows,api):
+def donor_window(topic,rows,api,raw=None):
     q=urllib.parse.urlencode({"q":TOPICS[topic][1]+" fork:false archived:false","sort":"updated","order":"desc","per_page":5})
-    results=api("search/repositories?"+q)["items"][:5]
+    try:results=api("search/repositories?"+q)["items"][:5]
+    except urllib.error.HTTPError as exc:
+        http_status("donor-search",exc)
+        results=[]
+    except (urllib.error.URLError,TimeoutError) as exc:
+        print("Discovery donor search stopped:",type(exc).__name__,flush=True)
+        results=[]
     seen={s["repo"].lower() for d in rows.values() for s in d["sources"] if s["repo"] not in (CORE_REPO,BOTS_REPO)}
     for item in results:
         repo=item.get("full_name","")
@@ -140,18 +181,35 @@ def donor_window(topic,rows,api):
             lines=decode(data)
             if not lines:continue
             return source({"repo":repo,"path":path,"ref":rev,"sha":data["sha"],"first":1,"last":min(80,len(lines))}),hint
+        except urllib.error.HTTPError as exc:
+            http_status("donor-metadata",exc);continue
         except (OSError,ValueError,TypeError,KeyError,IndexError):continue
+    if raw is not None:
+        for repo,path,ref,sha in DONOR_FALLBACK.get(topic,()):
+            if repo.lower() in seen:continue
+            try:
+                lines=decode(raw(repo,path,ref,sha))
+                if lines:
+                    print("Discovery using verified pinned fallback",repo,flush=True)
+                    return source({"repo":repo,"path":path,"ref":ref,"sha":sha,"first":1,"last":min(80,len(lines))}),"NOASSERTION"
+            except urllib.error.HTTPError as exc:http_status("donor-raw",exc)
+            except (OSError,ValueError,TypeError,KeyError):continue
     return None
 
-def replenish(state,excluded=None,api=public_api,now=None):
+def replenish(state,excluded=None,api=public_api,now=None,raw=None):
     """At most one native and one donor question/day. No Go call here."""
     import os
     if os.environ.get("OPENCODE_API_KEY"):raise RuntimeError("Discovery must not receive Go credential")
     now=now or dt.datetime.now(dt.timezone.utc)
     day=now.date().isoformat()
     folder=state/"dispatcher/discovered-research";folder.mkdir(parents=True,exist_ok=True)
-    marker=folder/("day-"+day+".json")
+    legacy=folder/("day-"+day+".json")
+    marker=folder/("day-v2-"+day+".json")
     if marker.exists():return []
+    if legacy.exists():
+        # Exactly one repair of the confirmed 2026-12-10 HTTPError with zero additions.
+        if day!="2026-12-10" or legacy.is_symlink() or json.loads(legacy.read_text())!={"version":1,"day":day,"state":"recorded","added":[]}:return []
+    if raw is None and api is public_api:raw=raw_blob
     rows=load(state)
     attempted=set()
     for p in (state/"dispatcher/audit-attempts").glob("*.json"):
@@ -164,18 +222,19 @@ def replenish(state,excluded=None,api=public_api,now=None):
     ordered=tuple(TOPICS);ordinal=now.date().toordinal();topic=ordered[ordinal%len(ordered)]
     added=[]
     try:
-        n=native_window(topic,ordinal//len(ordered),rows,api,excluded or {})
+        n=native_window(topic,ordinal//len(ordered),rows,api,excluded or {},raw)
         if n is not None:
             d=validate({"version":1,"id":slots.pop(0),"topic":topic,"kind":"native","sources":[n],"license_hint":"NOASSERTION"})
             with (folder/(d["id"]+".json")).open("x") as f:json.dump(d,f,sort_keys=True)
             rows[d["id"]]=d;added.append(d["id"])
             if slots and sum(rid not in attempted for rid in rows)<MAX_PENDING:
-                donor=donor_window(topic,rows,api)
+                donor=donor_window(topic,rows,api,raw)
                 if donor:
                     s,hint=donor
                     d=validate({"version":1,"id":slots.pop(0),"topic":topic,"kind":"donor","sources":[n,s],"license_hint":hint})
                     with (folder/(d["id"]+".json")).open("x") as f:json.dump(d,f,sort_keys=True)
                     added.append(d["id"])
+    except urllib.error.HTTPError as exc:http_status("native-or-discovery",exc)
     except (OSError,ValueError,TypeError,KeyError,IndexError) as exc:
         print("Discovery stopped:",type(exc).__name__,flush=True)
     marker.write_text(json.dumps({"version":1,"day":day,"state":"recorded","added":added},sort_keys=True))

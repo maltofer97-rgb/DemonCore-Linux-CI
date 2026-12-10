@@ -11,7 +11,9 @@ on:
     - cron: '43 * * * *'
   push:
     branches: [main]
-    paths: ['.github/workflows/demoncore-development.yml']
+    paths:
+      - '.github/workflows/demoncore-development.yml'
+      - 'dispatcher/spec_review.py'
 permissions:
   contents: read
 concurrency:

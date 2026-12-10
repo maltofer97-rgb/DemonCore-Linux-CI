@@ -2,6 +2,7 @@
 import json, pathlib, re, subprocess, hashlib
 import triage as dynamic
 import contract_factory as factory
+import spec_review
 ROOT=pathlib.Path(__file__).resolve().parent.parent
 def read(p):return json.loads(p.read_text())
 def catalog(state=None):
@@ -65,7 +66,7 @@ def plan(reports,attempts,published,ci,approved=(),cat=None):
             triage.append(item)
     for tid,t in cat.items():
         if t.get("generated") and tid not in approved and tid not in complete and set(t["reports"])<=reports:
-            triage.append({"key":"generated:"+tid+":"+t["generated"]["evidence_sha256"],"priority":1,"reason":"independent approval of generated fixed contract"})
+            triage.append({"key":"generated:"+tid+":"+t["generated"]["evidence_sha256"],"review_version":2,"priority":1,"reason":"independent specification admission before candidate generation"})
     # Unmapped completed audit findings become explicit research backlog, not arbitrary executable tests.
     mapped={s for t in cat.values() if not t.get("generated") for s in t.get("reports",[])}
     gated={s for t in cat.values() if t.get("admission")=="sentinel" and t["id"] not in approved for s in t.get("reports",[])}
@@ -97,7 +98,26 @@ def replenish(state):
     if not factory.daily_allowed(state):
         for row in result["tasks"]:
             if row["state"]=="ready" and factory.GENERATED.fullmatch(row["id"]):row["state"]="waiting_daily_budget"
-    result["dynamic_tasks"]=dynamic.dynamic_tasks(result["triage"],dynamic.load_attempts(state))
+    attempts=dynamic.load_attempts(state)
+    eligible=[]
+    blocked_specs=set()
+    for item in result["triage"]:
+        if item["key"].startswith("generated:"):
+            legacy=dynamic.dynamic_tasks([{**item,"review_version":1}],{})[0]["id"]
+            fresh=dynamic.dynamic_tasks([item],{})[0]["id"]
+            tid=item["key"].split(":")[1]
+            if legacy in attempts and not spec_review.allow_migration(state,attempts[legacy]):
+                blocked_specs.add(tid);continue
+            if fresh in attempts:
+                blocked_specs.add(tid);continue
+        eligible.append(item)
+    for row in result["tasks"]:
+        if row["id"] in blocked_specs and row["state"]=="waiting_sentinel":row["state"]="waiting_new_evidence"
+    result["dynamic_tasks"]=dynamic.dynamic_tasks(eligible,attempts)
+    result["triage_daily_remaining"]=dynamic.review_budget_remaining(state)
+    if not result["triage_daily_remaining"]:
+        for row in result["tasks"]:
+            if row["state"]=="waiting_sentinel" and factory.GENERATED.fullmatch(row["id"]):row["state"]="waiting_review_budget"
     p=state/"dispatcher/dev-queue.json";p.parent.mkdir(parents=True,exist_ok=True)
     p.write_text(json.dumps(result,indent=2,sort_keys=True)+"\n")
     print("Queue:",sum(r["state"]=="ready" for r in result["tasks"]),"ready;",len(result["triage"]),"triage records",flush=True)

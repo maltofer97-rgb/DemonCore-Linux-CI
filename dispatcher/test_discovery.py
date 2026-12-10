@@ -50,3 +50,29 @@ class DiscoveryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             with patch.dict("os.environ",{"OPENCODE_API_KEY":"fixture"}):
                 with self.assertRaises(RuntimeError):discovery.replenish(pathlib.Path(d))
+
+    def test_pinned_native_and_donor_fallback_after_http_error(self):
+        import urllib.error
+        with tempfile.TemporaryDirectory() as d:
+            state=pathlib.Path(d);now=dt.datetime(2026,12,10,tzinfo=dt.timezone.utc)
+            folder=state/"dispatcher/discovered-research";folder.mkdir(parents=True)
+            old={"version":1,"day":"2026-12-10","state":"recorded","added":[]}
+            (folder/"day-2026-12-10.json").write_text(json.dumps(old))
+            calls=[]
+            def api(path):
+                calls.append(path)
+                raise urllib.error.HTTPError("https://api.github.com/",403,"rate limit fixture",{},None)
+            native_text="// fixture\nAfterCast handler\n"+"// line\n"*50
+            ndata=blob("fixture",native_text)
+            ddata=blob("README.md","Pinned donor schema reference\n")
+            def raw(repo,path,ref,sha):
+                data={**(ddata if repo=="wowdev/WoWDBDefs" else ndata),"path":path}
+                if data["sha"]!=sha:raise ValueError("fixture mismatch")
+                return data
+            with patch.object(discovery,"native_pin",return_value=ndata["sha"]),patch.object(discovery,"DONOR_FALLBACK",{"classes":[("wowdev/WoWDBDefs","README.md","c"*40,ddata["sha"])]}):
+                self.assertEqual(discovery.replenish(state,api=api,now=now,raw=raw),["DC-D20","DC-D21"])
+                self.assertEqual(discovery.replenish(state,api=api,now=now,raw=raw),[])
+            self.assertEqual(len(calls),1)
+            self.assertEqual(json.loads((folder/"day-2026-12-10.json").read_text()),old)
+            rows=discovery.load(state)
+            self.assertEqual(rows["DC-D21"]["sources"][1]["sha"],ddata["sha"])
