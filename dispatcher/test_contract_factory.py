@@ -66,9 +66,9 @@ class FactoryTests(unittest.TestCase):
             self.assertEqual(develop.generated_task(state,"A201","124"),t)
             with self.assertRaises(ValueError):develop.generated_task(state,"A201","125")
             import adaptive_budget as budget
-            alloc=budget.allocation(state,{w:0 for w in budget.WINDOWS},cat,dt.datetime(2026,12,10,tzinfo=dt.timezone.utc))
+            alloc=budget.allocation(state,{w:0 for w in budget.WINDOWS},cat)
             self.assertEqual(alloc["role_units"]["Arcanist"],1)
-            self.assertEqual(alloc["role_units"]["Sentinel"],1)
+            self.assertEqual(alloc["role_units"]["Sentinel"],2)
             self.assertTrue(budget.permits(alloc,"development"))
             # Changing reviewed evidence never silently replaces the approved contract.
             (state/"dispatcher/results"/("a"*24)/"DC-D14.md").write_bytes(b"modified")

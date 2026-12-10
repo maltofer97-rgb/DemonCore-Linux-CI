@@ -46,6 +46,6 @@ class ArtifactTests(unittest.TestCase):
             task,entries,batch=audit.select(state,now)
             self.assertEqual(task["agent"],"Arcanist")
             p=state/"dispatcher/audit-attempts";p.mkdir(parents=True)
-            (p/(batch+".json")).write_text(json.dumps({"task":task,"day":now.date().isoformat()}))
+            (p/(batch+".json")).write_text(json.dumps({"task":task,"day":now.date().isoformat(),"reserved_at":now.isoformat()}))
             self.assertNotEqual(audit.select(state,now)[0]["agent"],"Arcanist")
-            self.assertEqual(audit.select(state,now+dt.timedelta(days=1))[0]["agent"],"Arcanist")
+            self.assertEqual(audit.select(state,now+dt.timedelta(hours=6))[0]["agent"],"Arcanist")
