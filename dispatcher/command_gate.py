@@ -54,3 +54,19 @@ def reserve(state,d,now):
     if sum(a.get("day")==day for a in attempts)>=DAILY_LIMIT: return False
     with target.open("x") as f: json.dump({"id":d["id"],"kind":d["kind"],"day":day,"state":"consumed","signal_sha":d["signal_sha"]},f)
     return True
+
+def claim(state,nonce,kind,run,now):
+    if not NONCE.fullmatch(nonce) or kind not in TARGETS: raise ValueError("Invalid claim")
+    p=state/"dispatcher/command-attempts"/(nonce+".json")
+    if not p.is_file() or p.is_symlink(): raise ValueError("Unknown request")
+    a=json.loads(p.read_text())
+    if a.get("id")!=nonce or a.get("kind")!=kind or a.get("state")!="consumed" or a.get("day")!=now.date().isoformat():
+        raise ValueError("Request unavailable or already claimed")
+    a.update(state="claimed",run=str(run))
+    tmp=p.with_suffix(".tmp")
+    with tmp.open("x") as f: json.dump(a,f)
+    tmp.replace(p)
+
+if __name__=="__main__":
+    import os
+    claim(pathlib.Path(os.environ["STATE_DIR"]),os.environ["REQUEST_ID"],os.environ["COMMAND_KIND"],os.environ["GITHUB_RUN_ID"],dt.datetime.now(dt.timezone.utc))
