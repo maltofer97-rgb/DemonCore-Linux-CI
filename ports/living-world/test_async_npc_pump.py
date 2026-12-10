@@ -107,6 +107,8 @@ template<class F> void drive(AsyncNpcOwnerPump& pump,F done){
     for(unsigned i=0;i<2500;++i){
         if(done())return;
         pump.update();
+        if(auto c=pump.coordinator())if(auto probe=c->mailbox().takeProbe(0,0,true))
+            assert(c->mailbox().completeProbe(probe->npc,true));
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     assert(false && "pump stalled");
