@@ -58,6 +58,7 @@ jobs:
       actions: read
     outputs:
       task: ${{ steps.reserve.outputs.task }}
+      triage: ${{ steps.reserve.outputs.triage }}
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
@@ -231,3 +232,75 @@ jobs:
           git add -- dispatcher/dev-attempts
           git commit -m "Record autonomous development outcome"
           git push origin HEAD:dispatcher-state
+
+  triage_review:
+    needs: reserve
+    if: needs.reserve.outputs.triage != '' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    env:
+      TRIAGE_ID: ${{ needs.reserve.outputs.triage }}
+      STATE_DIR: ${{ github.workspace }}/state
+      TRIAGE_OUT: ${{ runner.temp }}/demoncore-triage
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: dispatcher-state
+          path: state
+          persist-credentials: false
+      - run: npm install -g @opencode/cli@2.5.0
+      - name: Enforce Go-only and deny tools
+        run: |
+          sudo install -d -m 0755 /etc/opencode
+          sudo tee /etc/opencode/opencode.json >/dev/null <<'JSON'
+          {"model":"opencode-go/glm-5.3","policies":[{"action":"provider.use","resource":"*","effect":"deny"},{"action":"provider.use","resource":"opencode-go","effect":"allow"},{"action":"tool.use","resource":"*","effect":"deny"},{"action":"mcp.use","resource":"*","effect":"deny"},{"action":"plugin.use","resource":"*","effect":"deny"},{"action":"skill.use","resource":"*","effect":"deny"},{"action":"websearch.use","resource":"*","effect":"deny"},{"action":"experimental.server.pair","resource":"*","effect":"deny"}],"permissions":[{"action":"*","resource":"*","effect":"deny"}]}
+          JSON
+      - name: Independent Sentinel review of typed evidence
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: python3 dispatcher/triage.py execute
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: triage-report
+          path: ${{ runner.temp }}/demoncore-triage/report.md
+          retention-days: 3
+          if-no-files-found: error
+  triage_record:
+    needs: [reserve, triage_review]
+    if: always() && needs.reserve.result == 'success' && needs.reserve.outputs.triage != '' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      TRIAGE_ID: ${{ needs.reserve.outputs.triage }}
+      TRIAGE_RESULT: ${{ needs.triage_review.result }}
+      STATE_DIR: ${{ github.workspace }}/state
+      TRIAGE_OUT: ${{ runner.temp }}/demoncore-triage
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: dispatcher-state
+          path: state
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: needs.triage_review.result == 'success'
+        with:
+          name: triage-report
+          path: ${{ runner.temp }}/demoncore-triage
+      - name: Record advisory outcome without executing model output
+        run: |
+          python3 dispatcher/triage.py record
+          git -C state config user.name "DemonCore dispatcher"
+          git -C state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C state add -- dispatcher/triage-attempts
+          if test -d state/dispatcher/triage-results; then git -C state add -- dispatcher/triage-results; fi
+          git -C state commit -m "Record independent triage outcome"
+          git -C state push origin HEAD:dispatcher-state
