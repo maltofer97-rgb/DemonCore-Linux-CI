@@ -30,8 +30,15 @@ int main(){
     assert(f.authorizesCleanup(n,guid,true,true,true));
     assert(f.markCleanup(n.id)&&!f.markCleanup(n.id));
     assert(!f.begin(n,true,true,true));
+    NpcWorldFence reloaded(7);
+    assert(!reloaded.adopt(n,guid,false,true,true));
+    assert(!reloaded.adopt(n,guid,true,false,true));
+    assert(reloaded.adopt(n,guid,true,true,true));
+    assert(!reloaded.begin(n,true,true,true));
+    assert(reloaded.authorizesCleanup(n,guid,true,true,true));
     NpcWorldFence restarted(8);
     assert(!restarted.begin(n,true,true,true));
     assert(!restarted.authorizesCleanup(n,guid,true,true,true));
     assert(!restarted.bind(n,guid));
+    assert(!restarted.adopt(n,guid,true,true,true));
 }
