@@ -16,27 +16,40 @@ def task():
 def validate(raw):
     if not 0<len(raw)<=12000 or "\0" in raw or not raw.startswith("#pragma once\n"):
         raise ValueError("Invalid header")
+    # Reject alternate preprocessing tokens and line splices; container isolation remains mandatory.
+    if any(token in raw for token in ("%:", "??", "\\\n", "\\r")) or any(ord(ch)<32 and ch not in "\n\t" for ch in raw):
+        raise ValueError("Disallowed preprocessing syntax")
     for line in raw.splitlines():
         if line.lstrip().startswith("#"):
             if line.strip()=="#pragma once":continue
             if not re.fullmatch(r"\s*#include <(?:array|cstdint|cstddef|limits|algorithm|tuple)>\s*",line):
                 raise ValueError("Disallowed directive")
     return raw
+def validate_meters(meters):
+    values={}
+    for window in ("rolling","weekly","monthly"):
+        m=meters[window]
+        if isinstance(m["percent"],bool): raise RuntimeError("Invalid quota value")
+        p=float(m["percent"])
+        if m["status"]!="ok" or not math.isfinite(p) or not 0<=p<10:
+            raise RuntimeError("Quota gate closed")
+        values[window]=p
+    return values
+
 def quota(key):
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self,*args,**kwargs): return None
     r=urllib.request.Request("https://opencode.ai/inference/go/v1/usage",headers={"Authorization":"Bearer "+key,"User-Agent":"DemonCore-Dispatcher/0.1","Accept":"application/json"})
     with urllib.request.build_opener(NoRedirect()).open(r,timeout=25) as response:
         meters=json.load(response)["usage"]
-    for window in ("rolling","weekly","monthly"):
-        m=meters[window];p=float(m["percent"])
-        if m["status"]!="ok" or not math.isfinite(p) or not 0<=p<10:
-            raise RuntimeError("Quota gate closed")
+    values=validate_meters(meters)
     print("Go quota gate passed",flush=True)
+    return values
 def model(model_id,prompt):
+    if model_id not in MODELS.values(): raise ValueError("Unapproved Go model")
     key=os.environ.pop("OPENCODE_API_KEY","")
     if not key: raise RuntimeError("Missing configured Go credential")
-    quota(key)
+    before=quota(key)
     with tempfile.TemporaryDirectory() as d:
         tmp=pathlib.Path(d)
         env={k:v for k,v in os.environ.items() if k in ("PATH","LANG","LC_ALL","SSL_CERT_FILE","SSL_CERT_DIR")}
@@ -58,7 +71,8 @@ def model(model_id,prompt):
             if any(e.get("type") in ("error","tool_use") for e in events):raise RuntimeError("Unexpected event")
             answer="".join(e.get("part",{}).get("text","") for e in events if e.get("type")=="text").strip()
             if not answer or key in answer or len(answer)>16000:raise RuntimeError("Invalid output")
-        finally:quota(key)
+        finally:after=quota(key)
+        if any(after[w]<before[w] for w in before): raise RuntimeError("Quota attribution uncertain")
     return answer
 def reserve():
     state=pathlib.Path(os.environ["STATE_DIR"])
@@ -66,7 +80,8 @@ def reserve():
     queue=replenish(state)
     selected=next((t for t in queue["tasks"] if t["state"]=="ready" and not (p/(t["id"]+".json")).exists()),None)
     if selected:
-        (p/(selected["id"]+".json")).write_text(json.dumps({"id":selected["id"],"state":"reserved","run":os.environ["GITHUB_RUN_ID"]}))
+        with (p/(selected["id"]+".json")).open("x") as f:
+            json.dump({"id":selected["id"],"state":"reserved","run":os.environ["GITHUB_RUN_ID"]},f)
     triage_id=""
     if not selected and not queue["publication_blocked"]:
         triage_id=dynamic.reserve(state,queue["dynamic_tasks"],os.environ["GITHUB_RUN_ID"])
