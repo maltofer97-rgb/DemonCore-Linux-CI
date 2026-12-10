@@ -4,9 +4,10 @@
       "agent": "Sentinel",
       "evidence": {
         "run": "48581788330",
-        "sha": "bcebbc8ba5d51a27971b2a83dac59f3686a74a84"
+        "sha": "bcebbc8ba5d51a27971b2a83dac59f3686a74a84",
+        "version": 2
       },
-      "id": "Ta844dc91f03a41cdf79f2b61",
+      "id": "T76d35e9e603fcc280909fdc0",
       "kind": "ci",
       "priority": 0,
       "state": "ready"

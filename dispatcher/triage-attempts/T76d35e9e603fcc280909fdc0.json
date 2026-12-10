@@ -1,0 +1,1 @@
+{"id": "T76d35e9e603fcc280909fdc0", "run": "48584108249", "day": "2026-12-10", "state": "reserved", "task": {"id": "T76d35e9e603fcc280909fdc0", "kind": "ci", "evidence": {"run": "48581788330", "sha": "bcebbc8ba5d51a27971b2a83dac59f3686a74a84", "version": 2}, "priority": 0, "agent": "Sentinel", "state": "ready"}}
