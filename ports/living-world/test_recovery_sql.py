@@ -19,6 +19,7 @@ def race(*args):
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
         list(pool.map(lambda _:native(*args),range(6)))
 query(pathlib.Path(__file__).with_name("sql").joinpath("002_invasion_recovery.sql").read_text())
+query(pathlib.Path(__file__).with_name("sql").joinpath("003_stage_retirement.sql").read_text())
 # Running event 6 at stage 1 revision 1 was created by the existing SQL suite.
 eq("SELECT CONCAT(phase,':',stage,':',revision) FROM lw_event_instance WHERE event_id=6;","running:1:1")
 race("reserve",6,200,1,1,1,100,0)
@@ -70,4 +71,20 @@ eq("SELECT COUNT(*) FROM lw_invasion_npc;",2)
 new=query("SELECT npc_id FROM lw_invasion_npc WHERE stage=2;")
 assert new!=npc
 assert query(snapshot).split("\t")==["6","200","2","2","2","2",new,"1","100","0","present","2","NULL"]
+# Terminal transition retires all current-stage rows atomically, retaining attempts.
+native("claim",6,200,2,2,new,2000)
+query("CREATE TRIGGER lw_test_retire BEFORE UPDATE ON lw_invasion_npc FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='test rollback';")
+s=run([os.environ["SQL_EMITTER"],"advance","6","200","2","2"])
+try:
+    query("START TRANSACTION;\n"+s+"\nCOMMIT;")
+except subprocess.CalledProcessError:pass
+else:raise AssertionError("Expected injected rollback")
+eq("SELECT CONCAT(phase,':',stage,':',revision) FROM lw_event_instance WHERE event_id=6;","running:2:2")
+eq("SELECT desired FROM lw_invasion_npc WHERE npc_id="+new+";","present")
+query("DROP TRIGGER lw_test_retire;")
+query("START TRANSACTION;\n"+s+"\nCOMMIT;")
+eq("SELECT CONCAT(phase,':',stage,':',revision) FROM lw_event_instance WHERE event_id=6;","completed:2:3")
+eq("SELECT CONCAT(desired,':',attempt_id) FROM lw_invasion_npc WHERE npc_id="+new+";","retired:2000")
+eq("SELECT COUNT(*) FROM lw_invasion_npc;",2)
 print("PASS persistent logical NPC identity, retirement, stale revision, concurrent reserve, DB restart")
+print("PASS atomic terminal retirement and rollback")
