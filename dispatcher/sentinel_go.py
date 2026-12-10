@@ -25,7 +25,7 @@ def call_agent(key,model,prompt,quota,structured=False):
             payload["messages"].insert(0,{"role":"system","content":system})
             endpoint="/openai/v1/chat/completions"
         req=urllib.request.Request("https://opencode.ai/inference/go"+endpoint,data=json.dumps(payload).encode(),headers=headers)
-        with opener.open(req,timeout=55) as response:
+        with opener.open(req,timeout=150 if model=="mimo-v2.6-flash" else 90) as response:
             raw=response.read(256001)
         if len(raw)>256000: raise ValueError("Response too large")
         r=json.loads(raw)

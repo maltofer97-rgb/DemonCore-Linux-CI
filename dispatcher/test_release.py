@@ -25,6 +25,8 @@ class ReleaseTests(unittest.TestCase):
             state=pathlib.Path(d)
             t,entries,batch=audit.select(state)
             env={"STATE_DIR":d,"GITHUB_OUTPUT":str(state/"output"),"GITHUB_RUN_ID":"123"}
+            import adaptive_budget as budget
+            env["GO_BUDGET_SNAPSHOT"]=json.dumps(budget.snapshot({w:0 for w in budget.WINDOWS},"123"))
             with patch.dict(os.environ,env):
                 audit.reserve()
             reservation=json.loads((state/"dispatcher/audit-attempts"/(batch+".json")).read_text())
