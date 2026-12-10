@@ -34,7 +34,12 @@ def gated_merge(pr_url, head, base, origin):
     Recovery, manual invocations, changed bases and uncertain results remain draft.
     No extra inference and no execution of candidate code in this privileged job.
     """
-    if not (os.environ.get("GITHUB_ACTIONS")=="true"
+    try:
+        policy=json.loads((ROOT/"dispatcher/policy.json").read_text())
+    except (OSError,ValueError):
+        return False
+    if not (policy.get("auto_merge_fresh_reviewed_headers") is True
+            and os.environ.get("GITHUB_ACTIONS")=="true"
             and os.environ.get("GITHUB_REF")=="refs/heads/main"
             and os.environ.get("GITHUB_RUN_ATTEMPT")=="1"
             and os.environ.get("GITHUB_WORKFLOW_REF")==REPO+"/.github/workflows/demoncore-development.yml@refs/heads/main"
