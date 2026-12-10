@@ -24,15 +24,33 @@
     "ref": "default branch"
   },
   {
+    "repo": "Hisha/mod-living-world",
+    "path": "docs/Calendar.md",
+    "sha": "5b181431a80411e43d35dce9be20daf04f287318",
+    "ref": "116926ef9ce42ee0bba223c1e406cf62cedd9904"
+  },
+  {
+    "repo": "Hisha/mod-living-world",
+    "path": "src/core/CalendarManager.h",
+    "sha": "52a701d820304bf3426c02c60ac2434cedd75d16",
+    "ref": "116926ef9ce42ee0bba223c1e406cf62cedd9904"
+  },
+  {
+    "repo": "Hisha/mod-living-world",
+    "path": "src/core/CalendarManager.cpp",
+    "sha": "c83b37e3ecb3ea3a0b90dab7ed7d65747b9a4f2a",
+    "ref": "116926ef9ce42ee0bba223c1e406cf62cedd9904"
+  },
+  {
     "repo": "ZhengPeiRu21/mod-individual-progression",
     "path": "src/IndividualProgression.cpp",
     "sha": "865560587f0ebb202c4d73852f68358a3f398aeb",
-    "ref": "default branch"
+    "ref": "6075543c588d60af6a543bb6892839d1fe2c8e44"
   },
   {
     "repo": "vrzgames/mod-playerbots-city-life",
     "path": "src/mod_playerbots_city_life.cpp",
     "sha": "84d531cdbf1c0808f83fc955d72a350bf079ef04",
-    "ref": "default branch"
+    "ref": "a95b40fab299ad86c8d1ede2901dc36e0832b08f"
   }
 ]
