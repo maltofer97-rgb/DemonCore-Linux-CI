@@ -57,14 +57,6 @@ public:
     }
     // A removal request is NOT a receipt. Only the native final removal hook
     // may confirm the exact tag and full GUID; no absent-object heuristic.
-    bool removed(const NpcIdentity& n,RuntimeGuid guid,bool actualNativeRemoval) {
-        std::lock_guard<std::mutex> g(lock_);
-        auto it=inflight_.find(n.id);
-        if(!actualNativeRemoval||it==inflight_.end()||!(it->second.npc==n)||
-            it->second.op==MapNpcOp::Spawn||!(it->second.guid==guid))return false;
-        receipts_.push_back({n,guid,it->second.op,true,true});
-        inflight_.erase(it);return true;
-    }
     bool nativeRemoved(std::uint32_t map,std::uint32_t instance,std::uint64_t id,std::uint64_t attempt,std::uint64_t epoch,RuntimeGuid guid,bool wasAlive) {
         std::lock_guard<std::mutex> g(lock_);
         auto it=inflight_.find(id);
