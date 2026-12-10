@@ -7,14 +7,14 @@
       "weekly": 0.0
     },
     "peak_percent": 0.0,
-    "remaining_units": 9,
-    "reserved_units": 7,
+    "remaining_units": 5,
+    "reserved_units": 11,
     "role_units": {
       "Arcanist": 1,
-      "Atlas": 0,
+      "Atlas": 2,
       "Phantom": 1,
-      "Sentinel": 4,
-      "Titan": 1
+      "Sentinel": 5,
+      "Titan": 2
     },
     "soft_weights": {
       "Arcanist": 15,
@@ -27,18 +27,6 @@
     "window_hours": 6
   },
   "dynamic_tasks": [
-    {
-      "agent": "Sentinel",
-      "evidence": {
-        "contract": "A201",
-        "fingerprint": "54291fef1f8b5772ce379d6004b889666ad0baa8e1eaafbe174c6e6ea1c03815",
-        "version": 2
-      },
-      "id": "T4296ceccb6d54613c80ef805",
-      "kind": "generated",
-      "priority": -2,
-      "state": "ready"
-    },
     {
       "agent": "Sentinel",
       "evidence": {
@@ -100,6 +88,16 @@
     {
       "agent": "Sentinel",
       "evidence": {
+        "report": "DC-D10"
+      },
+      "id": "T7dc975d3f1efaec829333cb0",
+      "kind": "report",
+      "priority": 1,
+      "state": "ready"
+    },
+    {
+      "agent": "Sentinel",
+      "evidence": {
         "contract": "A205",
         "fingerprint": "54291fef1f8b5772ce379d6004b889666ad0baa8e1eaafbe174c6e6ea1c03815",
         "version": 2
@@ -117,6 +115,40 @@
         "version": 2
       },
       "id": "Tdeffc36e050a3f0177d7e69b",
+      "kind": "generated",
+      "priority": 1,
+      "state": "ready"
+    },
+    {
+      "agent": "Sentinel",
+      "evidence": {
+        "report": "DC-D09"
+      },
+      "id": "Tf73e96c3f0ee020256c397aa",
+      "kind": "report",
+      "priority": 1,
+      "state": "ready"
+    },
+    {
+      "agent": "Sentinel",
+      "evidence": {
+        "contract": "A405",
+        "fingerprint": "54ccf87e7f0071ffcf04a7edc10ca3a3deeb132d0b2e5120229f1562f7fdb4b8",
+        "version": 2
+      },
+      "id": "Tf808a8eb2557b5a74f666015",
+      "kind": "generated",
+      "priority": 1,
+      "state": "ready"
+    },
+    {
+      "agent": "Sentinel",
+      "evidence": {
+        "contract": "A503",
+        "fingerprint": "cb0b89f078966efc51b03b80131ee2fa27dc8538e775914d79f5388455799a99",
+        "version": 2
+      },
+      "id": "Tfe46e8590391133b13472cfd",
       "kind": "generated",
       "priority": 1,
       "state": "ready"
@@ -193,7 +225,7 @@
       "reports": [
         "DC-D10"
       ],
-      "state": "waiting_evidence"
+      "state": "waiting_sentinel"
     },
     {
       "depends": [],
@@ -203,7 +235,7 @@
       "reports": [
         "DC-D14"
       ],
-      "state": "waiting_sentinel"
+      "state": "ready"
     },
     {
       "depends": [],
@@ -279,7 +311,7 @@
       "reports": [
         "DC-D10"
       ],
-      "state": "waiting_evidence"
+      "state": "ready"
     },
     {
       "depends": [
@@ -303,7 +335,7 @@
       "reports": [
         "DC-D03"
       ],
-      "state": "waiting_evidence"
+      "state": "ready"
     },
     {
       "depends": [],
@@ -325,7 +357,7 @@
       "reports": [
         "DC-D09"
       ],
-      "state": "waiting_evidence"
+      "state": "waiting_sentinel"
     },
     {
       "depends": [],
@@ -334,6 +366,26 @@
       "priority": 1,
       "reports": [
         "DC-D05"
+      ],
+      "state": "waiting_sentinel"
+    },
+    {
+      "depends": [],
+      "file": "ports/living-world/OwnedCleanupFence.h",
+      "id": "A405",
+      "priority": 1,
+      "reports": [
+        "DC-D10"
+      ],
+      "state": "waiting_sentinel"
+    },
+    {
+      "depends": [],
+      "file": "ports/economy/OutcomeCommitFence.h",
+      "id": "A503",
+      "priority": 1,
+      "reports": [
+        "DC-D09"
       ],
       "state": "waiting_sentinel"
     }
@@ -355,12 +407,6 @@
     },
     {
       "key": "generated:A104:901d87eb9b4a40e343413b0fab266c05f931650dfd80cedc099975573d80ea97",
-      "priority": 1,
-      "reason": "independent specification admission before candidate generation",
-      "review_version": 2
-    },
-    {
-      "key": "generated:A201:54291fef1f8b5772ce379d6004b889666ad0baa8e1eaafbe174c6e6ea1c03815",
       "priority": 1,
       "reason": "independent specification admission before candidate generation",
       "review_version": 2
@@ -388,6 +434,28 @@
       "priority": 1,
       "reason": "independent specification admission before candidate generation",
       "review_version": 2
+    },
+    {
+      "key": "generated:A405:54ccf87e7f0071ffcf04a7edc10ca3a3deeb132d0b2e5120229f1562f7fdb4b8",
+      "priority": 1,
+      "reason": "independent specification admission before candidate generation",
+      "review_version": 2
+    },
+    {
+      "key": "generated:A503:cb0b89f078966efc51b03b80131ee2fa27dc8538e775914d79f5388455799a99",
+      "priority": 1,
+      "reason": "independent specification admission before candidate generation",
+      "review_version": 2
+    },
+    {
+      "key": "report:DC-D09",
+      "priority": 1,
+      "reason": "review findings and establish a fixed acceptance contract"
+    },
+    {
+      "key": "report:DC-D10",
+      "priority": 1,
+      "reason": "review findings and establish a fixed acceptance contract"
     },
     {
       "key": "report:DC-D14",
