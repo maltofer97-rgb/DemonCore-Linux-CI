@@ -24,8 +24,8 @@ int main(){
     assert(!c.nativeRemoved(0,0,n.id,n.attempt,n.epoch,{124,456},true));
     auto stale=n;stale.epoch=8;
     assert(!c.nativeRemoved(0,0,stale.id,stale.attempt,stale.epoch,guid,true));
-    assert(c.removed(n,guid,true));
-    assert(!c.removed(n,guid,true)&&!c.idle());
+    assert(c.nativeRemoved(0,0,n.id,n.attempt,n.epoch,guid,true));
+    assert(!c.nativeRemoved(0,0,n.id,n.attempt,n.epoch,guid,true)&&!c.idle());
     result=c.receipt();assert(result&&result->removed&&result->success);
     assert(c.idle());
     c.stop();assert(!c.idle()&&!c.submit(drain));
