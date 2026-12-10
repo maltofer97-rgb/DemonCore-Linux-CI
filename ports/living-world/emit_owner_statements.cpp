@@ -1,4 +1,4 @@
-#include "NpcOwnerStatements.h"
+#include "NpcPumpQueries.h"
 #include <iostream>
 #include <string>
 int main(int argc,char** argv) {
@@ -8,12 +8,17 @@ int main(int argc,char** argv) {
     const std::string op=argv[1];
     auto epoch=u(2),token=u(3);
     Statements s;
+    if(op=="read-owner"&&argc==4){std::cout<<ReadNpcOwner<<";\n";return 0;}
+    if(op=="select-spawn"&&argc==4){std::cout<<selectSpawn(epoch,token)<<";\n";return 0;}
+    if(op=="select-retire"&&argc==4){std::cout<<selectRemoval(epoch,token,false)<<";\n";return 0;}
+    if(op=="select-drain"&&argc==4){std::cout<<selectRemoval(epoch,token,true)<<";\n";return 0;}
     if(op=="acquire"&&argc==4)s=acquireOwner(epoch,token);
     else if(op=="drain"&&argc==4)s=beginDrain(epoch,token);
     else if(op=="release"&&argc==4)s=releaseOwner(epoch,token);
     else if(argc==14) {
         NpcIdentity n{u(4),u(5),epoch,{static_cast<std::uint32_t>(u(6)),u(7),static_cast<std::uint32_t>(u(8)),u(9)},static_cast<std::uint32_t>(u(10)),static_cast<std::uint32_t>(u(11)),0};
         RuntimeGuid g{u(12),u(13)};
+        if(op=="read-attempt"){std::cout<<readAttempt(n,token)<<";\n";return 0;}
         if(op=="claim")s=claimOwnedNpc(n,token);
         else if(op=="bind")s=bindOwnedNpc(n,token,g);
         else if(op=="remove-drain")s=requestOwnedRemoval(n,token,g,true);
