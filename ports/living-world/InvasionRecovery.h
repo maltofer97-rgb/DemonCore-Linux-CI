@@ -19,7 +19,7 @@ struct InvasionKey {
 struct RecoveryRow {
     InvasionKey invasion;
     std::uint32_t stageCount=0;
-    std::uint64_t markerRevision=0,npcId=0,npcRevision=0;
+    std::uint64_t markerRevision=0,npcId=0,npcRevision=0,attemptId=0;
     std::uint32_t slot=0,entry=0,map=0;
     bool retired=false;
 };
@@ -35,7 +35,7 @@ public:
         for (const auto& r:rows) {
             const auto& k=r.invasion;
             if (!k.event) {
-                if (rows.size()!=1 || k.due || k.stage || k.revision || r.stageCount || r.markerRevision || r.npcId || r.npcRevision || r.slot || r.entry || r.map || r.retired) return false;
+                if (rows.size()!=1 || k.due || k.stage || k.revision || r.stageCount || r.markerRevision || r.npcId || r.npcRevision || r.attemptId || r.slot || r.entry || r.map || r.retired) return false;
                 continue;
             }
             if (!k.stage || k.stage>r.stageCount || r.stageCount>64 || !k.revision || r.markerRevision!=k.revision) return false;
@@ -79,11 +79,11 @@ public:
             if (!r.npcId) continue;
             auto it=live.find(r.npcId);
             if (it!=live.end()) {
-                if (r.retired || it->second.entry!=r.entry || it->second.map!=r.map) return false;
+                if (r.retired || !r.attemptId || it->second.entry!=r.entry || it->second.map!=r.map) return false;
                 next.push_back({r.npcId,it->second.runtimeToken,RecoveryAction::Adopt});
                 live.erase(it);
             } else if (r.retired) next.push_back({r.npcId,0,RecoveryAction::RetainRetired});
-            else if (!uncertain_.count(r.npcId)) next.push_back({r.npcId,0,RecoveryAction::RequestSpawn});
+            else if (!r.attemptId && !uncertain_.count(r.npcId)) next.push_back({r.npcId,0,RecoveryAction::RequestSpawn});
         }
         if (!live.empty()) return false; // orphan or stale stage; no automatic destructive cleanup
         for(const auto& item:next) {
