@@ -17,13 +17,13 @@ int main(){
     auto next=spawn;next.npc.id=43;assert(!c.submit(next));
     MapNpcCommand drain{n,guid,MapNpcOp::Drain,0,0,0,0,deadline};
     assert(c.submit(drain));
-    assert(!c.removed(n,guid,true)); // not in flight
+    assert(!c.nativeRemoved(0,0,n.id,n.attempt,n.epoch,guid,true)); // not in flight
     assert(c.take(0,0,true));
     assert(!c.idle());
-    assert(!c.removed(n,guid,false));
-    assert(!c.removed(n,{124,456},true));
+    assert(!c.nativeRemoved(0,0,n.id,n.attempt,n.epoch,guid,false));
+    assert(!c.nativeRemoved(0,0,n.id,n.attempt,n.epoch,{124,456},true));
     auto stale=n;stale.epoch=8;
-    assert(!c.removed(stale,guid,true));
+    assert(!c.nativeRemoved(0,0,stale.id,stale.attempt,stale.epoch,guid,true));
     assert(c.removed(n,guid,true));
     assert(!c.removed(n,guid,true)&&!c.idle());
     result=c.receipt();assert(result&&result->removed&&result->success);
