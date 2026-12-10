@@ -96,7 +96,8 @@ jobs:
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self,*args,**kwargs): return None
           def quota(key):
-              req=urllib.request.Request("https://opencode.ai/inference/go/v1/usage",headers={"Authorization":"Bearer "+key,"Accept":"application/json"})
+              req=urllib.request.Request("https://opencode.ai/inference/go/v1/usage",headers={"Authorization":"Bearer "+key,"Accept":"application/json","Content-Type":"application/json","User-Agent":"DemonCore-Sentinel-Protocol/1.0","x-opencode-session":"demoncore-sentinel-"+os.environ["GITHUB_RUN_ID"]})
+              print("Checking Go quota",flush=True)
               with urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect()).open(req,timeout=25) as response:
                   raw=response.read(64001)
               if len(raw)>64000: raise ValueError("Oversized quota response")
