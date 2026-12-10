@@ -123,10 +123,10 @@ void acquire(AsyncNpcOwnerPump& pump,std::string& token,std::string prev="0",std
     pump.start(true);drive(pump,[&]{return bool(pump.coordinator());});
     assert(db.expected.empty()&&!db.busy);
 }
-QueryResult emptyWork(){return row({{},{},{},{},{},{},{},{},{},{},{}});}
+QueryResult emptyWork(){return row({{},{},{},{},{},{},{},{},{},{},{},{}});}
 void claim(AsyncNpcOwnerPump& pump,std::string& attempt,bool good=true){
     db.q("a.state='live'",emptyWork());
-    db.q("JOIN lw_npc_placement",row({"42","7","300","1","1","100","0","1","2","3","0"}));
+    db.q("JOIN lw_npc_placement",row({"42","7","300","1","1","100","0","1","2","3","0","0"}));
     db.tx("INSERT INTO lw_npc_world_attempt",[&](auto const& s){
         auto pos=s.find("SELECT n.npc_id,");assert(pos!=std::string::npos);
         pos=s.find(',',pos+16);assert(pos!=std::string::npos);
@@ -152,7 +152,7 @@ int main(){
         db.q("SELECT a.state",row({"live","none","123","456"}));
         db.tx("o.state='draining'");
         db.q("FROM lw_npc_owner o",[&](auto const&){return row({"1","draining",token,"draining"});});
-        db.q("a.state='live'",[&](auto const&){return row({"42","7","300","1","1","100","0",attempt,"123","456","present"});});
+        db.q("a.state='live'",[&](auto const&){return row({"42","7","300","1","1","100","0",attempt,"123","456","present","0"});});
         db.tx("SET state='removing'");
         db.q("SELECT a.state",row({"removing","drain","123","456"}));
         settle(pump);pump.update();
