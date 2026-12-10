@@ -9,7 +9,7 @@ install(root)
 src=pathlib.Path(__file__).resolve().parent
 (target/"src").mkdir(parents=True)
 (target/"conf").mkdir()
-for name in ("RuntimeSignals.h","EventScheduler.h","EventStatements.h","AsyncEventStore.h","InvasionRecovery.h","RecoveryStatements.h","NpcWorldFence.h","LegionNpcAdapter.h","MapNpcCoordinator.h","NativeMapNpcCoordinator.h","NpcOwnerStatements.h","NpcPumpQueries.h","AsyncNpcOwnerPump.h","LivingWorldLifecycle.h","mod_living_world.cpp"):
+for name in ("RuntimeSignals.h","EventScheduler.h","EventStatements.h","AsyncEventStore.h","InvasionRecovery.h","RecoveryStatements.h","NpcWorldFence.h","LegionNpcAdapter.h","MapNpcCoordinator.h","NativeMapNpcCoordinator.h","NpcOwnerStatements.h","NpcPumpQueries.h","NpcDeathStatements.h","AsyncNpcOwnerPump.h","LivingWorldLifecycle.h","mod_living_world.cpp"):
     shutil.copyfile(src/name,target/"src"/name)
 shutil.copyfile(src/"living_world.conf.dist",target/"conf/living_world.conf.dist")
 shutil.copyfile(src/"LICENSE.LivingWorld",target/"LICENSE.LivingWorld")
