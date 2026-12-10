@@ -163,17 +163,17 @@ private:
     }
     NpcIdentity identityFrom(Field* f,std::uint64_t attempt)const{
         return {f[0].GetUInt64(),attempt,epoch_,{f[1].GetUInt32(),f[2].GetUInt64(),f[3].GetUInt32(),f[4].GetUInt64()},
-            f[5].GetUInt32(),f[6].GetUInt32(),0};
+            f[5].GetUInt32(),f[6].GetUInt32(),f[11].GetUInt32()};
     }
     void readRemoval(){
         read(selectRemoval(epoch_,token_,draining_),[this](QueryResult r){
-            if(!one(r,11)){fail();return;}
+            if(!one(r,12)){fail();return;}
             auto f=r->Fetch();
             if(f[0].IsNull()){
-                for(unsigned i=1;i<11;++i)if(!f[i].IsNull()){fail();return;}
+                for(unsigned i=1;i<12;++i)if(!f[i].IsNull()){fail();return;}
                 step_=draining_?Step::Release:Step::SelectSpawn;return;
             }
-            if(!nonNull(f,11)){fail();return;}
+            if(!nonNull(f,12)){fail();return;}
             auto n=identityFrom(f,f[7].GetUInt64());
             RuntimeGuid g{f[8].GetUInt64(),f[9].GetUInt64()};
             const auto desired=f[10].GetString();
@@ -184,13 +184,13 @@ private:
     }
     void readSpawn(){
         read(selectSpawn(epoch_,token_),[this](QueryResult r){
-            if(!one(r,11)){fail();return;}
+            if(!one(r,12)){fail();return;}
             auto f=r->Fetch();
             if(f[0].IsNull()){
-                for(unsigned i=1;i<11;++i)if(!f[i].IsNull()){fail();return;}
+                for(unsigned i=1;i<12;++i)if(!f[i].IsNull()){fail();return;}
                 pollLater();return;
             }
-            if(!nonNull(f,11)){fail();return;}
+            if(!nonNull(f,12)){fail();return;}
             std::uint64_t attempt=0;
             try {attempt=randomToken();}catch(...){fail();return;}
             auto n=identityFrom(f,attempt);
