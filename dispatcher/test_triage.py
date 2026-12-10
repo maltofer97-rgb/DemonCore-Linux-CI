@@ -74,6 +74,11 @@ class DynamicTests(unittest.TestCase):
         rows=triage.dynamic_tasks([{"key":"report:DC-D10"}],{})
         tid=triage.reserve(self.state,rows,123,self.now)
         out=self.state/"artifact";out.mkdir()
+        batch="a"*24
+        source=self.state/"dispatcher/results"/batch;source.mkdir(parents=True)
+        (source/"manifest.json").write_text(json.dumps({"batch":batch,"complete":True,"core":"4cf91b4806e285ab14d3053de13282783addf01f","bots":"ab4f4b182a27a2720d23e7ae89fae5ede53a9296","results":[{"id":"DC-D10","status":"review_required"}]}))
+        (source/"DC-D10.md").write_text("Original event recovery evidence")
+        (out/"evidence.sha256").write_text(triage.report_evidence(self.state,"DC-D10")[1])
         answer=json.dumps({"decision":"APPROVE","contract":"A012","reason":"Reviewed event recovery evidence"})
         (out/"report.md").write_text(answer)
         triage.record(self.state,tid,123,out,True)
@@ -87,6 +92,10 @@ class DynamicTests(unittest.TestCase):
         self.assertEqual(state(approved,{"A002","A008"},set()),"waiting_evidence")
         self.assertEqual(state(approved,{"A002","A008","A012"}),"draft_or_merged")
         self.assertEqual(triage.reserve(self.state,rows,124,self.now),"")
+        (source/"DC-D10.md").write_text("Changed evidence")
+        self.assertEqual(triage.approved_contracts(self.state,catalog()),set())
+        (source/"DC-D10.md").write_text("Original event recovery evidence")
+        self.assertEqual(triage.approved_contracts(self.state,catalog()),{"A012"})
         (self.state/"dispatcher/triage-results"/(tid+".md")).write_text(answer+" ")
         self.assertEqual(triage.approved_contracts(self.state,catalog()),set())
     def test_reject_injected_or_unrelated_contracts(self):
