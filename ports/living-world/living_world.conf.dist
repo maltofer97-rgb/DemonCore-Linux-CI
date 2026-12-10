@@ -8,6 +8,7 @@ LivingWorld.DatabaseEnabled = 0
 # Requires migration 002; read-only startup snapshot, no world spawning.
 LivingWorld.RecoveryEnabled = 0
 
-# Experimental: requires 001–007, independently reviewed placement rows and isolated worldserver validation.
+# Experimental fixture-only mode. Normal builds deny all NPC effects regardless of this flag.
+# Requires 001–007 and an isolated, explicitly built synthetic fixture.
 # No automatic takeover. Schedule shutdown with enough time for asynchronous drain; never force-reset an owner.
 LivingWorld.NpcWorldEnabled = 0
