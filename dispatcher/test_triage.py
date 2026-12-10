@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 import triage
-from planner import plan
+from planner import plan, catalog
 
 class DynamicTests(unittest.TestCase):
     def setUp(self):
@@ -69,5 +69,39 @@ class DynamicTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):triage.execute(self.state,tid,123,out)
         self.assertFalse(out.exists())
         self.assertEqual(triage.reserve(self.state,self.rows(),124,self.now),"")
+
+    def test_fixed_contract_admission_and_dedup(self):
+        rows=triage.dynamic_tasks([{"key":"report:DC-D10"}],{})
+        tid=triage.reserve(self.state,rows,123,self.now)
+        out=self.state/"artifact";out.mkdir()
+        answer=json.dumps({"decision":"APPROVE","contract":"A012","reason":"Reviewed event recovery evidence"})
+        (out/"report.md").write_text(answer)
+        triage.record(self.state,tid,123,out,True)
+        approved=triage.approved_contracts(self.state,catalog())
+        self.assertEqual(approved,{"A012"})
+        def state(approvals,deps,reports={"DC-D10"}):
+            return next(r["state"] for r in plan(reports,{},deps,[],approved=approvals)["tasks"] if r["id"]=="A012")
+        self.assertEqual(state(set(),{"A002","A008"}),"waiting_sentinel")
+        self.assertEqual(state(approved,{"A002"}),"waiting_dependency")
+        self.assertEqual(state(approved,{"A002","A008"}),"ready")
+        self.assertEqual(state(approved,{"A002","A008"},set()),"waiting_evidence")
+        self.assertEqual(state(approved,{"A002","A008","A012"}),"draft_or_merged")
+        self.assertEqual(triage.reserve(self.state,rows,124,self.now),"")
+        (self.state/"dispatcher/triage-results"/(tid+".md")).write_text(answer+" ")
+        self.assertEqual(triage.approved_contracts(self.state,catalog()),set())
+    def test_reject_injected_or_unrelated_contracts(self):
+        task=triage.dynamic_tasks([{"key":"report:DC-D10"}],{})[0]
+        valid={"decision":"APPROVE","contract":"A012","reason":"Evidence reviewed"}
+        self.assertEqual(triage.decision(json.dumps(valid),task,catalog()),"A012")
+        for bad in ({**valid,"test":"run arbitrary code"},{**valid,"contract":"A013"},{**valid,"contract":"../../x"},{**valid,"decision":"NEEDS_EVIDENCE"},{**valid,"reason":[]},{**valid,"reason":""}):
+            self.assertIsNone(triage.decision(json.dumps(bad),task,catalog()))
+        self.assertIsNone(triage.decision('{"decision":"REJECT","decision":"APPROVE","contract":"A012","reason":"x"}',task,catalog()))
+        self.assertIsNone(triage.decision(json.dumps(valid),self.rows()[0],catalog()))
+    def test_gated_reports_enter_dynamic_queue(self):
+        p=plan({"DC-D10","DC-D09"},{},set(),[])
+        keys={r["key"] for r in p["triage"]}
+        self.assertTrue({"report:DC-D10","report:DC-D09"}<=keys)
+        p=plan({"DC-D10","DC-D09"},{},set(),[],approved={"A012","A013"})
+        self.assertFalse({"report:DC-D10","report:DC-D09"}&{r["key"] for r in p["triage"]})
 
 if __name__=="__main__":unittest.main()
