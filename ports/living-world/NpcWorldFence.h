@@ -20,7 +20,7 @@ struct NpcIdentity {
     bool operator==(const NpcIdentity& n)const{return key()==n.key();}
 };
 struct OwnedNpc {NpcIdentity identity;RuntimeGuid guid;};
-enum class CleanupResult { NotAuthorized, Deferred, Removed, Uncertain };
+enum class CleanupResult { NotAuthorized, Deferred, RemovalRequested, Uncertain };
 // Map-thread-owned ledger. Never treats absence from a snapshot as retirement.
 // A failed or uncertain spawn consumes the attempt for the whole process.
 class NpcWorldFence {
