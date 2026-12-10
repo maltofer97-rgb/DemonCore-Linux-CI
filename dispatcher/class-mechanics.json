@@ -1,0 +1,145 @@
+{
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "client_build": 26972,
+  "scope": "Candidate script names and spell IDs from pinned C++ excerpts; not an assertion that every pair must exist or be active. Related IDs are metadata only.",
+  "mechanics": [
+    {
+      "class": "death_knight",
+      "script": "spell_dk_anti_magic_shell_raid",
+      "candidate_ids": [
+        50462
+      ],
+      "related_ids": [
+        48707
+      ]
+    },
+    {
+      "class": "demon_hunter",
+      "script": "spell_dh_glide",
+      "candidate_ids": [
+        131347
+      ],
+      "related_ids": [
+        196353,
+        197154,
+        199303
+      ]
+    },
+    {
+      "class": "demon_hunter",
+      "script": "spell_dh_soul_cleave",
+      "candidate_ids": [
+        228477
+      ],
+      "related_ids": [
+        238082,
+        243160,
+        207697,
+        207693
+      ]
+    },
+    {
+      "class": "druid",
+      "script": "spell_dru_incarnation",
+      "candidate_ids": [
+        102543,
+        102558,
+        102560,
+        33891
+      ],
+      "related_ids": []
+    },
+    {
+      "class": "hunter",
+      "script": "spell_hun_dire_beast",
+      "candidate_ids": [
+        120679
+      ],
+      "related_ids": [
+        120694,
+        213466,
+        19574,
+        231548
+      ]
+    },
+    {
+      "class": "mage",
+      "script": "spell_mage_arcane_barrage",
+      "candidate_ids": [
+        44425
+      ],
+      "related_ids": [
+        205028
+      ]
+    },
+    {
+      "class": "monk",
+      "script": "spell_monk_storm_earth_and_fire",
+      "candidate_ids": [
+        137639
+      ],
+      "related_ids": []
+    },
+    {
+      "class": "paladin",
+      "script": "spell_pal_hand_of_sacrifice",
+      "candidate_ids": [
+        6940
+      ],
+      "related_ids": []
+    },
+    {
+      "class": "priest",
+      "script": "spell_pri_spirit_shell",
+      "candidate_ids": [
+        2050,
+        2061,
+        2060,
+        596
+      ],
+      "related_ids": [
+        109964,
+        114908,
+        200128,
+        234946
+      ]
+    },
+    {
+      "class": "rogue",
+      "script": "spell_rog_garrote",
+      "candidate_ids": [
+        703
+      ],
+      "related_ids": [
+        1784,
+        11327
+      ]
+    },
+    {
+      "class": "shaman",
+      "script": "spell_sha_spirit_link",
+      "candidate_ids": [
+        98020
+      ],
+      "related_ids": [
+        98017
+      ]
+    },
+    {
+      "class": "warlock",
+      "script": "spell_warl_burning_rush",
+      "candidate_ids": [
+        111400
+      ],
+      "related_ids": []
+    },
+    {
+      "class": "warrior",
+      "script": "spell_warr_victory_rush",
+      "candidate_ids": [
+        34428
+      ],
+      "related_ids": []
+    }
+  ]
+}

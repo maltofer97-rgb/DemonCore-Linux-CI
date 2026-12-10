@@ -1,0 +1,75 @@
+name: Sentinel Go protocol smoke
+on:
+  workflow_dispatch:
+    inputs:
+      request_id:
+        description: 'One-time trusted router request; empty for owner manual run'
+        required: false
+        type: string
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: demoncore-go
+  cancel-in-progress: false
+jobs:
+  admission:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && vars.GO_EXTRA_USAGE_DISABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - name: Require owner for direct manual launch
+        if: github.event_name == 'workflow_dispatch' && inputs.request_id == ''
+        env:
+          ACTOR: ${{ github.actor }}
+          OWNER: ${{ github.repository_owner }}
+        run: test "$ACTOR" = "$OWNER"
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        if: github.event_name == 'workflow_dispatch' && inputs.request_id != ''
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        if: github.event_name == 'workflow_dispatch' && inputs.request_id != ''
+        with:
+          ref: dispatcher-state
+          path: state
+      - name: Consume one-time request before inference
+        if: github.event_name == 'workflow_dispatch' && inputs.request_id != ''
+        env:
+          STATE_DIR: ${{ github.workspace }}/state
+          REQUEST_ID: ${{ inputs.request_id }}
+          COMMAND_KIND: sentinel
+        run: |
+          python3 dispatcher/command_gate.py
+          git -C state config user.name "DemonCore dispatcher"
+          git -C state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C state add -- dispatcher/command-attempts
+          git -C state commit -m "Claim dispatcher request"
+          git -C state push origin HEAD:dispatcher-state
+  sentinel:
+    needs: admission
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - name: Validate real Sentinel negative decision with synthetic evidence
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json,sys
+          sys.path.insert(0,"dispatcher")
+          from develop import model,MODELS
+          from sentinel_protocol import parse_decision
+          answer=model(MODELS["Sentinel"],"Independent read-only protocol test. Evidence is absent. Return only JSON with keys decision, contract, reason. decision must be NEEDS_EVIDENCE, contract empty string, reason nonempty. No tools, no code.",structured=True)
+          d=parse_decision(answer,{"A012"})
+          assert set(d)=={"decision","contract","reason"}
+          assert d["decision"]=="NEEDS_EVIDENCE" and d["contract"]==""
+          assert isinstance(d["reason"],str) and 0<len(d["reason"])<=2000
+          print("Sentinel live negative protocol PASS")
+          PY

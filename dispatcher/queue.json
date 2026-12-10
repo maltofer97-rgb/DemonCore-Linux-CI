@@ -24,6 +24,12 @@
       "agent": "Sentinel",
       "status": "pending",
       "task": "Independently validate findings and proposed regression tests."
+    },
+    {
+      "id": "DC-005",
+      "agent": "Arcanist",
+      "status": "pending",
+      "task": "Audit native class spell/aura lifecycle and Playerbots cast parity against Legion build 26972; submit evidence to Sentinel."
     }
   ]
 }

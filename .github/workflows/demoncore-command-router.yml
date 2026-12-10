@@ -1,0 +1,31 @@
+name: DemonCore trusted command router
+on:
+  workflow_run:
+    workflows: ['DemonCore command signal']
+    branches: [dispatcher-control]
+    types: [completed]
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: demoncore-command-router
+  cancel-in-progress: false
+jobs:
+  route:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && github.event.workflow_run.conclusion == 'success' && vars.GO_EXTRA_USAGE_DISABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: dispatcher-state
+          path: state
+      - name: Validate signal and dispatch one trusted main workflow
+        env:
+          STATE_DIR: ${{ github.workspace }}/state
+          GH_TOKEN: ${{ github.token }}
+        run: python3 dispatcher/command_dispatch.py
