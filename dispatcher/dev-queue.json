@@ -1,4 +1,17 @@
 {
+  "dynamic_tasks": [
+    {
+      "agent": "Sentinel",
+      "evidence": {
+        "run": "48581788330",
+        "sha": "bcebbc8ba5d51a27971b2a83dac59f3686a74a84"
+      },
+      "id": "Ta844dc91f03a41cdf79f2b61",
+      "kind": "ci",
+      "priority": 0,
+      "state": "ready"
+    }
+  ],
   "publication_blocked": false,
   "tasks": [
     {
@@ -45,7 +58,20 @@
       "reports": [
         "DC-D05"
       ],
-      "state": "reserved_or_blocked"
+      "state": "waiting_evidence"
+    },
+    {
+      "depends": [
+        "A002",
+        "A008"
+      ],
+      "file": "ports/living-world/RestoreFence.h",
+      "id": "A012",
+      "priority": 0,
+      "reports": [
+        "DC-D10"
+      ],
+      "state": "waiting_evidence"
     },
     {
       "depends": [
@@ -82,23 +108,60 @@
         "DC-D10"
       ],
       "state": "waiting_evidence"
+    },
+    {
+      "depends": [
+        "A002"
+      ],
+      "file": "ports/living-world/ShutdownFence.h",
+      "id": "A009",
+      "priority": 1,
+      "reports": [
+        "DC-D01"
+      ],
+      "state": "waiting_evidence"
+    },
+    {
+      "depends": [
+        "A002"
+      ],
+      "file": "ports/living-world/LifecycleFence.h",
+      "id": "A010",
+      "priority": 1,
+      "reports": [
+        "DC-D03"
+      ],
+      "state": "waiting_evidence"
+    },
+    {
+      "depends": [],
+      "file": "ports/living-world/ProgressionGate.h",
+      "id": "A011",
+      "priority": 1,
+      "reports": [
+        "DC-D11"
+      ],
+      "state": "waiting_evidence"
+    },
+    {
+      "depends": [
+        "A006"
+      ],
+      "file": "ports/economy/TransactionFence.h",
+      "id": "A013",
+      "priority": 1,
+      "reports": [
+        "DC-D09"
+      ],
+      "state": "waiting_evidence"
     }
   ],
   "triage": [
     {
-      "key": "report:DC-D01",
-      "priority": 1,
-      "reason": "review findings and establish a fixed acceptance contract"
-    },
-    {
-      "key": "report:DC-D03",
-      "priority": 1,
-      "reason": "review findings and establish a fixed acceptance contract"
-    },
-    {
-      "key": "report:DC-D12",
-      "priority": 1,
-      "reason": "review findings and establish a fixed acceptance contract"
+      "key": "ci:48581788330",
+      "priority": 0,
+      "reason": "inspect failed trusted CI; no automatic infrastructure patch",
+      "sha": "bcebbc8ba5d51a27971b2a83dac59f3686a74a84"
     }
   ],
   "version": 1

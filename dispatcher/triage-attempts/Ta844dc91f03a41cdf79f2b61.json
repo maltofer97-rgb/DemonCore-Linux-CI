@@ -1,0 +1,1 @@
+{"id": "Ta844dc91f03a41cdf79f2b61", "run": "48582005138", "day": "2026-12-10", "state": "reserved", "task": {"id": "Ta844dc91f03a41cdf79f2b61", "kind": "ci", "evidence": {"run": "48581788330", "sha": "bcebbc8ba5d51a27971b2a83dac59f3686a74a84"}, "priority": 0, "agent": "Sentinel", "state": "ready"}}
