@@ -6,7 +6,14 @@ def read(p):return json.loads(p.read_text())
 def catalog():
     base=read(ROOT/"dispatcher/dev-tasks.json")
     extra=read(ROOT/"dispatcher/dev-recipes.json")
-    return {t["id"]:t for t in base+extra}
+    tasks=base+extra
+    cat={t["id"]:t for t in tasks}
+    if len(cat)!=len(tasks) or len({t["file"] for t in tasks})!=len(tasks): raise ValueError("Duplicate contract ID or path")
+    def visit(tid,stack):
+        if tid in stack or tid not in cat: raise ValueError("Invalid dependency graph")
+        for dep in cat[tid].get("depends",[]): visit(dep,stack|{tid})
+    for tid in cat: visit(tid,set())
+    return cat
 def gh(args):
     r=subprocess.run(["gh",*args],capture_output=True,text=True,timeout=30,check=True)
     return json.loads(r.stdout)
@@ -15,7 +22,7 @@ def inputs(state):
     for p in sorted((state/"dispatcher/results").glob("*/manifest.json")):
         m=read(p)
         for r in m["results"]:
-            if r.get("status")=="review_required" and re.fullmatch(r"DC-D[0-9]{2}",r.get("id","")) and p.with_name(r["id"]+".md").is_file():reports.add(r["id"])
+            if r.get("status")=="review_required" and re.fullmatch(r"DC-D[0-9]{2}",r.get("id","")) and dynamic.report_evidence(state,r["id"]):reports.add(r["id"])
     attempts={p.stem:read(p) for p in (state/"dispatcher/dev-attempts").glob("*.json") if re.fullmatch(r"A[0-9]{3}(?:R1)?",p.stem)}
     prs=gh(["pr","list","--state","all","--limit","100","--json","headRefName,isDraft,state,number,mergedAt,headRepositoryOwner,isCrossRepository"])
     published={p["headRefName"].split("/")[-1] for p in prs if not p["isCrossRepository"] and re.fullmatch(r"agents/A[0-9]{3}(?:R1)?",p["headRefName"]) and (p["state"]=="MERGED" or p["state"]=="OPEN" and p["isDraft"])}
@@ -65,6 +72,8 @@ def plan(reports,attempts,published,ci,approved=()):
             if r["file"] in seen:r["state"]="duplicate"
             seen.add(r["file"])
     for tid,a in attempts.items():
+        if re.fullmatch(r"A[0-9]{3}(?:R1)?",tid) and tid not in published and tid.removesuffix("R1") not in complete and a.get("publish")=="failure" and a.get("review")=="success":
+            triage.append({"key":"publish:"+tid,"priority":0,"reason":"approved candidate publication failed; recover branch without inference"})
         if re.fullmatch(r"A[0-9]{3}(?:R1)?",tid) and a.get("failure_kind")=="sentinel_reject" and a.get("state")=="stopped" and a.get("review")=="failure":
             triage.append({"key":"reject:"+tid,"priority":0,"reason":"independent review of rejected candidate contract"})
     triage={r["key"]:r for r in triage}
