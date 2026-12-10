@@ -6,6 +6,8 @@ on:
     branches: [integration/invasion-recovery]
     paths:
       - '.github/workflows/living-world-linux.yml'
+      - 'ports/living-world/install_native_identity.py'
+      - 'ports/living-world/LegionNpcAdapter.h'
 
 permissions:
   contents: read
