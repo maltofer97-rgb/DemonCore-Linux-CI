@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import urllib.request
 import urllib.error
+import time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ROLES = {"Titan": ("glm-5.3",25), "Phantom": ("deepseek-v4.1-flash",35), "Atlas": ("mimo-v2.6-flash",20), "Sentinel": ("minimax-m3",15)}
@@ -31,6 +32,18 @@ def get(url,headers,timeout=25):
     if len(body)>2_000_000: raise RuntimeError("Response too large")
     return json.loads(body)
 
+def fetch_blob(repo, sha):
+    for attempt in range(3):
+        try:
+            data=get(f"https://api.github.com/repos/{repo}/git/blobs/{sha}",{"Accept":"application/vnd.github+json","User-Agent":"DemonCore-Dispatcher/0.2"})
+            return base64.b64decode(data["content"])
+        except urllib.error.HTTPError as exc:
+            print("Source HTTP status",exc.code,flush=True)
+            if exc.code not in (429,500,502,503,504) or attempt==2: raise
+        except (urllib.error.URLError, TimeoutError):
+            if attempt==2: raise
+        time.sleep(2**attempt)
+
 def sources(entries):
     parts=[]
     pinned={(r["repo"],r["path"],r["sha"]):r["ref"] for r in json.loads((ROOT/"dispatcher/evidence.json").read_text()) if re.fullmatch(r"[0-9a-f]{40}",r["ref"])}
@@ -44,12 +57,7 @@ def sources(entries):
                 raw=response.read(2_000_001)
             if len(raw)>2_000_000: raise RuntimeError("Source too large")
         else:
-            try:
-                data=get(f"https://api.github.com/repos/{repo}/git/blobs/{sha}",{"Accept":"application/vnd.github+json","User-Agent":"DemonCore-Dispatcher/0.2"})
-                raw=base64.b64decode(data["content"])
-            except urllib.error.HTTPError as exc:
-                print("Source HTTP status",exc.code,flush=True)
-                raise
+            raw=fetch_blob(repo,sha)
         if hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()!=sha:
             raise RuntimeError("Blob digest mismatch")
         lines=raw.decode("utf-8").splitlines()
@@ -68,6 +76,8 @@ def main():
         if not re.fullmatch(r"DC-D[0-9]{2}",t["id"]) or t["agent"] not in ROLES: raise SystemExit("Invalid task")
         entries=EVIDENCE.get(t["id"][3:],[])
         batch=hashlib.sha256((("v2-source-repair:" if t["id"]=="DC-D01" else "v2:")+json.dumps(t,sort_keys=True)+json.dumps(entries)).encode()).hexdigest()[:24]
+        if t["id"] in ("DC-D10","DC-D11"):
+            batch=hashlib.sha256(("source-repair-v3:"+batch).encode()).hexdigest()[:24]
         if entries and not (state/"dispatcher/results"/batch/"manifest.json").exists():
             selected=(t,entries,batch);break
     if selected is None:
@@ -90,7 +100,8 @@ def main():
         stage="quota";before=quota()
         with tempfile.TemporaryDirectory() as d:
             tmp=pathlib.Path(d)
-            env={k:v for k,v in os.environ.items() if k in ("PATH","LANG","LC_ALL","HOME","SSL_CERT_FILE","SSL_CERT_DIR")}
+            env={k:v for k,v in os.environ.items() if k in ("PATH","LANG","LC_ALL","SSL_CERT_FILE","SSL_CERT_DIR")}
+            env["HOME"]=str(tmp)
             for field in ("DATA","CONFIG","CACHE","STATE"):
                 p=tmp/field.lower();p.mkdir();env["XDG_"+field+"_HOME"]=str(p)
             work=tmp/"work";work.mkdir()
