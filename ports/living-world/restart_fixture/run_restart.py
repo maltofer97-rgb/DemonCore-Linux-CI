@@ -90,8 +90,8 @@ with tempfile.TemporaryDirectory(prefix=prefix) as temp:
             raise RuntimeError("Require fresh database without Living World state")
         if query("SELECT COUNT(*) FROM creature_template WHERE entry="+str(a.entry),"world_legion")!="1":
             raise RuntimeError("Fixture creature template missing")
-        migrations=sorted((src/"sql").glob("00[1-6]_*.sql"))
-        if [m.name[:3] for m in migrations]!=[f'{i:03}' for i in range(1,7)]:raise RuntimeError('Missing migration')
+        migrations=sorted((src/"sql").glob("00[1-7]_*.sql"))
+        if [m.name[:3] for m in migrations]!=[f'{i:03}' for i in range(1,8)]:raise RuntimeError('Missing migration')
         for migration in migrations:query(migration.read_text())
         for name in ("event","recovery"):
             run("g++","-std=c++17",str(src/("emit_"+name+"_statements.cpp")),"-o",str(tmp/name))
