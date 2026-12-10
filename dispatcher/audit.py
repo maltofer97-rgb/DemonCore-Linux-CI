@@ -49,12 +49,33 @@ CLASS_EXCERPTS["9b19a73e8ffc02bdf5f77e0c8f75425623ce5459"]=(1294,1344)
 EVIDENCE["D11"]=[["DemonCore-Legion/DemonCore","src/server/game/Globals/QuestData.cpp","e3b70833795f68f556d42cb57f0f30cb6f491be2"]]
 CLASS_EXCERPTS["e3b70833795f68f556d42cb57f0f30cb6f491be2"]=(3314,3372)
 
+
+# Pinned forum-motivated read-only research. D90-D94 are reserved static IDs.
+EVIDENCE["D90"]=[["DemonCore-Legion/DemonCore","src/common/DataStores/DB2FileLoader.h","0088d640750d34eadea6ee7d4ce35dcb783849d5"],["DemonCore-Legion/DemonCore","src/common/DataStores/DB2FileLoader.cpp","00b60edea079323d7e320025a84e6280d4c87202"],["LegionEmulationProject/AshamaneCore","src/common/DataStores/DB2FileLoader.h","e1f8888dbe3984b0666e51f1da787fe3a043aab7"]]
+CLASS_EXCERPTS["0088d640750d34eadea6ee7d4ce35dcb783849d5"]=(29,53)
+CLASS_EXCERPTS["00b60edea079323d7e320025a84e6280d4c87202"]=(1378,1425)
+CLASS_EXCERPTS["e1f8888dbe3984b0666e51f1da787fe3a043aab7"]=(1,65)
+EVIDENCE["D91"]=[["DemonCore-Legion/DemonCore-Playerbots","src/PlayerbotMgr.cpp","776d2d56c7d6f6c1b00fdfc215f1756bebead847"],["psychochaingang/LrdPsychoChains-WOW-HUB","projects/legionbotai/LegionBotAI.cpp","e60bcbe205792679ec28550167f39fc44bcca2f3"],["psychochaingang/LrdPsychoChains-WOW-HUB","LICENSE","7d202de291d1564657aea4c66255fe5c11258291"]]
+CLASS_EXCERPTS["776d2d56c7d6f6c1b00fdfc215f1756bebead847"]=(1,70)
+CLASS_EXCERPTS["e60bcbe205792679ec28550167f39fc44bcca2f3"]=(1,55)
+CLASS_EXCERPTS["7d202de291d1564657aea4c66255fe5c11258291"]=(1,44)
+EVIDENCE["D92"]=[["DemonCore-Legion/DemonCore","src/server/game/Events/GameEventMgr.cpp","9b19a73e8ffc02bdf5f77e0c8f75425623ce5459"],["Titans-Project/LegionCore-Reforged","sql/updates/hotfixes/2026_11_14_05_demon_invasion_map_conditions.sql","575542f798c07081dd550fece2ae947196b52104"],["Titans-Project/LegionCore-Reforged","sql/updates/world/2026_11_14_10_demon_invasion.sql","116c4369be8cfc2eaf93cdd682e2d7b535774af0"]]
+CLASS_EXCERPTS["575542f798c07081dd550fece2ae947196b52104"]=(1,42)
+CLASS_EXCERPTS["116c4369be8cfc2eaf93cdd682e2d7b535774af0"]=(1,35)
+EVIDENCE["D93"]=[["The-Legion-Preservation-Project/LegionCore-7.3.5","README.md","8a6d5740040e303c34f2750fd6dd9ef35a4432cf"],["Titans-Project/LegionCore-Reforged","README.md","7eb4554a1ae1da215301422e69b899d32bb90a85"],["psychochaingang/LrdPsychoChains-WOW-HUB","LICENSE","7d202de291d1564657aea4c66255fe5c11258291"]]
+CLASS_EXCERPTS["8a6d5740040e303c34f2750fd6dd9ef35a4432cf"]=(1,21)
+CLASS_EXCERPTS["7eb4554a1ae1da215301422e69b899d32bb90a85"]=(76,85)
+EVIDENCE["D94"]=[["DemonCore-Legion/DemonCore","src/server/game/Spells/SpellInfo.cpp","376146e30e321493d4e8b2575d41ec248c9492fd"],["Titans-Project/LegionCore-Reforged","src/server/game/Spells/SpellInfo.cpp","5946a2b483712aa224671bb73cf576e26bd08a05"]]
+CLASS_EXCERPTS["376146e30e321493d4e8b2575d41ec248c9492fd"]=(1361,1405)
+CLASS_EXCERPTS["5946a2b483712aa224671bb73cf576e26bd08a05"]=(1361,1405)
+
 # Chronicles: immutable donor review; never execute donor content.
 EVIDENCE["D96"]=[["DemonCore-Legion/DemonCore","src/server/game/Entities/Player/Player.cpp","3d9256ab9d44b58502ca1881fe91f729aa93a311"],["Chronoicle/Chronicles","src/server/game/Entities/Player/Player.cpp","698ca6978a1b468e9cc4c8ea351ba3e2c034f1b4"],["DemonCore-Legion/DemonCore","src/server/game/Globals/ObjectAccessor.cpp","0bd0b4b8afc25023f8739ab0ff64a1974a78a0a0"],["Chronoicle/Chronicles","src/server/game/Globals/ObjectAccessor.cpp","7e0de5f608c3ea9b328c5c1eacf806a7666864c0"]]
 EVIDENCE["D97"]=[["Chronoicle/Chronicles","src/server/game/PartyBot/QuestBot.cpp","6891e28d2db883f9758d776d90e8ff2278e14d09"],["Chronoicle/Chronicles","src/server/game/PartyBot/DungeonBotAI.cpp","dd2a338b562a8d1a1fc519103b9d4dd4a0a5000b"],["Chronoicle/Chronicles","src/server/game/PartyBot/DungeonRun.cpp","ae6b7e7f17d6bb7b6d9be3eb7bab2d65b2cfcd0a"],["DemonCore-Legion/DemonCore-Playerbots","src/PlayerbotMgr.cpp","776d2d56c7d6f6c1b00fdfc215f1756bebead847"],["DemonCore-Legion/DemonCore-Playerbots","src/PlayerbotAI.cpp","6441b4338e7d247ca2b9d03aaf95318c0862715c"]]
 EVIDENCE["D98"]=[["Chronoicle/Chronicles","sql/custom/fix_smartai_on_batch2.sql","c2a97de2dfa6030840e4a85d227374d1cd1a057b"],["Chronoicle/Chronicles","sql/custom/fix_spell_area_quest_end_status.sql","4457623463dedf75c494bcd9b9a8ee31dd54d21f"],["DemonCore-Legion/DemonCore","src/server/game/AI/SmartScripts/SmartScriptMgr.h","44f00d2524224a206f6661ad1f1da19d5308516f"],["DemonCore-Legion/DemonCore","src/server/game/Spells/SpellMgr.cpp","c7cef13f3e0af8443a1742faa071220baa1c81fe"],["Chronoicle/Chronicles","tools/quest_audit.py","711687c003286c5ae729ca04fc86ff4e0b313801"]]
 EVIDENCE["D99"]=[["Chronoicle/Chronicles","LICENSE","f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"],["Chronoicle/Chronicles","COPYING","d159169d1050894d3ea3b98e1c965c4058208fe1"],["DemonCore-Legion/DemonCore","LICENSE","f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"],["Chronoicle/Chronicles","tools/dungeonbot_report.py","537bb45520efc0bfbcd98a1cc724654ebde059d6"]]
 CHRONICLES_SOURCES={"D96":[{"repo":"DemonCore-Legion/DemonCore","path":"src/server/game/Entities/Player/Player.cpp","sha":"3d9256ab9d44b58502ca1881fe91f729aa93a311","ref":"4cf91b4806e285ab14d3053de13282783addf01f","first":5730,"last":5802},{"repo":"Chronoicle/Chronicles","path":"src/server/game/Entities/Player/Player.cpp","sha":"698ca6978a1b468e9cc4c8ea351ba3e2c034f1b4","ref":"8c4cf6f8573acd3c5da98c225827001d04d079c2","first":5798,"last":5870},{"repo":"DemonCore-Legion/DemonCore","path":"src/server/game/Globals/ObjectAccessor.cpp","sha":"0bd0b4b8afc25023f8739ab0ff64a1974a78a0a0","ref":"4cf91b4806e285ab14d3053de13282783addf01f","first":542,"last":555},{"repo":"Chronoicle/Chronicles","path":"src/server/game/Globals/ObjectAccessor.cpp","sha":"7e0de5f608c3ea9b328c5c1eacf806a7666864c0","ref":"8c4cf6f8573acd3c5da98c225827001d04d079c2","first":470,"last":490}],"D97":[{"repo":"Chronoicle/Chronicles","path":"src/server/game/PartyBot/QuestBot.cpp","sha":"6891e28d2db883f9758d776d90e8ff2278e14d09","ref":"8c4cf6f8573acd3c5da98c225827001d04d079c2","first":492,"last":540},{"repo":"Chronoicle/Chronicles","path":"src/server/game/PartyBot/DungeonBotAI.cpp","sha":"dd2a338b562a8d1a1fc519103b9d4dd4a0a5000b","ref":"8c4cf6f8573acd3c5da98c225827001d04d079c2","first":843,"last":895},{"repo":"Chronoicle/Chronicles","path":"src/server/game/PartyBot/DungeonRun.cpp","sha":"ae6b7e7f17d6bb7b6d9be3eb7bab2d65b2cfcd0a","ref":"8c4cf6f8573acd3c5da98c225827001d04d079c2","first":496,"last":540},{"repo":"DemonCore-Legion/DemonCore-Playerbots","path":"src/PlayerbotMgr.cpp","sha":"776d2d56c7d6f6c1b00fdfc215f1756bebead847","ref":"ab4f4b182a27a2720d23e7ae89fae5ede53a9296","first":202,"last":240},{"repo":"DemonCore-Legion/DemonCore-Playerbots","path":"src/PlayerbotAI.cpp","sha":"6441b4338e7d247ca2b9d03aaf95318c0862715c","ref":"ab4f4b182a27a2720d23e7ae89fae5ede53a9296","first":1086,"last":1124}],"D98":[{"repo":"Chronoicle/Chronicles","path":"sql/custom/fix_smartai_on_batch2.sql","sha":"c2a97de2dfa6030840e4a85d227374d1cd1a057b","ref":"8c4cf6f8573acd3c5da98c225827001d04d079c2","first":1,"last":44},{"repo":"Chronoicle/Chronicles","path":"sql/custom/fix_spell_area_quest_end_status.sql","sha":"4457623463dedf75c494bcd9b9a8ee31dd54d21f","ref":"8c4cf6f8573acd3c5da98c225827001d04d079c2","first":1,"last":13},{"repo":"DemonCore-Legion/DemonCore","path":"src/server/game/AI/SmartScripts/SmartScriptMgr.h","sha":"44f00d2524224a206f6661ad1f1da19d5308516f","ref":"4cf91b4806e285ab14d3053de13282783addf01f","first":140,"last":165},{"repo":"DemonCore-Legion/DemonCore","path":"src/server/game/Spells/SpellMgr.cpp","sha":"c7cef13f3e0af8443a1742faa071220baa1c81fe","ref":"4cf91b4806e285ab14d3053de13282783addf01f","first":3342,"last":3380},{"repo":"Chronoicle/Chronicles","path":"tools/quest_audit.py","sha":"711687c003286c5ae729ca04fc86ff4e0b313801","ref":"8c4cf6f8573acd3c5da98c225827001d04d079c2","first":838,"last":875}],"D99":[{"repo":"Chronoicle/Chronicles","path":"LICENSE","sha":"f288702d2fa16d3cdf0035b15a9fcbc552cd88e7","ref":"8c4cf6f8573acd3c5da98c225827001d04d079c2","first":1,"last":35},{"repo":"Chronoicle/Chronicles","path":"COPYING","sha":"d159169d1050894d3ea3b98e1c965c4058208fe1","ref":"8c4cf6f8573acd3c5da98c225827001d04d079c2","first":1,"last":35},{"repo":"DemonCore-Legion/DemonCore","path":"LICENSE","sha":"f288702d2fa16d3cdf0035b15a9fcbc552cd88e7","ref":"4cf91b4806e285ab14d3053de13282783addf01f","first":1,"last":35},{"repo":"Chronoicle/Chronicles","path":"tools/dungeonbot_report.py","sha":"537bb45520efc0bfbcd98a1cc724654ebde059d6","ref":"8c4cf6f8573acd3c5da98c225827001d04d079c2","first":1,"last":50}]}
+
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs): return None
@@ -113,9 +134,11 @@ def select(state,now=None,values=None):
     tasks+= [discovery.task(d) for d in discovered.values()]
     if len({t["id"] for t in tasks})!=len(tasks): raise SystemExit("Duplicate task ID")
     selected=None
+    import public_leads
+    community_priority=public_leads.research_priority(state)
     # One admission per run. Recorded failures are never automatically retried.
     # Least-served weighted role first; class audit wins equal-service ties.
-    for t in sorted(tasks,key=lambda t:(budget.rank(t["agent"],allocation),0 if t["agent"]=="Arcanist" else 1,t["priority"],t["id"])):
+    for t in sorted(tasks,key=lambda t:(budget.rank(t["agent"],allocation),0 if t["agent"]=="Arcanist" else 1,t["priority"],0 if t["id"] in community_priority else 1,t["id"])):
         if not re.fullmatch(r"DC-D[0-9]{2}",t["id"]) or t["agent"] not in ROLES: raise SystemExit("Invalid task")
         entries=discovery.entries(discovered[t["id"]]) if t["id"] in discovered else EVIDENCE.get(t["id"][3:],[])
         batch=hashlib.sha256((("v2-source-repair:" if t["id"]=="DC-D01" else "v2:")+json.dumps(t,sort_keys=True)+json.dumps(entries)).encode()).hexdigest()[:24]
@@ -152,8 +175,6 @@ def main():
         if task!=discovery.task(d) or entries!=discovery.entries(d):raise ValueError("Invalid discovered audit contract")
         dynamic_pins=d["sources"]
     elif task not in json.loads((ROOT/"dispatcher/donor-backlog.json").read_text())["tasks"] or entries!=EVIDENCE.get(task["id"][3:]): raise ValueError("Invalid audit contract")
-    if task["id"][3:] in CHRONICLES_SOURCES:
-        dynamic_pins=CHRONICLES_SOURCES[task["id"][3:]]
     name=task["agent"];model,_=ROLES[name]
     key=os.environ.pop("OPENCODE_API_KEY","")
     if not key: raise SystemExit("Missing credential")
@@ -163,6 +184,8 @@ def main():
         snapshots.append(values)
         return values
     stage="source";result={"id":task["id"],"agent":name,"status":"stopped"}
+    if task["id"][3:] in CHRONICLES_SOURCES:
+        dynamic_pins=CHRONICLES_SOURCES[task["id"][3:]]
     try:
         context=sources(entries,dynamic_pins)
         stage="inference"

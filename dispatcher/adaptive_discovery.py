@@ -135,6 +135,9 @@ def replenish(state,excluded,allocation,static_pending,run,now=None,session=None
     if os.environ.get("OPENCODE_API_KEY"):raise RuntimeError("Discovery must not receive Go credential")
     now=budget.utc(now);run=str(run)
     if not re.fullmatch(r"[1-9][0-9]{0,19}",run):raise ValueError("Invalid run")
+    import public_leads
+    if public_leads.github_pause(state,now):
+        print("Discovery waiting for community monitor GitHub backoff",flush=True);return []
     folder=state/"dispatcher/discovered-research";folder.mkdir(parents=True,exist_ok=True)
     marker=folder/("scan-"+run+".json")
     if marker.exists():return []
