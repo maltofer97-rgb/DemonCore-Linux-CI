@@ -91,3 +91,35 @@ class PublicLeadTests(unittest.TestCase):
             self.assertNotIn("untrusted text",json.dumps(rows))
             with self.assertRaises(ValueError):p.rss_rows("fixture",b'<!DOCTYPE x [<!ENTITY a "bad">]>'+xml,self.now)
             self.assertEqual(p.rss_rows("fixture",xml.replace(b"example.org/t/test",b"other.org/t/test"),self.now),[])
+
+    def test_rss_requires_reviewed_policy_and_robots(self):
+        import urllib.error
+        config={"host":"example.org","url":"https://example.org/latest.rss",
+                "robots_url":"https://example.org/robots.txt","permission_url":"https://example.org/terms",
+                "permission_sha256":p.sha(b"explicit public RSS permission"),"topic_path":r"/t/[^/]+/([0-9]+)"}
+        calls=[]
+        def get(url,headers,limit):
+            calls.append(url)
+            if url.endswith("/terms"):return b"explicit public RSS permission",{}
+            if url.endswith("/robots.txt"):return b"User-agent: *\nDisallow: /latest.rss\n",{}
+            raise AssertionError("Denied feed must not be fetched")
+        with self.assertRaises(PermissionError):p.rss_fetch(config,{},get)
+        self.assertEqual(len(calls),2)
+        calls.clear()
+        with self.assertRaises(PermissionError):p.rss_fetch({**config,"permission_sha256":"a"*64},{},get)
+        self.assertEqual(len(calls),1)
+        def allowed(url,headers,limit):
+            if url.endswith("/terms"):return b"explicit public RSS permission",{}
+            if url.endswith("/robots.txt"):return b"User-agent: *\nAllow: /\n",{}
+            self.assertEqual(headers["If-None-Match"],'"fixture"')
+            raise urllib.error.HTTPError(url,304,"not modified",{},None)
+        self.assertEqual(p.rss_fetch(config,{"etag":'"fixture"'},allowed),(None,{"etag":'"fixture"'}))
+    def test_rss_cooldown_does_not_retry(self):
+        import urllib.error
+        with tempfile.TemporaryDirectory() as d,patch.dict(p.RSS_FEEDS,{"fixture":{}}):
+            state=pathlib.Path(d);found=[]
+            with patch("public_leads.rss_fetch",side_effect=urllib.error.HTTPError("https://example.org",429,"fixture",{"Retry-After":"90000"},None)) as call:
+                result=p.poll_rss(state,self.now,{},found)
+                self.assertEqual(result["fixture"]["next_at"],int(self.now.timestamp())+90000)
+                self.assertEqual(p.poll_rss(state,self.now+dt.timedelta(hours=6),result,found),result)
+                self.assertEqual(call.call_count,1)

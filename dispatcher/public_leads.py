@@ -7,6 +7,9 @@ import pathlib
 import re
 import unicodedata
 import urllib.parse
+import urllib.error
+import urllib.request
+import urllib.robotparser
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 import adaptive_discovery as ad
@@ -138,6 +141,74 @@ def monitor_state(state):
     if m.get("version")!=1 or not NUM.fullmatch(m.get("run","")) or type(m.get("next_at")) is not int or type(m.get("github_pause_until",0)) is not int or type(m.get("failures",0)) is not int or not 0<=m.get("failures",0)<=20:raise ValueError("Monitor state")
     return m
 def github_pause(state,now):return monitor_state(state).get("github_pause_until",0)>int(now.timestamp())
+def rss_fetch(config,previous,request=None):
+    """Registry entries require independently reviewed permission and exact URLs.
+    No automatic registration. Robots failures deny access; no redirects or proxy."""
+    for k in ("url","robots_url","permission_url"):
+        u=urllib.parse.urlsplit(config[k])
+        if u.scheme!="https" or u.netloc!=config["host"] or u.username or u.password or u.fragment:raise ValueError("Invalid RSS endpoint")
+    if urllib.parse.urlsplit(config["robots_url"]).path!="/robots.txt":raise ValueError("Invalid robots endpoint")
+    ua="DemonCore-PublicFeedMonitor/1"
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self,*args,**kwargs):return None
+    def get(url,headers,limit):
+        req=urllib.request.Request(url,headers={"User-Agent":ua,**headers})
+        with urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect()).open(req,timeout=10) as res:
+            data=res.read(limit+1);h=res.headers
+        if len(data)>limit:raise ValueError("Oversized response")
+        return data,h
+    get=request or get
+    # Compare currently published permission text to the independently reviewed
+    # content hash; any change requires re-review, not automatic interpretation.
+    permission,_=get(config["permission_url"],{},512*1024)
+    if sha(permission)!=config["permission_sha256"]:raise PermissionError("Reviewed access policy changed")
+    raw,_=get(config["robots_url"],{},65536)
+    rules=raw.decode("utf-8").splitlines()
+    if not any(re.match(r"^\s*user-agent\s*:",line,re.I) for line in rules):raise PermissionError("Unverified robots policy")
+    rp=urllib.robotparser.RobotFileParser();rp.parse(rules)
+    if not rp.can_fetch(ua,config["url"]):raise PermissionError("Feed excluded by robots")
+    headers={"Accept":"application/rss+xml, application/atom+xml, application/xml, text/xml"}
+    for k,h in (("etag","If-None-Match"),("last_modified","If-Modified-Since")):
+        v=previous.get(k)
+        if isinstance(v,str) and 0<len(v)<=256 and all(32<=ord(c)<=126 for c in v):headers[h]=v
+    try:body,h=get(config["url"],headers,512*1024)
+    except urllib.error.HTTPError as e:
+        if e.code==304:return None,{k:previous[k] for k in ("etag","last_modified") if k in previous}
+        raise
+    ct=h.get("Content-Type","").split(";",1)[0].strip().lower()
+    if ct not in ("application/rss+xml","application/atom+xml","application/xml","text/xml"):raise ValueError("Not a public XML feed")
+    def clean(name):
+        v=h.get(name,"")
+        return v if isinstance(v,str) and len(v)<=256 and all(32<=ord(c)<=126 for c in v) else ""
+    return body,{"etag":clean("ETag"),"last_modified":clean("Last-Modified")}
+
+def retry_after(exc,now):
+    v=(exc.headers or {}).get("Retry-After","")
+    try:
+        if re.fullmatch(r"[0-9]{1,10}",str(v)):return int(now.timestamp())+int(v)
+        return int(parsedate_to_datetime(v).timestamp())
+    except (ValueError,TypeError,OverflowError):return 0
+
+def poll_rss(state,now,previous,found):
+    # At most one reviewed feed each cycle; current registry is empty.
+    start=int(now.timestamp());result=dict(previous)
+    for name in sorted(RSS_FEEDS):
+        prior=result.get(name,{})
+        if prior.get("next_at",0)>start:continue
+        try:
+            raw,meta=rss_fetch(RSS_FEEDS[name],prior)
+            if raw is not None:found.extend(rss_rows(name,raw,now))
+            result[name]={**meta,"next_at":start+INTERVAL,"status":"ok"}
+        except urllib.error.HTTPError as e:
+            # Authorization failure stops until a reviewed configuration changes.
+            delay=max(start+INTERVAL,retry_after(e,now))
+            if e.code in (401,403):delay=max(delay,start+86400)
+            result[name]={"next_at":delay,"status":"http_"+str(e.code)}
+        except (OSError,ValueError,TypeError,KeyError,ET.ParseError) as e:
+            result[name]={"next_at":start+86400,"status":type(e).__name__}
+        break
+    return result
+
 def poll(state,run,now=None,session=None):
     if os.environ.get("OPENCODE_API_KEY"):raise RuntimeError("No Go credential permitted")
     now=now or dt.datetime.now(UTC);run=str(run)
@@ -165,8 +236,11 @@ def poll(state,run,now=None,session=None):
             pause=e.until;failures=min(20,old.get("failures",0)+1)
     except (OSError,ValueError,TypeError,KeyError,IndexError) as e:
         reason=type(e).__name__
+    # No alternate requests after an API refusal or limit.
+    rss=old.get("rss",{})
+    if reason=="complete" and RSS_FEEDS:rss=poll_rss(state,now,rss,found)
     added=save(state,rows,found)
-    m={"version":1,"run":run,"observed_at":iso(now),"next_at":next_at,"github_pause_until":pause,"status":reason,"failures":failures,"added":len(added),"total":len(rows),"api_meters":s.meters}
+    m={"version":1,"run":run,"observed_at":iso(now),"next_at":next_at,"github_pause_until":pause,"status":reason,"failures":failures,"added":len(added),"total":len(rows),"api_meters":s.meters,"rss":rss}
     tmp=p/"monitor.tmp";tmp.write_text(json.dumps(m,sort_keys=True)+"\n");tmp.replace(p/"monitor.json")
     print("Community monitor:",reason,"new",len(added),"total",len(rows),flush=True)
     return added
