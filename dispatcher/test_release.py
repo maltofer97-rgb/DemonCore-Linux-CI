@@ -52,7 +52,7 @@ class ReleaseTests(unittest.TestCase):
             p=state/"dispatcher/results"/batch;p.mkdir(parents=True)
             raw=b"Original evidence"
             report=p/"DC-D10.md";report.write_bytes(raw)
-            m={"batch":batch,"core":audit.CORE,"bots":audit.BOTS,"complete":True,"results":[{"id":"DC-D10","status":"review_required","report_sha256":hashlib.sha256(raw).hexdigest()}]}
+            m={"batch":batch,"core":audit.CORE,"bots":audit.BOTS,"complete":True,"results":[{"id":"DC-D10","status":"review_required","billing_source":"go-plus","cost":0,"source_context_sha256":"b"*64,"report_sha256":hashlib.sha256(raw).hexdigest()}]}
             (p/"manifest.json").write_text(json.dumps(m))
             self.assertIsNotNone(triage.report_evidence(state,"DC-D10"))
             report.write_bytes(b"Changed")
@@ -63,3 +63,16 @@ class ReleaseTests(unittest.TestCase):
             self.assertIsNone(triage.report_evidence(state,"DC-D10"))
 
 if __name__=="__main__":unittest.main()
+
+    def test_unverified_or_paid_report_never_admitted(self):
+        import hashlib
+        raw=b"fixture"
+        row={"status":"review_required","billing_source":"go-plus","cost":0,
+             "report_sha256":hashlib.sha256(raw).hexdigest(),"source_context_sha256":"b"*64}
+        self.assertTrue(triage.verified_report(row,raw))
+        for key in ("billing_source","cost","report_sha256","source_context_sha256"):
+            self.assertFalse(triage.verified_report({k:v for k,v in row.items() if k!=key},raw))
+        for cost in (False,0.01,None,"0"):
+            self.assertFalse(triage.verified_report({**row,"cost":cost},raw))
+        self.assertFalse(triage.verified_report({**row,"billing_source":"balance"},raw))
+        self.assertFalse(triage.verified_report(row,b"modified"))

@@ -1,3 +1,4 @@
+import hashlib
 import datetime as dt
 import json
 import pathlib
@@ -76,7 +77,7 @@ class DynamicTests(unittest.TestCase):
         out=self.state/"artifact";out.mkdir()
         batch="a"*24
         source=self.state/"dispatcher/results"/batch;source.mkdir(parents=True)
-        (source/"manifest.json").write_text(json.dumps({"batch":batch,"complete":True,"core":"4cf91b4806e285ab14d3053de13282783addf01f","bots":"ab4f4b182a27a2720d23e7ae89fae5ede53a9296","results":[{"id":"DC-D10","status":"review_required"}]}))
+        (source/"manifest.json").write_text(json.dumps({"batch":batch,"complete":True,"core":"4cf91b4806e285ab14d3053de13282783addf01f","bots":"ab4f4b182a27a2720d23e7ae89fae5ede53a9296","results":[{"id":"DC-D10","status":"review_required","billing_source":"go-plus","cost":0,"source_context_sha256":"b"*64,"report_sha256":hashlib.sha256(b"Original event recovery evidence").hexdigest()}]}))
         (source/"DC-D10.md").write_text("Original event recovery evidence")
         (out/"evidence.sha256").write_text(triage.report_evidence(self.state,"DC-D10")[1])
         answer=json.dumps({"decision":"APPROVE","contract":"A012","reason":"Reviewed event recovery evidence"})

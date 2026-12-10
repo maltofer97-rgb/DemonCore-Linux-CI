@@ -61,6 +61,16 @@ def reserve(state, rows, run, now=None):
         return tid
     return ""
 
+def verified_report(row,raw):
+    """Only cryptographically bound, zero-cost research may admit development."""
+    return (row.get("status")=="review_required"
+            and row.get("billing_source")=="go-plus"
+            and type(row.get("cost")) in (int,float) and row["cost"]==0
+            and isinstance(row.get("report_sha256"),str)
+            and hashlib.sha256(raw).hexdigest()==row["report_sha256"]
+            and isinstance(row.get("source_context_sha256"),str)
+            and re.fullmatch(r"[0-9a-f]{64}",row["source_context_sha256"]) is not None)
+
 def report_evidence(state, rid):
     """Return a deterministic, intact, bounded report and its provenance fingerprint."""
     for p in sorted((state/"dispatcher/results").glob("*/manifest.json")):
@@ -73,7 +83,7 @@ def report_evidence(state, rid):
             report=p.with_name(rid+".md")
             if not report.is_file() or report.is_symlink() or not 0<report.stat().st_size<=100000: continue
             raw=report.read_bytes(); digest=hashlib.sha256(raw).hexdigest()
-            if "report_sha256" in row and row["report_sha256"]!=digest: continue
+            if not verified_report(row,raw): continue
             fingerprint=hashlib.sha256(p.read_bytes()+b"\\0"+raw).hexdigest()
             return raw.decode("utf-8")[:8000],fingerprint
     return None
