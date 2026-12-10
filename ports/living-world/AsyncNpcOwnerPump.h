@@ -67,6 +67,22 @@ public:
         case Step::SelectSpawn:
             if(drainRequested_.load()){step_=Step::BeginDrain;break;}
             readSpawn();break;
+        case Step::Probe: {
+            auto c=coordinator();
+            if(!c){fail();break;}
+            if(drainRequested_.load()){c->mailbox().cancelProbe();step_=Step::BeginDrain;break;}
+            cmd_.deadline=Clock::now()+std::chrono::seconds(4);
+            if(!c->mailbox().requestProbe(cmd_)){fail();break;}
+            step_=Step::WaitProbe;break;
+        }
+        case Step::WaitProbe: {
+            auto c=coordinator();
+            if(!c){fail();break;}
+            if(drainRequested_.load()){c->mailbox().cancelProbe();step_=Step::BeginDrain;break;}
+            auto ready=c->mailbox().pollProbe(cmd_.npc);
+            if(ready){if(*ready)step_=Step::Claim;else pollLater();}
+            break;
+        }
         case Step::Claim:
             if(drainRequested_.load()){step_=Step::BeginDrain;break;}
             write(claimOwnedNpc(cmd_.npc,token_),Step::CheckClaim);break;
@@ -102,7 +118,7 @@ public:
 private:
     using Clock=std::chrono::steady_clock;
     enum class Step {Off,ReadOwner,Acquire,CheckAcquire,Poll,SelectRemoval,SelectSpawn,
-        Claim,CheckClaim,RequestRemove,CheckRemove,Dispatch,WaitReceipt,Bind,CheckBind,
+        Probe,WaitProbe,Claim,CheckClaim,RequestRemove,CheckRemove,Dispatch,WaitReceipt,Bind,CheckBind,
         Ack,CheckAck,BeginDrain,CheckDrain,Release,CheckRelease,RecordDeath,CheckDeath,Released,Failed};
     static std::uint64_t randomToken(){
         std::random_device rd;
@@ -183,12 +199,12 @@ private:
         });
     }
     void readSpawn(){
-        read(selectSpawn(epoch_,token_),[this](QueryResult r){
+        read(selectSpawn(epoch_,token_,spawnCursor_),[this](QueryResult r){
             if(!one(r,12)){fail();return;}
             auto f=r->Fetch();
             if(f[0].IsNull()){
                 for(unsigned i=1;i<12;++i)if(!f[i].IsNull()){fail();return;}
-                pollLater();return;
+                spawnCursor_=0;pollLater();return;
             }
             if(!nonNull(f,12)){fail();return;}
             std::uint64_t attempt=0;
@@ -198,7 +214,7 @@ private:
             if(!n.valid()||!std::isfinite(x)||!std::isfinite(y)||!std::isfinite(z)||!std::isfinite(o)||
                 std::abs(x)>17000||std::abs(y)>17000||z< -2000||z>10000||o<0||o>=6.283186){fail();return;}
             cmd_={n,{},MapNpcOp::Spawn,float(x),float(y),float(z),float(o),{}};
-            step_=Step::Claim;
+            spawnCursor_=n.id;step_=Step::Probe;
         });
     }
     const char* disposition()const{return cmd_.op==MapNpcOp::Drain?"drain":"retire";}
@@ -231,7 +247,7 @@ private:
     Coordinator native_;
     Step step_=Step::Off;
     bool draining_=false;
-    std::uint64_t epoch_=0,token_=0;
+    std::uint64_t epoch_=0,token_=0,spawnCursor_=0;
     MapNpcCommand cmd_{};
     NpcDeathNotice death_{};
     Step resume_=Step::Poll;
