@@ -11,16 +11,17 @@ public:
     explicit NativeMapNpcCoordinator(std::uint64_t epoch):epoch_(epoch),queue_(epoch){}
     MapNpcCoordinator& mailbox(){return queue_;}
     void onMapTick(Map& map) {
-        if(!map.IsLivingWorldUpdateThread()||map.GetInstanceId()||map.Instanceable()||map.CanCreatedZone())return;
+        if(!map.IsLivingWorldUpdateThread()||map.Instanceable()||!validWorldRoute(map.GetId(),map.GetInstanceId()))return;
+        if(map.CanCreatedZone()&&!dynamic_cast<ZoneMap*>(&map))return;
         auto cmd=queue_.take(map.GetId(),map.GetInstanceId(),true);
         if(!cmd)return;
         std::shared_ptr<LegionNpcAdapter> adapter;
         {
             std::lock_guard<std::mutex> g(registryLock_);
-            auto it=adapters_.find(map.GetId());
+            auto it=adapters_.find(std::make_pair(map.GetId(),map.GetInstanceId()));
             if(it==adapters_.end()) {
                 if(adapters_.size()>=64){queue_.stop();return;}
-                it=adapters_.emplace(map.GetId(),Entry{&map,std::make_shared<LegionNpcAdapter>(map,epoch_)}).first;
+                it=adapters_.emplace(std::make_pair(map.GetId(),map.GetInstanceId()),Entry{&map,std::make_shared<LegionNpcAdapter>(map,epoch_)}).first;
             }
             // Never reuse an adapter for a replacement map; fail closed instead.
             if(it->second.map!=&map){queue_.stop();return;}
@@ -54,7 +55,7 @@ public:
     }
     void onMapDestroyed(Map& map) {
         std::lock_guard<std::mutex> g(registryLock_);
-        auto it=adapters_.find(map.GetId());
+        auto it=adapters_.find(std::make_pair(map.GetId(),map.GetInstanceId()));
         if(it!=adapters_.end()&&it->second.map==&map){queue_.stop();adapters_.erase(it);}
     }
 private:
@@ -62,6 +63,6 @@ private:
     std::uint64_t epoch_;
     MapNpcCoordinator queue_;
     std::mutex registryLock_;
-    std::map<std::uint32_t,Entry> adapters_;
+    std::map<std::pair<std::uint32_t,std::uint32_t>,Entry> adapters_;
 };
 }
