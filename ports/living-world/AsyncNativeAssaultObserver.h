@@ -4,6 +4,7 @@
 #include "Log.h"
 #include "NativeAssaultObservation.h"
 #include <chrono>
+#include <algorithm>
 #include <optional>
 namespace demoncore::living {
 // World-thread only. Polling telemetry is not a schedule. No write API,
@@ -11,10 +12,22 @@ namespace demoncore::living {
 class AsyncNativeAssaultObserver {
 public:
     void start(bool enabled){stop();enabled_=enabled;}
-    void stop(){enabled_=false;query_.reset();state_.reset();next_={};}
+    void stop(){enabled_=false;query_.reset();state_.reset();next_={};lastStart_={};nextHintLog_={};questHints_=0;eventHints_=0;discard_=false;}
+    void hint(std::uint32_t quests,std::uint64_t events){
+        if(!enabled_)return;
+        questHints_|=quests;eventHints_|=events;
+        if(!quests)return;
+        if(query_)discard_=true;
+        const auto earliest=std::max(Clock::now()+std::chrono::seconds(2),lastStart_+std::chrono::seconds(5));
+        if(next_>earliest)next_=earliest;
+    }
     void update(std::uint64_t now){
         if(!enabled_)return;
         now_=now;
+        if((questHints_||eventHints_)&&Clock::now()>=nextHintLog_){
+            TC_LOG_INFO("server.worldserver","Living World native lifecycle hints: questMask=%u eventMask=%llu (not completion or commit)",questHints_,static_cast<unsigned long long>(eventHints_));
+            questHints_=0;eventHints_=0;nextHintLog_=Clock::now()+std::chrono::seconds(5);
+        }
         if(query_){
             if(Clock::now()>=deadline_){
                 // No retry after a stuck callback; do not retain stale state.
@@ -24,10 +37,12 @@ public:
             return;
         }
         if(Clock::now()<next_)return;
-        next_=Clock::now()+std::chrono::seconds(30);
+        lastStart_=Clock::now();discard_=false;
+        next_=lastStart_+std::chrono::seconds(30);
         deadline_=Clock::now()+std::chrono::seconds(10);
         query_.emplace(CharacterDatabase.AsyncQuery(NativeAssaultSelect).WithCallback(
             [this](QueryResult result){
+                if(discard_)return; // newer native mutation arrived; never label stale snapshot as fresh
                 if(!result||result->GetFieldCount()!=7||result->GetRowCount()==0||result->GetRowCount()>4){
                     publish({});return;
                 }
@@ -65,7 +80,10 @@ private:
     bool enabled_=false;
     std::uint64_t now_=0;
     NativeAssaultObservation state_;
-    Clock::time_point next_{},deadline_{};
+    Clock::time_point next_{},deadline_{},lastStart_{},nextHintLog_{};
+    std::uint32_t questHints_=0;
+    std::uint64_t eventHints_=0;
+    bool discard_=false;
     std::optional<QueryCallback> query_;
 };
 }
