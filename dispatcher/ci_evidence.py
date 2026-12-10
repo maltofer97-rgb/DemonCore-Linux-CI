@@ -7,6 +7,7 @@ import re
 import resource
 import subprocess
 import tempfile
+import artifact_evidence
 
 MAX_LOG=2*1024*1024
 MAX_JOBS=4
@@ -47,6 +48,12 @@ def summarize(raw):
     return found
 
 def validate(data,evidence):
+    if isinstance(data,dict) and data.get("version")==3:
+        if evidence.get("version")!=3 or data.get("workflow")!="DemonCore autonomous audit dispatcher" or "artifact" not in data:raise ValueError("Invalid artifact CI evidence")
+        artifact_evidence.validate(data["artifact"])
+        validate({**{k:v for k,v in data.items() if k!="artifact"},"version":2},{**evidence,"version":2})
+        return data
+    if evidence.get("version")==3:raise ValueError("Missing artifact evidence")
     if not isinstance(data,dict) or set(data)!={"version","run","sha","workflow","branch","attempt","jobs"}:
         raise ValueError("Invalid CI evidence")
     if data["version"]!=2 or data["run"]!=evidence["run"] or data["sha"]!=evidence["sha"]:
@@ -109,7 +116,7 @@ def read_json(path,evidence):
     if not path.is_file() or path.is_symlink() or not 0<path.stat().st_size<=18000:raise ValueError("Missing CI evidence")
     return validate(json.loads(path.read_text()),evidence)
 
-def gh_collector(repo,evidence):
+def gh_collector(repo,evidence,state=None):
     if os.environ.get("OPENCODE_API_KEY"):raise RuntimeError("Collect without Go credential")
     def capture(args):
         with tempfile.TemporaryFile() as f:
@@ -118,5 +125,13 @@ def gh_collector(repo,evidence):
             f.seek(0);raw=f.read(MAX_LOG)
             if len(raw)>=MAX_LOG:raise ValueError("Output bound reached")
             return raw
-    return collect(repo,evidence,lambda path:json.loads(capture(["api","repos/"+repo+"/"+path])),
-                   lambda jid:capture(["run","view","--repo",repo,"--job",jid,"--log"]))
+    def api(path):return json.loads(capture(["api","repos/"+repo+"/"+path]))
+    data=collect(repo,{**evidence,"version":2},api,lambda jid:capture(["run","view","--repo",repo,"--job",jid,"--log"]))
+    if evidence.get("version")==3:
+        if state is None:raise ValueError("Missing dispatcher state")
+        run=evidence["run"]
+        meta=api("actions/runs/"+run)
+        if meta.get("run_attempt")!=1 or meta.get("workflow_id")!=447409641:raise ValueError("Untrusted artifact producer")
+        data["artifact"]=artifact_evidence.verify(state,run,evidence["sha"],api("actions/runs/"+run+"/artifacts")["artifacts"],lambda ident:capture(["api","repos/"+repo+"/actions/artifacts/"+ident+"/zip"]),meta["repository"]["id"])
+        data["version"]=3
+    return validate(data,evidence)
