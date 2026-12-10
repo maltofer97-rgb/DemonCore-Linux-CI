@@ -1,1 +1,1 @@
-{"id": "94b7fc3eb01e4517b0f2a263c34bd91e", "kind": "audit", "day": "2026-12-10", "state": "consumed", "signal_sha": "3a0855fccae16764d77f4e0d1f7871db26ee5e7b", "created_at": "2026-12-10T15:32:14Z"}
+{"id": "94b7fc3eb01e4517b0f2a263c34bd91e", "kind": "audit", "day": "2026-12-10", "state": "claimed", "signal_sha": "3a0855fccae16764d77f4e0d1f7871db26ee5e7b", "created_at": "2026-12-10T15:32:14Z", "run": "48581788330"}
