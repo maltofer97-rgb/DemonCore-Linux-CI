@@ -39,7 +39,22 @@ else:raise AssertionError("Database not ready after restart")
 race("reserve",6,200,1,1,1,100,0)
 eq("SELECT npc_id FROM lw_invasion_npc;",npc)
 snapshot=run([os.environ["RECOVERY_EMITTER"],"snapshot"])
-assert query(snapshot).split("\t")==["6","200","1","1","2","1",npc,"1","100","0","present","1"]
+assert query(snapshot).split("\t")==["6","200","1","1","2","1",npc,"1","100","0","present","1","NULL"]
+native("claim",6,200,1,2,npc,999)
+eq("SELECT attempt_id IS NULL FROM lw_invasion_npc;",1)
+with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+    list(pool.map(lambda token:native("claim",6,200,1,1,npc,token),range(1000,1006)))
+token=query("SELECT attempt_id FROM lw_invasion_npc;")
+assert int(token) in range(1000,1006)
+run(["docker","restart",container])
+for _ in range(45):
+    p=subprocess.run(["docker","exec",container,"healthcheck.sh","--connect","--innodb_initialized"],capture_output=True,timeout=10)
+    if p.returncode==0:break
+    time.sleep(1)
+else:raise AssertionError("Database not ready after claim")
+race("claim",6,200,1,1,npc,9000)
+eq("SELECT attempt_id FROM lw_invasion_npc;",token)
+assert query(snapshot).split("\\t")[-1]==token
 native("retire",6,200,1,2,npc)
 eq("SELECT desired FROM lw_invasion_npc;","present")
 race("retire",6,200,1,1,npc)
@@ -54,5 +69,5 @@ race("reserve",6,200,2,2,1,100,0)
 eq("SELECT COUNT(*) FROM lw_invasion_npc;",2)
 new=query("SELECT npc_id FROM lw_invasion_npc WHERE stage=2;")
 assert new!=npc
-assert query(snapshot).split("\t")==["6","200","2","2","2","2",new,"1","100","0","present","2"]
+assert query(snapshot).split("\t")==["6","200","2","2","2","2",new,"1","100","0","present","2","NULL"]
 print("PASS persistent logical NPC identity, retirement, stale revision, concurrent reserve, DB restart")
