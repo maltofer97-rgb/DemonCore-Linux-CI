@@ -24,7 +24,9 @@ def dynamic_tasks(items, attempts, completed=(), ci_version=2):
                 continue
             kind, priority = "ci", 0
             evidence = {"run": key[3:], "sha": sha}
-            if ci_version==2:evidence["version"]=2
+            version=item.get("ci_version",ci_version)
+            if version not in (1,2,3):continue
+            if version in (2,3):evidence["version"]=version
         elif re.fullmatch(r"report:DC-D[0-9]{2}", key):
             kind, priority = "report", 1
             evidence = {"report": key[7:]}
@@ -166,7 +168,7 @@ def reservation(state, tid, run):
     elif kind=="report": item={"key":"report:"+e["report"]}
     elif kind=="sentinel_reject": item={"key":"reject:"+e["task"]}
     else: raise ValueError("Invalid kind")
-    ci_version=1 if kind=="ci" and "version" not in e else 2
+    ci_version=e.get("version",1) if kind=="ci" else 2
     if dynamic_tasks([item],{},ci_version=ci_version)!=[task]:
         raise ValueError("Invalid task contract")
     return p,a
@@ -179,9 +181,9 @@ def execute(state, tid, run, out, ci_context=None):
     if task["kind"]=="report" and not evidence: raise ValueError("Missing intact research")
     from planner import catalog
     allowed=eligible_contracts(task,catalog())
-    if task["kind"]=="ci" and task["evidence"].get("version")==2:
+    if task["kind"]=="ci" and task["evidence"].get("version") in (2,3):
         ci_evidence.validate(ci_context,task["evidence"])
-        if not any(j["diagnostics"] for j in ci_context["jobs"]):raise ValueError("No useful CI log diagnostics; skip inference")
+        if not any(j["diagnostics"] for j in ci_context["jobs"]) and "artifact" not in ci_context:raise ValueError("No useful CI log diagnostics; skip inference")
     answer=model(MODELS["Sentinel"],prompt(state,task,ci_context),structured=True) if allowed else model(MODELS["Sentinel"],prompt(state,task,ci_context))
     if allowed:
         answer=json.dumps(parse_decision(answer,allowed),ensure_ascii=True,sort_keys=True,separators=(",",":"))
@@ -202,7 +204,7 @@ def record(state, tid, run, out, success):
         from planner import catalog
         contract=decision(answer,a["task"],catalog())
         a["report_sha256"]=hashlib.sha256(raw).hexdigest()
-        if a["task"]["kind"]=="ci" and a["task"]["evidence"].get("version")==2:
+        if a["task"]["kind"]=="ci" and a["task"]["evidence"].get("version") in (2,3):
             evidence_file=out/"ci-evidence.json"
             ci_evidence.read_json(evidence_file,a["task"]["evidence"])
             evidence_raw=evidence_file.read_bytes()
@@ -235,10 +237,10 @@ if __name__=="__main__":
           os.environ["GITHUB_RUN_ID"],pathlib.Path(os.environ["TRIAGE_OUT"]))
     if sys.argv[1] in ("collect","execute"):
         _,a=reservation(*args[:3]);task=a["task"];ci_path=pathlib.Path(os.environ["CI_CONTEXT"])
-        needs_ci=task["kind"]=="ci" and task["evidence"].get("version")==2
+        needs_ci=task["kind"]=="ci" and task["evidence"].get("version") in (2,3)
         if sys.argv[1]=="collect":
             if needs_ci:
-                data=ci_evidence.gh_collector(os.environ["GITHUB_REPOSITORY"],task["evidence"])
+                data=ci_evidence.gh_collector(os.environ["GITHUB_REPOSITORY"],task["evidence"],args[0])
                 ci_path.write_text(json.dumps(data,sort_keys=True)+"\n")
                 print("Collected filtered CI evidence",flush=True)
         else:execute(*args,ci_context=ci_evidence.read_json(ci_path,task["evidence"]) if needs_ci else None)

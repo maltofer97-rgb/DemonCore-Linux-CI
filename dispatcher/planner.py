@@ -58,7 +58,9 @@ def plan(reports,attempts,published,ci,approved=()):
     known={"DemonCore autonomous development","DemonCore autonomous audit dispatcher","Legion Living World integration build","Living World SQL transaction tests","Living World portable component tests"}
     for r in ci:
         if r.get("workflowName") in known and r.get("headBranch") in ("main","integration/living-world-signals") and r.get("status")=="completed" and r.get("conclusion")=="failure":
-            triage.append({"key":"ci:"+str(r["databaseId"]),"priority":0,"reason":"inspect failed trusted CI; no automatic infrastructure patch","sha":r["headSha"]})
+            item={"key":"ci:"+str(r["databaseId"]),"priority":0,"reason":"inspect failed trusted CI; no automatic infrastructure patch","sha":r["headSha"]}
+            if r["workflowName"]=="DemonCore autonomous audit dispatcher":item["ci_version"]=3
+            triage.append(item)
     # Unmapped completed audit findings become explicit research backlog, not arbitrary executable tests.
     mapped={s for t in cat.values() for s in t.get("reports",[])}
     gated={s for t in cat.values() if t.get("admission")=="sentinel" and t["id"] not in approved for s in t.get("reports",[])}

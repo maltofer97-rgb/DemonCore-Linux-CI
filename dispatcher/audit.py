@@ -1,5 +1,6 @@
 """Bounded, read-only DemonCore audit dispatcher. No model-generated code is executed."""
 import hashlib
+import datetime as dt
 import json
 import math
 import os
@@ -30,6 +31,21 @@ EVIDENCE["D16"]=[["DemonCore-Legion/DemonCore","src/server/scripts/Spells/spell_
 EVIDENCE["D17"]=[["DemonCore-Legion/DemonCore","src/server/scripts/Spells/spell_priest.cpp","25ed2cef9ee0f3087754c3e171b6a858006098d4"],["DemonCore-Legion/DemonCore","src/server/scripts/Spells/spell_rogue.cpp","7ddb6fa85481beea6f1cf867a0d90e02d61db20d"],["DemonCore-Legion/DemonCore","src/server/scripts/Spells/spell_warlock.cpp","1848cc542064453af45198efc762b0debfda01fd"]]
 EVIDENCE["D18"]=[["DemonCore-Legion/DemonCore","src/server/scripts/Spells/spell_dk.cpp","aedf2dbb3fbbb7f85bc892c4111aace7bb7dc888"],["DemonCore-Legion/DemonCore","src/server/scripts/Spells/spell_shaman.cpp","354cd3636d5076608767f9b546791e22ad13e284"]]
 CLASS_EXCERPTS.update({"aedf2dbb3fbbb7f85bc892c4111aace7bb7dc888":[340,381],"354cd3636d5076608767f9b546791e22ad13e284":[77,126],"e203708a756984d8ebb4e2942bf8bb2279e32e13":[138,168],"3791606a167191f7af69b84f6f54ffe85e71851e":[64,136],"80ed88067b67de0d3616b6eb468d7a305ce3a296":[126,202],"f9e492684413c63ba69523a0319d4a6dfa2e628f":[187,219],"25ed2cef9ee0f3087754c3e171b6a858006098d4":[30,97],"7ddb6fa85481beea6f1cf867a0d90e02d61db20d":[148,209],"1848cc542064453af45198efc762b0debfda01fd":[52,110]})
+
+
+# New native-source scopes; legacy reports and ambiguous inference reservations remain immutable.
+EVIDENCE["D01"]=[["DemonCore-Legion/DemonCore","src/server/game/World/World.cpp","61c1efc5f922f9deed17016c6a1ff4464e9291d3"]]
+CLASS_EXCERPTS["61c1efc5f922f9deed17016c6a1ff4464e9291d3"]=(3208,3234)
+EVIDENCE["D03"]=[["DemonCore-Legion/DemonCore","src/server/game/Entities/Creature/Creature.cpp","1c32d4e2441830041dc21e0f1cf337de080a157f"]]
+CLASS_EXCERPTS["1c32d4e2441830041dc21e0f1cf337de080a157f"]=(506,563)
+EVIDENCE["D05"]=[["DemonCore-Legion/DemonCore","src/server/game/Globals/ObjectAccessor.cpp","0bd0b4b8afc25023f8739ab0ff64a1974a78a0a0"]]
+CLASS_EXCERPTS["0bd0b4b8afc25023f8739ab0ff64a1974a78a0a0"]=(217,244)
+EVIDENCE["D09"]=[["DemonCore-Legion/DemonCore","src/server/game/Handlers/AuctionHouseHandler.cpp","947daac3e9f0de77b37252407d58f4a73ab92547"]]
+CLASS_EXCERPTS["947daac3e9f0de77b37252407d58f4a73ab92547"]=(379,475)
+EVIDENCE["D10"]=[["DemonCore-Legion/DemonCore","src/server/game/Events/GameEventMgr.cpp","9b19a73e8ffc02bdf5f77e0c8f75425623ce5459"]]
+CLASS_EXCERPTS["9b19a73e8ffc02bdf5f77e0c8f75425623ce5459"]=(1294,1344)
+EVIDENCE["D11"]=[["DemonCore-Legion/DemonCore","src/server/game/Globals/QuestData.cpp","e3b70833795f68f556d42cb57f0f30cb6f491be2"]]
+CLASS_EXCERPTS["e3b70833795f68f556d42cb57f0f30cb6f491be2"]=(3314,3372)
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs): return None
@@ -74,12 +90,17 @@ def sources(entries):
         parts.append(f"{repo}/{path} blob {sha}\n"+"\n".join(f"{i+first}: {s[:300]}" for i,s in enumerate(lines[first-1:last])))
     return "\n\n".join(parts)[:12000]
 
-def select(state):
+def select(state,now=None):
+    day=(now or dt.datetime.now(dt.timezone.utc)).date().isoformat()
+    attempts=[json.loads(p.read_text()) for p in (state/"dispatcher/audit-attempts").glob("*.json") if re.fullmatch(r"[0-9a-f]{24}",p.stem)]
+    class_used=any(a.get("task",{}).get("agent")=="Arcanist" and a.get("day")==day for a in attempts)
     tasks=json.loads((ROOT/"dispatcher/donor-backlog.json").read_text())["tasks"]
     if len({t["id"] for t in tasks})!=len(tasks): raise SystemExit("Duplicate task ID")
     selected=None
     # One admission per run. Recorded failures are never automatically retried.
-    for t in sorted(tasks,key=lambda t:(t["priority"],t["id"])):
+    # One Arcanist reservation per UTC day; prioritize class audit without starving donors.
+    for t in sorted(tasks,key=lambda t:(0 if t["agent"]=="Arcanist" else 1,t["priority"],t["id"])):
+        if t["agent"]=="Arcanist" and class_used:continue
         if not re.fullmatch(r"DC-D[0-9]{2}",t["id"]) or t["agent"] not in ROLES: raise SystemExit("Invalid task")
         entries=EVIDENCE.get(t["id"][3:],[])
         batch=hashlib.sha256((("v2-source-repair:" if t["id"]=="DC-D01" else "v2:")+json.dumps(t,sort_keys=True)+json.dumps(entries)).encode()).hexdigest()[:24]
@@ -97,7 +118,7 @@ def reserve():
         task,entries,batch=selected
         p=state/"dispatcher/audit-attempts";p.mkdir(parents=True,exist_ok=True)
         with (p/(batch+".json")).open("x") as f:
-            json.dump({"batch":batch,"run":os.environ["GITHUB_RUN_ID"],"task":task,"entries":entries},f)
+            json.dump({"batch":batch,"run":os.environ["GITHUB_RUN_ID"],"day":dt.datetime.now(dt.timezone.utc).date().isoformat(),"task":task,"entries":entries},f)
     with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("batch="+batch+"\n")
 
 def main():

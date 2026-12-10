@@ -160,5 +160,41 @@
     "path": "src/server/scripts/Spells/spell_warlock.cpp",
     "sha": "1848cc542064453af45198efc762b0debfda01fd",
     "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/game/World/World.cpp",
+    "sha": "61c1efc5f922f9deed17016c6a1ff4464e9291d3",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/game/Entities/Creature/Creature.cpp",
+    "sha": "1c32d4e2441830041dc21e0f1cf337de080a157f",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/game/Globals/ObjectAccessor.cpp",
+    "sha": "0bd0b4b8afc25023f8739ab0ff64a1974a78a0a0",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/game/Handlers/AuctionHouseHandler.cpp",
+    "sha": "947daac3e9f0de77b37252407d58f4a73ab92547",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/game/Events/GameEventMgr.cpp",
+    "sha": "9b19a73e8ffc02bdf5f77e0c8f75425623ce5459",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/game/Globals/QuestData.cpp",
+    "sha": "e3b70833795f68f556d42cb57f0f30cb6f491be2",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
   }
 ]
