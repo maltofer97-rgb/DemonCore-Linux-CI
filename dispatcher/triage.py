@@ -187,8 +187,6 @@ def record(state, tid, run, out, success):
         answer=raw.decode("utf-8")
         from planner import catalog
         contract=decision(answer,a["task"],catalog())
-        with (dest/(tid+".md")).open("xb") as f:
-            f.write(raw)
         a["report_sha256"]=hashlib.sha256(raw).hexdigest()
         if contract:
             evidence=report_evidence(state,a["task"]["evidence"]["report"])
@@ -197,8 +195,15 @@ def record(state, tid, run, out, success):
             a["evidence_sha256"]=evidence[1]
             a["approved_contract"]=contract
             a["contract_sha256"]=contract_digest(catalog()[contract])
+        target=dest/(tid+".md")
+        if target.exists():
+            if target.is_symlink() or not target.is_file() or target.read_bytes()!=raw: raise ValueError("Immutable review conflict")
+        else:
+            with target.open("xb") as f: f.write(raw)
     a["state"]="reviewed" if success else "stopped"
-    p.write_text(json.dumps(a,indent=2)+"\n")
+    tmp=p.with_suffix(".tmp")
+    with tmp.open("x") as f: f.write(json.dumps(a,indent=2)+"\n")
+    tmp.replace(p)
 
 if __name__=="__main__":
     import os,sys
