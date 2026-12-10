@@ -73,4 +73,14 @@ class ProtocolTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):call_agent("fixture-key","glm-5.3","test",closed)
             b.return_value.open.assert_not_called()
 
+    def test_timeout_does_not_repeat_inference(self):
+        from unittest.mock import Mock
+        q=Mock(return_value={"rolling":0,"weekly":0,"monthly":0})
+        with patch("sentinel_go.urllib.request.build_opener") as b:
+            b.return_value.open.side_effect=TimeoutError("fixture")
+            with self.assertRaises(TimeoutError):call_agent("fixture-key","mimo-v2.6-flash","test",q)
+            self.assertEqual(b.return_value.open.call_count,1)
+            self.assertEqual(b.return_value.open.call_args.kwargs["timeout"],150)
+            self.assertEqual(q.call_count,2)
+
 if __name__=="__main__":unittest.main()

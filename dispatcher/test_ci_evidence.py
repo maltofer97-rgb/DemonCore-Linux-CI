@@ -62,3 +62,14 @@ class EvidenceTests(unittest.TestCase):
             a=triage.load_attempts(state)[tid]
             self.assertEqual(len(a["ci_evidence_sha256"]),64)
             self.assertNotIn("approved_contract",a)
+
+    def test_skip_inference_if_logs_unavailable_or_filtered_out(self):
+        data=self.collect()
+        for job in data["jobs"]:job["diagnostics"]=[]
+        with tempfile.TemporaryDirectory() as d:
+            state=pathlib.Path(d)
+            task=triage.dynamic_tasks([{"key":"ci:123","sha":"a"*40}],{})[0]
+            tid=triage.reserve(state,[task],123)
+            with patch("develop.model") as model:
+                with self.assertRaises(ValueError):triage.execute(state,tid,123,state/"out",data)
+                model.assert_not_called()

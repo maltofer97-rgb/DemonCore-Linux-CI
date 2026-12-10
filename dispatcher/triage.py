@@ -179,7 +179,9 @@ def execute(state, tid, run, out, ci_context=None):
     if task["kind"]=="report" and not evidence: raise ValueError("Missing intact research")
     from planner import catalog
     allowed=eligible_contracts(task,catalog())
-    if task["kind"]=="ci" and task["evidence"].get("version")==2:ci_evidence.validate(ci_context,task["evidence"])
+    if task["kind"]=="ci" and task["evidence"].get("version")==2:
+        ci_evidence.validate(ci_context,task["evidence"])
+        if not any(j["diagnostics"] for j in ci_context["jobs"]):raise ValueError("No useful CI log diagnostics; skip inference")
     answer=model(MODELS["Sentinel"],prompt(state,task,ci_context),structured=True) if allowed else model(MODELS["Sentinel"],prompt(state,task,ci_context))
     if allowed:
         answer=json.dumps(parse_decision(answer,allowed),ensure_ascii=True,sort_keys=True,separators=(",",":"))
