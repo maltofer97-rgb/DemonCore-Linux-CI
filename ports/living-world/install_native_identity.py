@@ -126,6 +126,48 @@ void ScriptMgr::OnWorldUpdate(uint32 diff)
 {""")
     change(source,"Map::~Map()\n{\n    sScriptMgr->OnDestroyMap(this);",
         "Map::~Map()\n{\n    sScriptMgr->OnLivingWorldMapDestroyed(this);\n    sScriptMgr->OnDestroyMap(this);")
+    creature="src/server/game/Entities/Creature/Creature.cpp"
+    change(creature,'#include "Creature.h"','#include "Creature.h"\n#include "TemporarySummon.h"\n#include "ScriptMgr.h"')
+    change(creature,"void Creature::setDeathState(DeathState s)\n{\n    Unit::setDeathState(s);",
+        """void Creature::setDeathState(DeathState s)
+{
+    Unit::setDeathState(s);
+    if (s == JUST_DIED)
+        if (auto* summon = ToTempSummon())
+        {
+            auto const& tag = summon->GetLivingWorldNpcTag();
+            if (tag.Valid())
+                sScriptMgr->OnLivingWorldNpcDeath(GetMapId(), GetInstanceId(), tag.logicalId, tag.attempt, tag.epoch,
+                    GetGUID().GetHighPart(), GetGUID().GetLowPart());
+        }""")
+    change(creature,"void Creature::Respawn(bool force, uint32 timer /*= 3*/)\n{",
+        """void Creature::Respawn(bool force, uint32 timer /*= 3*/)
+{
+    if (auto* summon = ToTempSummon())
+        if (summon->GetLivingWorldNpcTag().Valid())
+            return;""")
+    # Keep a dead tagged summon available for explicitly authorized cleanup.
+    # Do not suppress normal corpse AI or loot processing before DEAD.
+    change("src/server/game/Entities/Creature/TemporarySummon.cpp",
+        "    Creature::Update(diff);\n\n    if (m_deathState == DEAD)\n    {",
+        """    if (_livingWorldNpcTag.Valid() && m_deathState == DEAD)
+        return;
+    Creature::Update(diff);
+
+    if (m_deathState == DEAD)
+    {
+        if (_livingWorldNpcTag.Valid())
+            return;""")
+    change(script_h,"        virtual void OnLivingWorldNpcRemoved(uint32, uint32, uint64, uint64, uint64, uint64, uint64, bool) { }",
+        "        virtual void OnLivingWorldNpcRemoved(uint32, uint32, uint64, uint64, uint64, uint64, uint64, bool) { }\n        virtual void OnLivingWorldNpcDeath(uint32, uint32, uint64, uint64, uint64, uint64, uint64) { }")
+    change(script_h,"        void OnLivingWorldMapDestroyed(Map* map);",
+        "        void OnLivingWorldMapDestroyed(Map* map);\n        void OnLivingWorldNpcDeath(uint32 map, uint32 instance, uint64 id, uint64 attempt, uint64 epoch, uint64 high, uint64 low);")
+    change(script_cpp,"void ScriptMgr::OnLivingWorldMapDestroyed(Map* map)",
+        """void ScriptMgr::OnLivingWorldNpcDeath(uint32 map, uint32 instance, uint64 id, uint64 attempt, uint64 epoch, uint64 high, uint64 low)
+{
+    FOREACH_SCRIPT(WorldScript)->OnLivingWorldNpcDeath(map, instance, id, attempt, epoch, high, low);
+}
+void ScriptMgr::OnLivingWorldMapDestroyed(Map* map)""")
     # Validate all anchors before modifying any source.
     for p,data in files.items():p.write_bytes(data)
 
