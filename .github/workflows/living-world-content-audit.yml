@@ -1,0 +1,64 @@
+name: Native Legion content inventory
+on:
+  push:
+    branches: [integration/invasion-recovery]
+    paths: ['ports/living-world/audit/**', '.github/workflows/living-world-content-audit.yml']
+permissions:
+  contents: read
+concurrency:
+  group: living-world-content-audit
+  cancel-in-progress: true
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      world:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: fixture-only
+          MYSQL_DATABASE: world_fixture
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - name: Fetch pinned public sources
+        run: |
+          set -euo pipefail
+          git init -q core
+          git -C core remote add origin https://github.com/DemonCore-Legion/DemonCore.git
+          git -C core fetch --depth=1 origin 4cf91b4806e285ab14d3053de13282783addf01f
+          git -C core checkout --detach FETCH_HEAD
+          test "$(git -C core rev-parse HEAD)" = 4cf91b4806e285ab14d3053de13282783addf01f
+          python3 ports/living-world/audit/verify_prepatch.py core
+      - name: Import public baseline in disposable database
+        env:
+          DB_CONTAINER: ${{ job.services.world.id }}
+        run: |
+          set -euo pipefail
+          mkdir -p audit-results
+          printf '%s\n' 'BASELINE ONLY: no updates applied, no runtime DB, no production authorization' > audit-results/README.txt
+          files=(core/sql/base/world/world_database_*.sql)
+          test "${#files[@]}" -eq 5
+          sha256sum "${files[@]}" > audit-results/base-sha256.txt
+          cat "${files[@]}" | docker exec -i "$DB_CONTAINER" mysql -uroot -pfixture-only world_fixture > audit-results/import.log 2>&1
+      - name: Export read-only native content evidence
+        env:
+          DB_CONTAINER: ${{ job.services.world.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$DB_CONTAINER" mysql -uroot -pfixture-only --batch world_fixture < ports/living-world/audit/native_content_inventory.sql > audit-results/inventory.tsv
+          test -s audit-results/inventory.tsv
+          wc -l audit-results/inventory.tsv
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: native-legion-content-baseline
+          path: audit-results/
+          retention-days: 3
+          if-no-files-found: warn
