@@ -7,14 +7,14 @@
       "weekly": 0.0
     },
     "peak_percent": 0.0,
-    "remaining_units": 0,
-    "reserved_units": 16,
+    "remaining_units": 3,
+    "reserved_units": 13,
     "role_units": {
       "Arcanist": 3,
-      "Atlas": 2,
+      "Atlas": 1,
       "Phantom": 2,
-      "Sentinel": 7,
-      "Titan": 2
+      "Sentinel": 6,
+      "Titan": 1
     },
     "soft_weights": {
       "Arcanist": 15,
@@ -133,18 +133,6 @@
         "version": 3
       },
       "id": "T5be5ce7d22cba9c7c4fdfbff",
-      "kind": "ci",
-      "priority": 0,
-      "state": "ready"
-    },
-    {
-      "agent": "Sentinel",
-      "evidence": {
-        "run": "48597060281",
-        "sha": "3e1785031f2cf36a2e215e5a46d256005d4ae82a",
-        "version": 3
-      },
-      "id": "Tb8614dfe40beea39cd606e70",
       "kind": "ci",
       "priority": 0,
       "state": "ready"
@@ -307,7 +295,7 @@
         "DC-D05"
       ],
       "retry_of": "A007",
-      "state": "waiting_go_budget"
+      "state": "ready"
     },
     {
       "depends": [],
@@ -396,7 +384,7 @@
       "reports": [
         "DC-D14"
       ],
-      "state": "waiting_review_budget"
+      "state": "waiting_sentinel"
     },
     {
       "depends": [],
@@ -406,7 +394,7 @@
       "reports": [
         "DC-D14"
       ],
-      "state": "waiting_review_budget"
+      "state": "waiting_sentinel"
     },
     {
       "depends": [],
@@ -416,7 +404,7 @@
       "reports": [
         "DC-D14"
       ],
-      "state": "waiting_review_budget"
+      "state": "waiting_sentinel"
     },
     {
       "depends": [
@@ -452,7 +440,7 @@
       "reports": [
         "DC-D10"
       ],
-      "state": "waiting_go_budget"
+      "state": "ready"
     },
     {
       "depends": [
@@ -476,7 +464,7 @@
       "reports": [
         "DC-D03"
       ],
-      "state": "waiting_go_budget"
+      "state": "ready"
     },
     {
       "depends": [],
@@ -508,7 +496,7 @@
       "reports": [
         "DC-D05"
       ],
-      "state": "waiting_review_budget"
+      "state": "waiting_sentinel"
     },
     {
       "depends": [],
@@ -518,7 +506,7 @@
       "reports": [
         "DC-D10"
       ],
-      "state": "waiting_review_budget"
+      "state": "waiting_sentinel"
     },
     {
       "depends": [],
@@ -528,17 +516,10 @@
       "reports": [
         "DC-D09"
       ],
-      "state": "waiting_review_budget"
+      "state": "waiting_sentinel"
     }
   ],
   "triage": [
-    {
-      "ci_version": 3,
-      "key": "ci:48597060281",
-      "priority": 0,
-      "reason": "inspect failed trusted CI; no automatic infrastructure patch",
-      "sha": "3e1785031f2cf36a2e215e5a46d256005d4ae82a"
-    },
     {
       "ci_version": 3,
       "key": "ci:48617895507",
