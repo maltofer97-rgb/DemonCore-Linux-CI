@@ -123,3 +123,29 @@ class PublicLeadTests(unittest.TestCase):
                 self.assertEqual(result["fixture"]["next_at"],int(self.now.timestamp())+90000)
                 self.assertEqual(p.poll_rss(state,self.now+dt.timedelta(hours=6),result,found),result)
                 self.assertEqual(call.call_count,1)
+
+    def test_denied_rss_stays_blocked_until_policy_change(self):
+        import urllib.error
+        with tempfile.TemporaryDirectory() as d,patch.dict(p.RSS_FEEDS,{"fixture":{"policy":"first"}}):
+            state=pathlib.Path(d)
+            with patch("public_leads.rss_fetch",side_effect=urllib.error.HTTPError("https://example.org",403,"fixture",{},None)) as call:
+                result=p.poll_rss(state,self.now,{},[])
+                self.assertTrue(result["fixture"]["blocked"])
+                later=self.now+dt.timedelta(days=7)
+                self.assertEqual(p.poll_rss(state,later,result,[]),result)
+                self.assertEqual(call.call_count,1)
+                p.RSS_FEEDS["fixture"]={"policy":"reviewed new configuration"}
+                p.poll_rss(state,later,result,[])
+                self.assertEqual(call.call_count,2)
+    def test_repeated_signal_does_not_consume_new_review_for_same_report(self):
+        with tempfile.TemporaryDirectory() as d:
+            state=pathlib.Path(d)
+            rows=p.issue_rows(self.repo,[self.issue(81,"Hunter pet bug"),self.issue(82,"Mage spell bug")],self.now)
+            p.save(state,{},rows)
+            with patch("triage.report_evidence",return_value=("Related fixture","a"*64)):
+                visible,items=p.queue(state,{})
+                self.assertEqual(len(items),1)
+                task=triage.dynamic_tasks(items,{})[0]
+                visible,items=p.queue(state,{"fixture":{"task":task}})
+                self.assertEqual(items,[])
+                self.assertEqual({x["state"] for x in visible},{"reviewed_or_reserved","covered_by_related_review"})

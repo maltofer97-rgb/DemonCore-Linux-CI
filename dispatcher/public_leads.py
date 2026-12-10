@@ -165,6 +165,11 @@ def rss_fetch(config,previous,request=None):
     raw,_=get(config["robots_url"],{},65536)
     rules=raw.decode("utf-8").splitlines()
     if not any(re.match(r"^\s*user-agent\s*:",line,re.I) for line in rules):raise PermissionError("Unverified robots policy")
+    # The standard parser does not implement every wildcard/end-anchor rule.
+    # Reject these rather than risk interpreting a restriction too narrowly.
+    for line in rules:
+        m=re.match(r"^\s*(?:allow|disallow)\s*:\s*([^#]*)",line,re.I)
+        if m and any(c in m[1] for c in "*$"):raise PermissionError("Complex robots rule requires separate review")
     rp=urllib.robotparser.RobotFileParser();rp.parse(rules)
     if not rp.can_fetch(ua,config["url"]):raise PermissionError("Feed excluded by robots")
     headers={"Accept":"application/rss+xml, application/atom+xml, application/xml, text/xml"}
@@ -192,8 +197,10 @@ def retry_after(exc,now):
 def poll_rss(state,now,previous,found):
     # At most one reviewed feed each cycle; current registry is empty.
     start=int(now.timestamp());result=dict(previous)
-    for name in sorted(RSS_FEEDS):
+    for name in sorted(RSS_FEEDS,key=lambda n:(result.get(n,{}).get("checked_at",0),n)):
         prior=result.get(name,{})
+        config_hash=sha(json.dumps(RSS_FEEDS[name],sort_keys=True,separators=(",",":")).encode())
+        if prior.get("policy_sha256")==config_hash and prior.get("blocked") is True:continue
         if prior.get("next_at",0)>start:continue
         try:
             raw,meta=rss_fetch(RSS_FEEDS[name],prior)
@@ -202,10 +209,12 @@ def poll_rss(state,now,previous,found):
         except urllib.error.HTTPError as e:
             # Authorization failure stops until a reviewed configuration changes.
             delay=max(start+INTERVAL,retry_after(e,now))
-            if e.code in (401,403):delay=max(delay,start+86400)
-            result[name]={"next_at":delay,"status":"http_"+str(e.code)}
+            result[name]={"next_at":delay,"status":"http_"+str(e.code),"blocked":e.code in (401,403)}
+        except PermissionError as e:
+            result[name]={"next_at":start+INTERVAL,"status":type(e).__name__,"blocked":True}
         except (OSError,ValueError,TypeError,KeyError,ET.ParseError) as e:
             result[name]={"next_at":start+86400,"status":type(e).__name__}
+        result[name].update(checked_at=start,policy_sha256=config_hash)
         break
     return result
 
@@ -258,11 +267,19 @@ def evidence(state,lid,fingerprint):
 def queue(state,attempts):
     from triage import report_evidence
     rows=[];items=[];signals=set()
-    used={a.get("task",{}).get("evidence",{}).get("lead") for a in attempts.values() if a.get("task",{}).get("kind")=="community_lead"}
-    for lid,row in sorted(load(state).items(),key=lambda kv:(kv[1]["updated_at"],kv[0]),reverse=True):
+    leads=load(state)
+    used={};reviewed_groups=set()
+    for a in attempts.values():
+        task=a.get("task",{})
+        if task.get("kind")!="community_lead":continue
+        e=task["evidence"];lid=e.get("lead")
+        used[lid]=a
+        if lid in leads:reviewed_groups.add((leads[lid]["signal"],e.get("fingerprint")))
+    for lid,row in sorted(leads.items(),key=lambda kv:(kv[1]["updated_at"],kv[0]),reverse=True):
         report=report_evidence(state,row["report"])
         status="waiting_native_research"
         if lid in used:status="reviewed_or_reserved"
+        elif report and (row["signal"],report[1]) in reviewed_groups:status="covered_by_related_review"
         elif report:
             status="advisory_ready"
             if row["signal"] not in signals and len(items)<6:
