@@ -1,8 +1,8 @@
-name: Living World SQL transaction tests
+name: Living World invasion restart tests
 on:
   push:
-    branches: ['integration/living-world-signals']
-    paths: ['ports/living-world/sql/**', 'ports/living-world/test_sql.py', 'ports/living-world/EventStatements.h', 'ports/living-world/emit_event_statements.cpp', '.github/workflows/living-world-sql.yml']
+    branches: ['integration/invasion-recovery']
+    paths: ['ports/living-world/**', '.github/workflows/living-world-sql.yml']
 permissions:
   contents: read
 concurrency:
@@ -34,3 +34,9 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic ports/living-world/emit_event_statements.cpp -o "$RUNNER_TEMP/sql-emitter"
           export SQL_EMITTER="$RUNNER_TEMP/sql-emitter"
           python3 ports/living-world/test_sql.py
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic ports/living-world/emit_recovery_statements.cpp -o "$RUNNER_TEMP/recovery-emitter"
+          export RECOVERY_EMITTER="$RUNNER_TEMP/recovery-emitter"
+          python3 ports/living-world/test_recovery_sql.py
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all ports/living-world/test_invasion_recovery.cpp -o "$RUNNER_TEMP/recovery-test"
+          "$RUNNER_TEMP/recovery-test"
+          echo 'PASS portable restart reconciliation'
