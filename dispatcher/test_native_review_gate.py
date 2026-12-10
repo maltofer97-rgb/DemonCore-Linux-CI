@@ -20,6 +20,12 @@ class NativeGateTests(unittest.TestCase):
             self.assertFalse(gate.pr_matches(p,self.t))
         p=copy.deepcopy(self.p);p["head"]["sha"]="0"*40
         self.assertFalse(gate.pr_matches(p,self.t))
+    def test_observed_base(self):
+        a="a"*40;b="b"*40;c="c"*40
+        self.assertTrue(gate.base_observed(b,a,a,b))
+        self.assertTrue(gate.base_observed(b,b,a,b))
+        self.assertFalse(gate.base_observed(b,c,a,b))
+        self.assertFalse(gate.base_observed(b,a,a,c))
     def test_exact_success(self):
         t=self.t;k="build"
         r={"id":t[k+"_run"],"workflow_id":t[k+"_workflow"],"head_sha":t["head"],"head_branch":t["branch"],

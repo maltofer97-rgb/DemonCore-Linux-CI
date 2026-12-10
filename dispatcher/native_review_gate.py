@@ -40,6 +40,10 @@ def run_matches(run,t,kind):
         and run.get("head_repository",{}).get("full_name")==REPO
         and run.get("event")=="pull_request" and run.get("run_attempt")==1
         and run.get("status")=="completed" and run.get("conclusion")=="success")
+def base_observed(main,reported,origin,workflow_sha):
+    # The PR API may report its creation base even when the main ref has advanced.
+    # Live main and the trusted workflow must agree; drift is separately allowlisted.
+    return main==workflow_sha and reported in (origin,main)
 def exact_context(t,draft=True):
     if not SHA.fullmatch(t["head"]) or not SHA.fullmatch(t["origin"]):raise ValueError("Invalid target")
     p=api("pulls/"+str(t["pr"]))
@@ -47,7 +51,7 @@ def exact_context(t,draft=True):
     for kind in ("build","regression"):
         if not run_matches(api("actions/runs/"+str(t[kind+"_run"])),t,kind):return None
     main=api("branches/main")["commit"]["sha"]
-    if main!=p["base"]["sha"] or main!=os.environ["GITHUB_SHA"]:return None
+    if not base_observed(main,p["base"]["sha"],t["origin"],os.environ["GITHUB_SHA"]):return None
     # CI ran against an earlier base. Allow only disjoint, infrastructure-only drift.
     cmp=api("compare/"+t["origin"]+"..."+main)
     if cmp["merge_base_commit"]["sha"]!=t["origin"] or cmp.get("status") not in ("ahead","identical"):return None
