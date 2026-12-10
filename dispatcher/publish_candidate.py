@@ -2,6 +2,8 @@
 import json, os, pathlib, re, subprocess, tempfile
 from planner import catalog
 from develop import validate
+import contract_factory as factory
+import triage
 ROOT=pathlib.Path(__file__).resolve().parent.parent
 REPO=os.environ["GITHUB_REPOSITORY"]
 def run(*args,check=True):
@@ -18,11 +20,27 @@ def load_historical(sha,tid):
             for t in json.loads(result.stdout):
                 if t["id"]==tid.removesuffix("R1"):return t
     raise RuntimeError("Historical task not found")
-def publish(tid,raw):
+POLICY_FILES=("dispatcher/contract_factory.py","dispatcher/triage.py","dispatcher/planner.py","dispatcher/develop.py","dispatcher/publish_candidate.py","dispatcher/sentinel_protocol.py","dispatcher/sentinel_go.py",".github/workflows/demoncore-development.yml")
+
+def check_contract(sha,tid,t,origin=None):
+    if t.get("generated"):
+        if not origin or not re.fullmatch(r"[0-9a-f]{40}",origin):raise ValueError("Missing origin policy")
+        for p in POLICY_FILES:
+            if git("rev-parse",sha+":"+p)!=git("rev-parse",origin+":"+p):raise ValueError("Generated policy changed; quarantine candidate")
+    elif contract(load_historical(sha,tid))!=contract(t):raise ValueError("Historical contract changed")
+
+def publish(tid,raw,state=None,origin=None):
     assert re.fullmatch(r"A[0-9]{3}(?:R1)?",tid)
-    t=catalog()[tid.removesuffix("R1")]
+    is_generated=factory.GENERATED.fullmatch(tid)
+    if is_generated:
+        if state is None:raise ValueError("Missing approved state")
+        t=catalog(state)[tid]
+        if tid not in triage.approved_contracts(state,catalog(state)):raise ValueError("Missing independent approval")
+        a=json.loads(factory.read_bounded(state/"dispatcher/dev-attempts"/(tid+".json")))
+        if a.get("id")!=tid or a.get("contract_sha256")!=triage.contract_digest(t) or a.get("state") not in ("reserved","stopped"):raise ValueError("Invalid generated publication reservation")
+    else:t=catalog()[tid.removesuffix("R1")]
     path=t["file"]
-    assert re.fullmatch(r"ports/(playerbots|living-world|economy)/[A-Za-z]+\.h",path)
+    assert re.fullmatch(r"ports/(playerbots|living-world|economy|classes|core)/[A-Za-z]+\.h",path)
     raw=validate(raw)
     branch="agents/"+tid
     prs=json.loads(run("gh","pr","list","--head",branch,"--state","all","--json","number,state,isDraft,isCrossRepository").stdout)
@@ -32,7 +50,7 @@ def publish(tid,raw):
         raise RuntimeError("Existing non-draft or closed PR")
     git("fetch","--no-tags","origin","main")
     base=git("rev-parse","FETCH_HEAD")
-    assert contract(load_historical(base,tid))==contract(t)
+    check_contract(base,tid,t,origin)
     existing=run("git","ls-remote","--exit-code","--heads","origin","refs/heads/"+branch,check=False)
     if existing.returncode==0:
         git("fetch","--no-tags","origin","refs/heads/"+branch)
@@ -41,7 +59,7 @@ def publish(tid,raw):
         parent=git("rev-parse",head+"^")
         assert len(git("rev-list","--parents","-n","1",head).split())==2
         run("git","merge-base","--is-ancestor",parent,base)
-        assert contract(load_historical(parent,tid))==contract(t)
+        check_contract(parent,tid,t,origin)
         assert git("diff","--name-status",parent,head)=="A\t"+path
         assert run("git","show",head+":"+path).stdout==raw
     elif existing.returncode==2:
@@ -81,14 +99,15 @@ def recover():
         assert len([j for j in jobs if j["name"]=="publish" and j["conclusion"]=="failure"])==1
         sha=meta["head_sha"];assert re.fullmatch(r"[0-9a-f]{40}",sha)
         git("fetch","--no-tags","origin",sha)
-        assert contract(load_historical(sha,tid))==contract(catalog()[tid.removesuffix("R1")])
+        t=catalog(state)[tid] if factory.GENERATED.fullmatch(tid) else catalog()[tid.removesuffix("R1")]
+        check_contract(sha,tid,t,os.environ.get("GITHUB_SHA"))
         artifacts=api("actions/runs/"+rid+"/artifacts")["artifacts"]
         assert len([x for x in artifacts if x["name"]=="candidate" and not x["expired"]])==1
         with tempfile.TemporaryDirectory() as d:
             run("gh","run","download",rid,"--name","candidate","--dir",d)
             files=list(pathlib.Path(d).iterdir())
             assert len(files)==1 and files[0].name=="candidate.h" and files[0].is_file() and not files[0].is_symlink() and files[0].stat().st_size<=12000
-            publish(tid,files[0].read_text())
+            publish(tid,files[0].read_text(),state=state,origin=sha)
         print("Recovered reviewed candidate",tid,flush=True)
         return
     print("No approved unpublished candidate")
@@ -97,8 +116,10 @@ if __name__=="__main__":
     try:
         if sys.argv[1]=="recover":recover()
         elif sys.argv[1]=="publish":
-            from develop import OUT
-            publish(os.environ["DEV_TASK"],(OUT/"candidate.h").read_text())
+            from develop import OUT,task
+            t=task()
+            state=pathlib.Path(os.environ["STATE_DIR"]) if t.get("generated") else None
+            publish(os.environ["DEV_TASK"],(OUT/"candidate.h").read_text(),state=state,origin=os.environ.get("GITHUB_SHA"))
         else:raise RuntimeError("Unknown operation")
     except subprocess.CalledProcessError as e:
         # No credentials, raw provider responses or candidate contents in logs.
