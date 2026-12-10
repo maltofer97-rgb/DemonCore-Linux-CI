@@ -147,7 +147,14 @@ jobs:
           test -n "$creature_target" && test -n "$summon_target"
           test "$(printf '%s\n' "$creature_target" | wc -l)" -eq 1
           test "$(printf '%s\n' "$summon_target" | wc -l)" -eq 1
-          ninja -C build -j3 "$target" "$map_target" "$script_target" "$creature_target" "$summon_target" 2>&1 | tee logs/compile.log
+          compat_targets=()
+          for name in MapInstanced GameEventMgr PlayerbotAI PlayerbotMgr; do
+            obj=$(awk -F': ' -v name="$name" '$1 ~ ("/" name "[.]cpp[.]o$") {print $1}' logs/ninja-targets.txt)
+            test -n "$obj"
+            test "$(printf '%s\n' "$obj" | wc -l)" -eq 1
+            compat_targets+=("$obj")
+          done
+          ninja -C build -j3 "$target" "$map_target" "$script_target" "$creature_target" "$summon_target" "${compat_targets[@]}" 2>&1 | tee logs/compile.log
           echo 'PASS native Legion NPC adapter compilation'
       - name: Retain diagnostics
         if: always()
