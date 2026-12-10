@@ -29,3 +29,16 @@ CREATE TABLE lw_npc_world_attempt (
       (state='live' AND guid_hi IS NOT NULL AND guid_lo IS NOT NULL AND (guid_hi>0 OR guid_lo>0) AND disposition='none') OR
       (state IN ('removing','removed') AND guid_hi IS NOT NULL AND guid_lo IS NOT NULL AND (guid_hi>0 OR guid_lo>0) AND disposition<>'none'))
 ) ENGINE=InnoDB;
+
+-- A committed spawn intent pins the running stage until its result is known.
+-- Crash with an unresolved claim deliberately blocks progress, not just re-spawn.
+DELIMITER //
+CREATE TRIGGER lw_claim_stage_fence BEFORE UPDATE ON lw_event_instance FOR EACH ROW
+BEGIN
+    IF (NEW.revision<>OLD.revision OR NEW.stage<>OLD.stage OR NEW.phase<>OLD.phase)
+      AND EXISTS(SELECT 1 FROM lw_npc_world_attempt a JOIN lw_invasion_npc n ON n.npc_id=a.npc_id
+        WHERE n.event_id=OLD.event_id AND n.due_at=OLD.due_at AND a.state='claimed') THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Unresolved Living World spawn claim';
+    END IF;
+END//
+DELIMITER ;
