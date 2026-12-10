@@ -1,0 +1,98 @@
+#pragma once
+#include <algorithm>
+#include <cstdint>
+#include <map>
+#include <set>
+#include <tuple>
+#include <vector>
+namespace demoncore::living {
+constexpr std::size_t RecoveryLimit=1024;
+struct InvasionKey {
+    std::uint32_t event=0;
+    std::uint64_t due=0;
+    std::uint32_t stage=0;
+    std::uint64_t revision=0;
+    auto key() const { return std::tie(event,due,stage,revision); }
+};
+struct RecoveryRow {
+    InvasionKey invasion;
+    std::uint32_t stageCount=0;
+    std::uint64_t markerRevision=0,npcId=0;
+    std::uint32_t slot=0,entry=0,map=0;
+    bool retired=false;
+};
+class RecoverySnapshot {
+public:
+    // A complete single-query snapshot only; a partial/error result cannot authorize work.
+    bool load(const std::vector<RecoveryRow>& rows) {
+        clear();
+        if (rows.empty() || rows.size()>RecoveryLimit) return false;
+        std::map<std::pair<std::uint32_t,std::uint64_t>,InvasionKey> events;
+        std::set<std::tuple<std::uint32_t,std::uint64_t,std::uint32_t,std::uint32_t>> slots;
+        std::set<std::uint64_t> ids;
+        for (const auto& r:rows) {
+            const auto& k=r.invasion;
+            if (!k.event) {
+                if (rows.size()!=1 || k.due || k.stage || k.revision || r.stageCount || r.markerRevision || r.npcId || r.slot || r.entry || r.map || r.retired) return false;
+                continue;
+            }
+            if (!k.stage || k.stage>r.stageCount || r.stageCount>64 || !k.revision || r.markerRevision!=k.revision) return false;
+            auto pair=events.emplace(std::make_pair(k.event,k.due),k);
+            if (!pair.second && pair.first->second.key()!=k.key()) return false;
+            if (!r.npcId) {
+                if (r.slot || r.entry || r.map || r.retired) return false;
+                continue;
+            }
+            if (!r.slot || r.slot>128 || !r.entry || !ids.insert(r.npcId).second ||
+                !slots.emplace(k.event,k.due,k.stage,r.slot).second) return false;
+        }
+        rows_=rows;ready_=true;return true;
+    }
+    void clear(){ready_=false;rows_.clear();}
+    bool ready()const{return ready_;}
+    const std::vector<RecoveryRow>& rows()const{return rows_;}
+private:
+    bool ready_=false;
+    std::vector<RecoveryRow> rows_;
+};
+// Runtime tokens are opaque to this portable planner. The world adapter must bind a
+// stable logical NPC identity to the actual entity, never derive it from a runtime GUID.
+struct ObservedNpc { std::uint64_t npcId=0,runtimeToken=0; std::uint32_t entry=0,map=0; };
+enum class RecoveryAction { Adopt, RequestSpawn, RetainRetired };
+struct RecoveryWork {std::uint64_t npcId=0,runtimeToken=0;RecoveryAction action=RecoveryAction::Adopt;};
+class Reconciler {
+public:
+    // No side effects. A missing or uncertain inventory, conflicting live entity,
+    // stale snapshot or duplicate identity stops the entire batch.
+    bool plan(const RecoverySnapshot& snapshot,const std::vector<ObservedNpc>& observed,bool authoritative,
+              std::vector<RecoveryWork>& work) const {
+        work.clear();
+        if (!snapshot.ready() || !authoritative || observed.size()>RecoveryLimit) return false;
+        std::map<std::uint64_t,ObservedNpc> live;
+        std::set<std::uint64_t> tokens;
+        for (const auto& n:observed)
+            if (!n.npcId || !n.runtimeToken || !tokens.insert(n.runtimeToken).second || !live.emplace(n.npcId,n).second) return false;
+        std::vector<RecoveryWork> next;
+        for (const auto& r:snapshot.rows()) {
+            if (!r.npcId) continue;
+            auto it=live.find(r.npcId);
+            if (it!=live.end()) {
+                if (r.retired || it->second.entry!=r.entry || it->second.map!=r.map) return false;
+                next.push_back({r.npcId,it->second.runtimeToken,RecoveryAction::Adopt});
+                live.erase(it);
+            } else if (r.retired) next.push_back({r.npcId,0,RecoveryAction::RetainRetired});
+            else if (!uncertain_.count(r.npcId)) next.push_back({r.npcId,0,RecoveryAction::RequestSpawn});
+        }
+        if (!live.empty()) return false; // orphan or stale stage; no automatic destructive cleanup
+        work=std::move(next);return true;
+    }
+    // Must be called before external spawn. One attempt per ID in this process;
+    // after an ambiguous outcome only an authoritative observed entity may clear it.
+    bool beginSpawn(std::uint64_t id){
+        return id && uncertain_.size()<RecoveryLimit && uncertain_.insert(id).second;
+    }
+    bool confirmObserved(std::uint64_t id){return uncertain_.erase(id)==1;}
+private:
+    std::set<std::uint64_t> uncertain_;
+};
+}
