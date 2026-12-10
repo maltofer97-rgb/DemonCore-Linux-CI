@@ -8,6 +8,7 @@
 #include <cmath>
 #include <functional>
 #include <random>
+#include <stdexcept>
 namespace demoncore::living {
 // World-thread only except atomic requestDrain and coordinator publication.
 // One outstanding DB operation, at most one in-flight NPC command. No wait,
