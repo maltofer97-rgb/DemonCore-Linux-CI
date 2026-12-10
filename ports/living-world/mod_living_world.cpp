@@ -10,7 +10,8 @@ public:
     void OnStartup() override {
         const bool enabled=sConfigMgr->GetBoolDefault("LivingWorld.Enabled", false);
         lifecycle_.start(enabled);
-        store_.start(enabled && sConfigMgr->GetBoolDefault("LivingWorld.DatabaseEnabled", false));
+        store_.start(enabled && sConfigMgr->GetBoolDefault("LivingWorld.DatabaseEnabled", false),
+            sConfigMgr->GetBoolDefault("LivingWorld.RecoveryEnabled", false));
     }
     void OnUpdate(uint32 diff) override {
         const auto seconds=std::chrono::duration_cast<std::chrono::seconds>(
