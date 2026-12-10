@@ -1,0 +1,48 @@
+name: DemonCore public community monitor
+on:
+  schedule:
+    - cron: '7 */6 * * *'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/demoncore-public-leads.yml'
+      - 'dispatcher/public_leads.py'
+permissions:
+  contents: read
+concurrency:
+  group: demoncore-go
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: dispatcher-state
+          path: state
+          persist-credentials: false
+      - name: Collect only typed public metadata without Go credentials
+        env:
+          STATE_DIR: ${{ github.workspace }}/state
+        run: python3 dispatcher/public_leads.py
+      - name: Persist bounded public lead state
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git -C state config user.name "DemonCore dispatcher"
+          git -C state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if test -d state/dispatcher/public-leads; then
+            git -C state add -- dispatcher/public-leads
+          fi
+          if ! git -C state diff --cached --quiet; then
+            git -C state commit -m "Record typed public community leads"
+            gh auth setup-git
+            git -C state push origin HEAD:dispatcher-state
+          fi
