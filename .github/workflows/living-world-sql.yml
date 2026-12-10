@@ -50,3 +50,6 @@ jobs:
           export OWNER_EMITTER="$RUNNER_TEMP/owner-emitter"
           python3 ports/living-world/test_npc_owner_sql.py
           python3 ports/living-world/test_async_npc_pump.py
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic ports/living-world/test_native_content_policy.cpp -o "$RUNNER_TEMP/native-content-policy"
+          "$RUNNER_TEMP/native-content-policy"
+          echo 'PASS production deny-by-default native content policy'
