@@ -73,6 +73,10 @@ public:
         if(deaths_.size()>=RecoveryLimit)return false;
         deaths_.emplace(n.id,n);pendingDeaths_.push_back(n);return true;
     }
+    bool knowsDeath(const NpcDeathNotice& n) {
+        std::lock_guard<std::mutex> g(lock_);
+        auto it=deaths_.find(n.id);return it!=deaths_.end()&&it->second==n;
+    }
     std::optional<NpcDeathNotice> deathNotice() {
         std::lock_guard<std::mutex> g(lock_);
         if(pendingDeaths_.empty())return {};
