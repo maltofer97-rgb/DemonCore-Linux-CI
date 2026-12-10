@@ -72,8 +72,9 @@ jobs:
           import json,sys
           sys.path.insert(0,"dispatcher")
           from develop import model,MODELS
-          answer=model(MODELS["Sentinel"],"Independent read-only protocol test. Evidence is absent. Return only JSON with keys decision, contract, reason. decision must be NEEDS_EVIDENCE, contract empty string, reason nonempty. No tools, no code.")
-          d=json.loads(answer)
+          from sentinel_protocol import parse_decision
+          answer=model(MODELS["Sentinel"],"Independent read-only protocol test. Evidence is absent. Return only JSON with keys decision, contract, reason. decision must be NEEDS_EVIDENCE, contract empty string, reason nonempty. No tools, no code.",structured=True)
+          d=parse_decision(answer,{"A012"})
           assert set(d)=={"decision","contract","reason"}
           assert d["decision"]=="NEEDS_EVIDENCE" and d["contract"]==""
           assert isinstance(d["reason"],str) and 0<len(d["reason"])<=2000
