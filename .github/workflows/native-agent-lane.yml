@@ -1,0 +1,204 @@
+name: DemonCore autonomous native agents
+on:
+  schedule:
+    - cron: '49 * * * *'
+  workflow_run:
+    workflows: ["DemonCore native agent build"]
+    types: [completed]
+permissions:
+  contents: read
+concurrency:
+  group: demoncore-go
+  cancel-in-progress: false
+jobs:
+  select:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && vars.GO_EXTRA_USAGE_DISABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      mode: ${{ steps.pick.outputs.mode }}
+      id: ${{ steps.pick.outputs.id }}
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: dispatcher-state
+          path: state
+          persist-credentials: false
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE_DIR: ${{ github.workspace }}/state
+        run: python3 dispatcher/native_agent_lane.py select
+  quota:
+    needs: select
+    if: needs.select.outputs.id != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      snapshot: ${{ steps.meter.outputs.snapshot }}
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - id: meter
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: python3 dispatcher/develop.py quota_snapshot
+  reserve:
+    needs: [select, quota]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: read
+    outputs:
+      reserved: ${{ steps.reserve.outputs.reserved }}
+      state_sha: ${{ steps.reserve.outputs.state_sha }}
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: dispatcher-state
+          path: state
+      - id: reserve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NATIVE_MODE: ${{ needs.select.outputs.mode }}
+          NATIVE_ID: ${{ needs.select.outputs.id }}
+          STATE_DIR: ${{ github.workspace }}/state
+          GO_BUDGET_SNAPSHOT: ${{ needs.quota.outputs.snapshot }}
+        run: |
+          set -euo pipefail
+          python3 dispatcher/native_agent_lane.py reserve
+          git -C state config user.name "DemonCore dispatcher"
+          git -C state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for d in native-author-attempts native-agent-review-attempts; do
+            if test -d "state/dispatcher/$d"; then git -C state add -- "dispatcher/$d"; fi
+          done
+          if ! git -C state diff --cached --quiet; then
+            git -C state commit -m "Reserve native agent task"
+            git -C state push origin HEAD:dispatcher-state
+          fi
+          echo "state_sha=$(git -C state rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  infer:
+    needs: [select, reserve]
+    if: needs.reserve.outputs.reserved == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: ${{ needs.reserve.outputs.state_sha }}
+          path: state
+          persist-credentials: false
+      - name: Bounded author decision or independent Sentinel review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          NATIVE_MODE: ${{ needs.select.outputs.mode }}
+          NATIVE_ID: ${{ needs.select.outputs.id }}
+          STATE_DIR: ${{ github.workspace }}/state
+        run: python3 dispatcher/native_agent_lane.py infer
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-lane-result
+          path: ${{ runner.temp }}/native-lane-result.json
+          retention-days: 7
+          if-no-files-found: error
+  finish:
+    needs: [select, reserve, infer]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+      pull-requests: write
+    outputs:
+      pr: ${{ steps.finish.outputs.pr }}
+      head: ${{ steps.finish.outputs.head }}
+      published: ${{ steps.finish.outputs.published }}
+      merged: ${{ steps.finish.outputs.merged }}
+      rejected: ${{ steps.finish.outputs.rejected }}
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          fetch-depth: 2
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: ${{ needs.reserve.outputs.state_sha }}
+          path: state
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: native-lane-result
+          path: ${{ runner.temp }}
+      - name: Publish exact native edit and dispatch CI, or merge reviewed candidate
+        id: finish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NATIVE_MODE: ${{ needs.select.outputs.mode }}
+          NATIVE_ID: ${{ needs.select.outputs.id }}
+          STATE_DIR: ${{ github.workspace }}/state
+        run: python3 dispatcher/native_agent_lane.py finish
+  record:
+    needs: [select, reserve, infer, finish]
+    if: always() && needs.reserve.result == 'success' && needs.reserve.outputs.reserved == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: dispatcher-state
+      - name: Record terminal outcome without inference retry
+        env:
+          NATIVE_MODE: ${{ needs.select.outputs.mode }}
+          NATIVE_ID: ${{ needs.select.outputs.id }}
+          INFER_RESULT: ${{ needs.infer.result }}
+          FINISH_RESULT: ${{ needs.finish.result }}
+          PR: ${{ needs.finish.outputs.pr }}
+          HEAD: ${{ needs.finish.outputs.head }}
+          PUBLISHED: ${{ needs.finish.outputs.published }}
+          MERGED: ${{ needs.finish.outputs.merged }}
+          REJECTED: ${{ needs.finish.outputs.rejected }}
+        run: |
+          python3 - <<'PY'
+          import json,os,pathlib,re
+          mode,tid=os.environ["NATIVE_MODE"],os.environ["NATIVE_ID"]
+          if mode not in ("author","review") or not re.fullmatch(r"N10[1-4]",tid):raise ValueError("Invalid reservation")
+          folder="native-author-attempts" if mode=="author" else "native-agent-review-attempts"
+          p=pathlib.Path("dispatcher")/folder/(tid+".json")
+          a=json.loads(p.read_text())
+          if a["run"]!=os.environ["GITHUB_RUN_ID"]:raise ValueError("Wrong run")
+          a.update(infer=os.environ["INFER_RESULT"],finish=os.environ["FINISH_RESULT"])
+          if mode=="author" and os.environ["PR"] and os.environ["HEAD"]:
+              if not re.fullmatch(r"[1-9][0-9]*",os.environ["PR"]) or not re.fullmatch(r"[0-9a-f]{40}",os.environ["HEAD"]):raise ValueError("Invalid candidate")
+              a.update(pr=int(os.environ["PR"]),head=os.environ["HEAD"])
+              a["state"]="published" if os.environ["PUBLISHED"]=="true" else "dispatch_failed"
+          elif os.environ["MERGED"]=="true":a["state"]="merged"
+          else:a["state"]="rejected" if os.environ["REJECTED"]=="true" else "stopped"
+          p.write_text(json.dumps(a,indent=2))
+          PY
+          git config user.name "DemonCore dispatcher"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- dispatcher
+          git commit -m "Record native agent outcome"
+          git push origin HEAD:dispatcher-state
