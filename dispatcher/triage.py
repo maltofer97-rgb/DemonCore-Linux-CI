@@ -100,6 +100,9 @@ def decision(answer, task, cat):
     if d["decision"]!="APPROVE" or not isinstance(d["contract"],str) or not isinstance(d["reason"],str) or not 1<=len(d["reason"].strip())<=2000: return None
     return d["contract"] if d["contract"] in eligible_contracts(task,cat) else None
 
+def contract_digest(t):
+    return hashlib.sha256(json.dumps(t,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+
 def approved_contracts(state, cat):
     admitted=set()
     for tid,a in load_attempts(state).items():
@@ -113,7 +116,7 @@ def approved_contracts(state, cat):
         rid=task.get("evidence",{}).get("report","")
         if dynamic_tasks([{"key":"report:"+rid}],{})!=[task]: continue
         contract=decision(raw.decode("utf-8"),task,cat)
-        if contract and contract==a.get("approved_contract"): admitted.add(contract)
+        if contract and contract==a.get("approved_contract") and a.get("contract_sha256")==contract_digest(cat[contract]): admitted.add(contract)
     return admitted
 
 def prompt(state, task):
@@ -169,7 +172,9 @@ def record(state, tid, run, out, success):
         with (dest/(tid+".md")).open("xb") as f:
             f.write(raw)
         a["report_sha256"]=hashlib.sha256(raw).hexdigest()
-        if contract: a["approved_contract"]=contract
+        if contract:
+            a["approved_contract"]=contract
+            a["contract_sha256"]=contract_digest(catalog()[contract])
     a["state"]="reviewed" if success else "stopped"
     p.write_text(json.dumps(a,indent=2)+"\n")
 
