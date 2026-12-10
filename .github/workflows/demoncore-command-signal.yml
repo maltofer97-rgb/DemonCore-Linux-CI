@@ -1,0 +1,13 @@
+name: DemonCore command signal
+on:
+  push:
+    branches: [dispatcher-control]
+    paths: ['dispatcher-command.json']
+permissions: {}
+jobs:
+  signal:
+    if: github.ref == 'refs/heads/dispatcher-control' && github.actor == github.repository_owner && github.run_attempt == 1 && github.event.deleted == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: echo "DemonCore control signal; no secrets or checkout"
