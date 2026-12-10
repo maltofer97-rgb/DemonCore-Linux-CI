@@ -60,6 +60,9 @@ int main(){
     MapNpcCommand retire{z,guid,MapNpcOp::Retire,0,0,0,0,deadline};
     assert(zones.submit(retire)&&!zones.take(1220,200,true)&&zones.take(1220,100,true));
     assert(!zones.nativeRemoved(1220,200,z.id,z.attempt,z.epoch,guid,false));
+    assert(zones.deferRemoval(retire)); // no effect was invoked
+    assert(!zones.nativeRemoved(1220,100,z.id,z.attempt,z.epoch,guid,false));
+    assert(zones.take(1220,100,true));
     assert(zones.nativeRemoved(1220,100,z.id,z.attempt,z.epoch,guid,false));
     assert(zones.receipt()->removed);
     MapNpcCoordinator expired(7);
