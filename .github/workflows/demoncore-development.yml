@@ -73,7 +73,7 @@ jobs:
           STATE_DIR: ${{ github.workspace }}/state
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 dispatcher/test_planner.py
+          python3 -m unittest discover -s dispatcher -p 'test_*.py'
           python3 dispatcher/develop.py reserve
           git -C state config user.name "DemonCore dispatcher"
           git -C state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -235,7 +235,7 @@ jobs:
 
   triage_review:
     needs: reserve
-    if: needs.reserve.outputs.triage != '' && github.run_attempt == 1
+    if: github.ref == 'refs/heads/main' && needs.reserve.outputs.triage != '' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     permissions:
@@ -243,7 +243,6 @@ jobs:
     env:
       TRIAGE_ID: ${{ needs.reserve.outputs.triage }}
       STATE_DIR: ${{ github.workspace }}/state
-      TRIAGE_OUT: ${{ runner.temp }}/demoncore-triage
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
@@ -263,7 +262,7 @@ jobs:
       - name: Independent Sentinel review of typed evidence
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-        run: python3 dispatcher/triage.py execute
+        run: TRIAGE_OUT="$RUNNER_TEMP/demoncore-triage" python3 dispatcher/triage.py execute
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: triage-report
@@ -272,7 +271,7 @@ jobs:
           if-no-files-found: error
   triage_record:
     needs: [reserve, triage_review]
-    if: always() && needs.reserve.result == 'success' && needs.reserve.outputs.triage != '' && github.run_attempt == 1
+    if: always() && github.ref == 'refs/heads/main' && needs.reserve.result == 'success' && needs.reserve.outputs.triage != '' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -281,7 +280,6 @@ jobs:
       TRIAGE_ID: ${{ needs.reserve.outputs.triage }}
       TRIAGE_RESULT: ${{ needs.triage_review.result }}
       STATE_DIR: ${{ github.workspace }}/state
-      TRIAGE_OUT: ${{ runner.temp }}/demoncore-triage
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
@@ -297,7 +295,7 @@ jobs:
           path: ${{ runner.temp }}/demoncore-triage
       - name: Record advisory outcome without executing model output
         run: |
-          python3 dispatcher/triage.py record
+          TRIAGE_OUT="$RUNNER_TEMP/demoncore-triage" python3 dispatcher/triage.py record
           git -C state config user.name "DemonCore dispatcher"
           git -C state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C state add -- dispatcher/triage-attempts
