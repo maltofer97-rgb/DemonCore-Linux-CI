@@ -7,7 +7,7 @@ FROM quest_template q LEFT JOIN world_quest_update u ON q.ID=u.QuestID
 WHERE q.QuestInfoID IN (139,142,146,149,150) OR q.ID IN (46199,46182,46110,45856)
 ORDER BY q.QuestInfoID,q.QuestSortID,q.ID,u.EventID,u.VariableID;
 SELECT 'native world quest rotation' AS section;
-SELECT QuestInfoID,ZoneID,PrimaryID,Min,Max,AllMax,Chance
+SELECT QuestInfoID,ZoneID,PrimaryID,`Min`,`Max`,AllMax,Chance
 FROM world_quest_template WHERE QuestInfoID IN (139,142,146,149,150)
 ORDER BY QuestInfoID,ZoneID,PrimaryID;
 SELECT 'native game events and event-owned spawns' AS section;
