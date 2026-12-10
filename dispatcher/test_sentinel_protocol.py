@@ -19,20 +19,32 @@ class ProtocolTests(unittest.TestCase):
         raw='{"decision":"APPROVE","contract":"A012","reason":"valid"}'
         for s in (raw+raw,"prefix "+raw,raw+" suffix",raw[:-1],'{"decision":"APPROVE","decision":"NEEDS_EVIDENCE","contract":"A012","reason":"x"}',raw.replace('"valid"','NaN'),raw.replace('"valid"','"\\ud800"'),raw.replace('"A012"','"A013"'),raw.replace('"valid"','" "'),raw.replace('"valid"','"x\\u0000"'),"\x60\x60\x60python\n"+raw+"\n\x60\x60\x60","x"*16001):
             with self.subTest(s=s[:80]),self.assertRaises(ValueError):parse_decision(s,{"A012"})
-    def test_transport_zero_cost_and_json_mode(self):
+    def test_transport_zero_cost_and_native_messages(self):
         answer='{"decision":"APPROVE","contract":"A012","reason":"valid"}'
-        r={"usage":{"opencode":{"billing_source":"go-plus"},"cost":0},"choices":[{"finish_reason":"stop","message":{"content":answer}}]}
+        r={"usage":{"opencode":{"billing_source":"go-plus"},"cost":0},"type":"message","role":"assistant","stop_reason":"end_turn","content":[{"type":"thinking","thinking":"internal"},{"type":"text","text":answer}]}
         quota=lambda k:{"rolling":0,"weekly":0,"monthly":0}
         with patch("sentinel_go.urllib.request.build_opener") as b:
             b.return_value.open.return_value=io.BytesIO(json.dumps(r).encode())
             self.assertEqual(structured_call("fixture-key","JSON test",quota),answer)
             req=b.return_value.open.call_args.args[0]
-            self.assertEqual(json.loads(req.data)["response_format"],{"type":"json_object"})
+            self.assertTrue(req.full_url.endswith("/go/anthropic/v1/messages"))
+            self.assertEqual(req.get_header("Anthropic-version"),"2023-06-01")
+            self.assertNotIn("tools",json.loads(req.data))
+            self.assertNotIn("response_format",json.loads(req.data))
             self.assertEqual(json.loads(req.data)["model"],"minimax-m3")
             self.assertEqual(b.return_value.open.call_count,1)
         for usage in ({"opencode":{"billing_source":"balance"},"cost":0},{"opencode":{"billing_source":"go-plus"},"cost":0.01}):
             with patch("sentinel_go.urllib.request.build_opener") as b:
                 b.return_value.open.return_value=io.BytesIO(json.dumps({**r,"usage":usage}).encode())
+                with self.assertRaises(ValueError):structured_call("fixture-key","JSON test",quota)
+                self.assertEqual(b.return_value.open.call_count,1)
+
+    def test_native_rejects_tools_and_truncation(self):
+        quota=lambda k:{"rolling":0,"weekly":0,"monthly":0}
+        r={"usage":{"opencode":{"billing_source":"go-plus"},"cost":0},"type":"message","role":"assistant","stop_reason":"end_turn","content":[{"type":"text","text":"{}"}]}
+        for bad in ({**r,"stop_reason":"max_tokens"},{**r,"content":[{"type":"tool_use","name":"x"}]},{**r,"content":[{"type":"thinking","thinking":"no final answer"}]},{**r,"content":[{"type":"unknown"}]}):
+            with patch("sentinel_go.urllib.request.build_opener") as b:
+                b.return_value.open.return_value=io.BytesIO(json.dumps(bad).encode())
                 with self.assertRaises(ValueError):structured_call("fixture-key","JSON test",quota)
                 self.assertEqual(b.return_value.open.call_count,1)
 
