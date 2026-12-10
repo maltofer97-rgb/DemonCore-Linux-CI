@@ -25,14 +25,15 @@ class ArtifactTests(unittest.TestCase):
             with zipfile.ZipFile(stream,"w") as z:z.writestr("manifest.json",m)
             raw=stream.getvalue()
             meta={"id":456,"name":"demoncore-audit-reports","expired":False,"size_in_bytes":len(raw),"digest":"sha256:"+hashlib.sha256(raw).hexdigest(),"workflow_run":{"id":123,"head_sha":sha,"head_branch":"main","repository_id":7,"head_repository_id":7}}
-            v=art.verify(state,run,sha,[meta],lambda _:raw)
+            v=art.verify(state,run,sha,[meta],lambda _:raw,7)
             self.assertEqual(v["reason"],"TimeoutError")
             self.assertEqual(v["billing"],"unknown")
             self.assertTrue(v["retained_state_matches"])
-            with self.assertRaises(ValueError):art.verify(state,run,sha,[meta],lambda _:raw+b"x")
-            with self.assertRaises(ValueError):art.verify(state,run,sha,[{**meta,"expired":True}],lambda _:raw)
+            with self.assertRaises(ValueError):art.verify(state,run,sha,[meta],lambda _:raw,8)
+            with self.assertRaises(ValueError):art.verify(state,run,sha,[meta],lambda _:raw+b"x",7)
+            with self.assertRaises(ValueError):art.verify(state,run,sha,[{**meta,"expired":True}],lambda _:raw,7)
             (folder/"manifest.json").write_bytes(m+b" ")
-            with self.assertRaises(ValueError):art.verify(state,run,sha,[meta],lambda _:raw)
+            with self.assertRaises(ValueError):art.verify(state,run,sha,[meta],lambda _:raw,7)
     def test_v3_task_identity(self):
         item={"key":"ci:123","sha":"a"*40}
         old=triage.dynamic_tasks([item],{})[0]

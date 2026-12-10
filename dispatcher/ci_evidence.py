@@ -132,6 +132,6 @@ def gh_collector(repo,evidence,state=None):
         run=evidence["run"]
         meta=api("actions/runs/"+run)
         if meta.get("run_attempt")!=1 or meta.get("workflow_id")!=447409641:raise ValueError("Untrusted artifact producer")
-        data["artifact"]=artifact_evidence.verify(state,run,evidence["sha"],api("actions/runs/"+run+"/artifacts")["artifacts"],lambda ident:capture(["api","repos/"+repo+"/actions/artifacts/"+ident+"/zip"]))
+        data["artifact"]=artifact_evidence.verify(state,run,evidence["sha"],api("actions/runs/"+run+"/artifacts")["artifacts"],lambda ident:capture(["api","repos/"+repo+"/actions/artifacts/"+ident+"/zip"]),meta["repository"]["id"])
         data["version"]=3
     return validate(data,evidence)

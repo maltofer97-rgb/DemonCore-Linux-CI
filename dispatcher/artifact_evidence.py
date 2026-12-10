@@ -29,12 +29,12 @@ def validate(summary):
         raise ValueError("Invalid stopped outcome")
     return summary
 
-def verify(state,run,sha,metadata,download):
+def verify(state,run,sha,metadata,download,repository_id):
     if not RUN.fullmatch(run) or not re.fullmatch(r"[0-9a-f]{40}",sha):raise ValueError("Invalid run")
     matches=[a for a in metadata if a.get("name")=="demoncore-audit-reports"]
     if len(matches)!=1:raise ValueError("Missing or duplicate artifact")
     a=matches[0]; ident=str(a["id"]); link=a["workflow_run"]
-    if not RUN.fullmatch(ident) or a.get("expired") is not False or type(a.get("size_in_bytes")) is not int or not 0<a["size_in_bytes"]<=MAX_ZIP or str(link.get("id"))!=run or link.get("head_sha")!=sha or link.get("head_branch")!="main" or link.get("repository_id")!=link.get("head_repository_id"):
+    if not RUN.fullmatch(ident) or a.get("expired") is not False or type(a.get("size_in_bytes")) is not int or not 0<a["size_in_bytes"]<=MAX_ZIP or str(link.get("id"))!=run or link.get("head_sha")!=sha or link.get("head_branch")!="main" or type(repository_id) is not int or repository_id<=0 or link.get("repository_id")!=repository_id or link.get("head_repository_id")!=repository_id:
         raise ValueError("Artifact provenance mismatch")
     digest=a.get("digest","")
     if not re.fullmatch(r"sha256:[0-9a-f]{64}",digest):raise ValueError("Missing archive digest")
