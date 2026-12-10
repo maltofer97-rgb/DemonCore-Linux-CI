@@ -1,0 +1,38 @@
+import copy
+import datetime as dt
+import json
+import pathlib
+import tempfile
+import unittest
+from unittest.mock import patch
+import native_review_gate as gate
+import adaptive_budget as budget
+
+class NativeGateTests(unittest.TestCase):
+    def setUp(self):
+        self.t=gate.targets()[0]
+        self.p={"state":"open","draft":True,"head":{"sha":self.t["head"],"ref":self.t["branch"],"repo":{"full_name":gate.REPO}},
+                "base":{"ref":"main","repo":{"full_name":gate.REPO}},"changed_files":len(self.t["files"]),"user":{"login":"maltofer97-rgb"}}
+    def test_pr_identity(self):
+        self.assertTrue(gate.pr_matches(self.p,self.t))
+        for key,value in (("state","closed"),("draft",False),("changed_files",10),("user",{"login":"unknown"})):
+            p=copy.deepcopy(self.p);p[key]=value
+            self.assertFalse(gate.pr_matches(p,self.t))
+        p=copy.deepcopy(self.p);p["head"]["sha"]="0"*40
+        self.assertFalse(gate.pr_matches(p,self.t))
+    def test_exact_success(self):
+        t=self.t;k="build"
+        r={"id":t[k+"_run"],"workflow_id":t[k+"_workflow"],"head_sha":t["head"],"head_branch":t["branch"],
+           "repository":{"full_name":gate.REPO},"head_repository":{"full_name":gate.REPO},
+           "event":"pull_request","run_attempt":1,"status":"completed","conclusion":"success"}
+        self.assertTrue(gate.run_matches(r,t,k))
+        for key,value in (("conclusion","failure"),("status","in_progress"),("run_attempt",2),("workflow_id",1),("head_sha","0"*40),("event","push")):
+            self.assertFalse(gate.run_matches({**r,key:value},t,k))
+    def test_shared_budget(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d);p=gate.reservation_path(root,self.t);p.parent.mkdir(parents=True)
+            now=dt.datetime(2026,12,10,tzinfo=dt.timezone.utc)
+            p.write_text(json.dumps({"agent":"Sentinel",**budget.stamp({"rolling":0,"weekly":0,"monthly":0},now)}))
+            self.assertEqual(budget.counts(root,now=now)["Sentinel"],1)
+            with patch.object(gate,"exact_context",side_effect=AssertionError("reserved task must not be reviewed again")):
+                self.assertIsNone(gate.select(root))
