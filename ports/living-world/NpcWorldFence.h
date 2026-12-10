@@ -35,6 +35,13 @@ public:
         if(it==attempted_.end()||!(it->second==n)||!guid.valid()||owned_.count(n.id)||guids_.count(guid))return false;
         owned_.emplace(n.id,OwnedNpc{n,guid});guids_.insert(guid);return true;
     }
+    // Adopt only a verified native tag in this process; never authorize new spawn.
+    bool adopt(const NpcIdentity& n,RuntimeGuid guid,bool freshRead,bool exclusiveOwner,bool onMapThread) {
+        if(!n.valid()||n.epoch!=epoch_||!freshRead||!exclusiveOwner||!onMapThread||!guid.valid()||attempted_.size()>=RecoveryLimit)return false;
+        if(attempted_.count(n.id)||owned_.count(n.id)||guids_.count(guid))return false;
+        attempted_.emplace(n.id,n);
+        return bind(n,guid);
+    }
     const OwnedNpc* owned(std::uint64_t id)const {
         auto it=owned_.find(id);return it==owned_.end()?nullptr:&it->second;
     }
