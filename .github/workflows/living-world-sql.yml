@@ -53,3 +53,8 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic ports/living-world/test_native_content_policy.cpp -o "$RUNNER_TEMP/native-content-policy"
           "$RUNNER_TEMP/native-content-policy"
           echo 'PASS production deny-by-default native content policy'
+
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all ports/living-world/test_native_assault_observation.cpp -o "$RUNNER_TEMP/native-assault-observation"
+          "$RUNNER_TEMP/native-assault-observation"
+          export ASSAULT_EMITTER="$RUNNER_TEMP/native-assault-observation"
+          python3 ports/living-world/test_native_assault_sql.py
