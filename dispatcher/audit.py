@@ -12,7 +12,7 @@ from develop import validate_meters, quota as go_quota
 from sentinel_go import call_agent
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ROLES = {"Titan": ("glm-5.3",25), "Phantom": ("deepseek-v4.1-flash",35), "Atlas": ("mimo-v2.6-flash",20), "Sentinel": ("minimax-m3",15)}
+ROLES = {"Titan": ("glm-5.3",25), "Phantom": ("deepseek-v4.1-flash",35), "Atlas": ("mimo-v2.6-flash",20), "Sentinel": ("minimax-m3",15), "Arcanist": ("mimo-v2.6-flash",5)}
 CORE = "4cf91b4806e285ab14d3053de13282783addf01f"
 BOTS = "ab4f4b182a27a2720d23e7ae89fae5ede53a9296"
 import base64
@@ -21,6 +21,9 @@ EVIDENCE["D03"]=[["slash0x/DestinyCore","src/server/game/Scripting/ScriptMgr.h",
 EVIDENCE["D11"]=[["ZhengPeiRu21/mod-individual-progression","src/IndividualProgression.cpp","865560587f0ebb202c4d73852f68358a3f398aeb"]]
 EVIDENCE["D10"].append(["vrzgames/mod-playerbots-city-life","src/mod_playerbots_city_life.cpp","84d531cdbf1c0808f83fc955d72a350bf079ef04"])
 EVIDENCE["D10"].append(["Hisha/mod-living-world","src/core/CalendarManager.cpp","c83b37e3ecb3ea3a0b90dab7ed7d65747b9a4f2a"])
+
+EVIDENCE["D14"]=[["DemonCore-Legion/DemonCore","src/server/scripts/Spells/spell_warrior.cpp","07661ea838359e6ccbe847033989634347f6894b"],["DemonCore-Legion/DemonCore","src/server/scripts/Spells/spell_mage.cpp","7e3cd9086c91dbd3ec6eeecf4d34064bffc6d887"],["DemonCore-Legion/DemonCore","src/server/scripts/Spells/spell_dh.cpp","d76214e073803434367afd27672e86775bc0ff5e"]]
+CLASS_EXCERPTS={"07661ea838359e6ccbe847033989634347f6894b":[133,151],"7e3cd9086c91dbd3ec6eeecf4d34064bffc6d887":[300,335],"d76214e073803434367afd27672e86775bc0ff5e":[34,75]}
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs): return None
@@ -61,7 +64,8 @@ def sources(entries):
         if hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()!=sha:
             raise RuntimeError("Blob digest mismatch")
         lines=raw.decode("utf-8").splitlines()
-        parts.append(f"{repo}/{path} blob {sha}\n"+"\n".join(f"{i+1}: {s[:300]}" for i,s in enumerate(lines[:100])))
+        first,last=CLASS_EXCERPTS.get(sha,(1,100))
+        parts.append(f"{repo}/{path} blob {sha}\n"+"\n".join(f"{i+first}: {s[:300]}" for i,s in enumerate(lines[first-1:last])))
     return "\n\n".join(parts)[:12000]
 
 def select(state):
