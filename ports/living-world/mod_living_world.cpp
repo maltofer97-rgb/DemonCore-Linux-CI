@@ -2,6 +2,7 @@
 #include "Config.h"
 #include "LivingWorldLifecycle.h"
 #include "AsyncEventStore.h"
+#include "AsyncNativeAssaultObserver.h"
 // Native NPC world effects are separately opt-in and disabled by default.
 #include "LegionNpcAdapter.h"
 #include "AsyncNpcOwnerPump.h"
@@ -16,6 +17,7 @@ public:
         const bool db=enabled&&sConfigMgr->GetBoolDefault("LivingWorld.DatabaseEnabled",false);
         const bool recovery=sConfigMgr->GetBoolDefault("LivingWorld.RecoveryEnabled",false);
         store_.start(db,recovery);
+        nativeAssault_.start(enabled&&sConfigMgr->GetBoolDefault("LivingWorld.NativeAssaultObservationEnabled",false));
         ownerRequested_=demoncore::living::fixtureEnabled()&&db&&recovery&&sConfigMgr->GetBoolDefault("LivingWorld.NpcWorldEnabled",false);
     }
     void OnUpdate(uint32 diff) override {
@@ -24,6 +26,7 @@ public:
         if (seconds>=0) {
             lifecycle_.update(diff, static_cast<std::uint64_t>(seconds));
             store_.update(diff, static_cast<std::uint64_t>(seconds));
+            nativeAssault_.update(static_cast<std::uint64_t>(seconds));
         }
         if(ownerRequested_&&store_.healthy()&&store_.recovery().ready()) { owner_.start(true);ownerRequested_=false; }
         owner_.update();
@@ -48,13 +51,14 @@ public:
     // Cancellation never rearms a drained or draining owner in this process.
     void OnShutdown() override {
         owner_.stop();
-        store_.stop(); lifecycle_.stop();
+        nativeAssault_.stop(); store_.stop(); lifecycle_.stop();
     }
 private:
     bool ownerRequested_=false;
     demoncore::living::AsyncNpcOwnerPump owner_;
     demoncore::living::Lifecycle lifecycle_;
     demoncore::living::AsyncEventStore store_;
+    demoncore::living::AsyncNativeAssaultObserver nativeAssault_;
 };
 }
 void Addmod_living_worldScripts() {
