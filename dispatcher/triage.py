@@ -85,3 +85,46 @@ def prompt(state, task):
             "This is advisory only; it cannot authorize executable changes.\nEVENT:\n"+
             json.dumps({"kind":task["kind"],"evidence":task["evidence"]},sort_keys=True)+
             "\nDATA:\n"+context_for(state,task))
+
+def reservation(state, tid, run):
+    if not ID.fullmatch(tid): raise ValueError("Invalid triage ID")
+    p=state/"dispatcher/triage-attempts"/(tid+".json")
+    a=json.loads(p.read_text())
+    if a["id"]!=tid or a["run"]!=str(run) or a["state"]!="reserved":
+        raise ValueError("Invalid reservation")
+    task=a["task"]
+    kind,e=task["kind"],task["evidence"]
+    if kind=="ci": item={"key":"ci:"+e["run"],"sha":e["sha"]}
+    elif kind=="report": item={"key":"report:"+e["report"]}
+    elif kind=="sentinel_reject": item={"key":"reject:"+e["task"]}
+    else: raise ValueError("Invalid kind")
+    if dynamic_tasks([item],{})!=[task]:
+        raise ValueError("Invalid task contract")
+    return p,a
+
+def execute(state, tid, run, out):
+    from develop import model, MODELS
+    _,a=reservation(state,tid,run)
+    answer=model(MODELS["Sentinel"],prompt(state,a["task"]))
+    out.mkdir(parents=True,exist_ok=True)
+    (out/"report.md").write_text(answer,encoding="utf-8")
+
+def record(state, tid, run, out, success):
+    p,a=reservation(state,tid,run)
+    if success:
+        report=out/"report.md"
+        if not report.is_file() or report.is_symlink() or not 0<report.stat().st_size<=64000:
+            raise ValueError("Invalid review report")
+        dest=state/"dispatcher/triage-results";dest.mkdir(parents=True,exist_ok=True)
+        with (dest/(tid+".md")).open("x",encoding="utf-8") as f:
+            f.write(report.read_text(encoding="utf-8"))
+    a["state"]="reviewed" if success else "stopped"
+    p.write_text(json.dumps(a,indent=2)+"\n")
+
+if __name__=="__main__":
+    import os,sys
+    args=(pathlib.Path(os.environ["STATE_DIR"]),os.environ["TRIAGE_ID"],
+          os.environ["GITHUB_RUN_ID"],pathlib.Path(os.environ["TRIAGE_OUT"]))
+    if sys.argv[1]=="execute": execute(*args)
+    elif sys.argv[1]=="record": record(*args,os.environ["TRIAGE_RESULT"]=="success")
+    else: raise ValueError("Invalid operation")
