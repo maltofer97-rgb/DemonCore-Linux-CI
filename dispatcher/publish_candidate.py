@@ -42,7 +42,7 @@ def gated_merge(pr_url, head, base, origin):
             and re.fullmatch(r"[0-9a-f]{40}",head)
             and re.fullmatch(r"[0-9a-f]{40}",base)):
         return False
-    m=re.fullmatch(r"https://github\\.com/"+re.escape(REPO)+r"/pull/([1-9][0-9]*)",pr_url)
+    m=re.fullmatch(r"https://github\.com/"+re.escape(REPO)+r"/pull/([1-9][0-9]*)",pr_url)
     if not m:return False
     n=m.group(1)
     def matches(p, draft):
@@ -65,8 +65,8 @@ def gated_merge(pr_url, head, base, origin):
     try:
         p=inspect()
         if not matches(p,True) or p.get("mergeable") is not True:return False
-        run("gh","pr","ready",n,"--repo",REPO)
         ready=True
+        run("gh","pr","ready",n,"--repo",REPO)
         p=inspect()
         if not matches(p,False) or p.get("mergeable") is not True:raise RuntimeError("PR changed")
         git("fetch","--no-tags","origin","main")
