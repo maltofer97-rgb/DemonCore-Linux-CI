@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "mode": "native-first",
+  "tasks": [
+    {
+      "id": "N001",
+      "agent": "Atlas",
+      "path": "src/server/game/Miscellaneous/Formulas.h",
+      "status": "candidate",
+      "acceptance": "Missing XP rows return zero; valid XP unchanged; verify SQL and data compatibility."
+    },
+    {
+      "id": "N002",
+      "agent": "Arcanist",
+      "path": "src/server/game/Spells/SpellInfo.cpp",
+      "status": "candidate",
+      "acceptance": "A201 active in native GetEffect; verify boundary, difficulty fallback and valid effect parity."
+    },
+    {
+      "id": "N003",
+      "agent": "Phantom",
+      "path": "src/PlayerbotMgr.cpp",
+      "status": "candidate",
+      "acceptance": "No overflow or exception from invalid spell whitelist IDs; preserve valid IDs."
+    },
+    {
+      "id": "N004",
+      "agent": "Titan",
+      "path": "src/server/game/Events/GameEventMgr.cpp",
+      "status": "research",
+      "acceptance": "Integrate PR 1/9 only after real hooks, original native events, no duplicate spawn or rewards."
+    },
+    {
+      "id": "N005",
+      "agent": "Sentinel",
+      "path": "native/patches.json",
+      "status": "independent_review_required",
+      "acceptance": "Review exact source diff, licenses, missing-row semantics, bit shifts, parser parity, complete native CI and rollback."
+    }
+  ]
+}

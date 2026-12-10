@@ -94,7 +94,9 @@ def reserve():
     queue=replenish(state,values=values)
     cat=catalog(state)
     allocation=queue["adaptive_budget"]
-    selected=select_ready(queue,cat,p,allocation)
+    # Owner priority: stop spending inference on new standalone headers.
+    policy=json.loads((ROOT/"dispatcher/policy.json").read_text())
+    selected=None if policy.get("native_first") is True else select_ready(queue,cat,p,allocation)
     if selected:
         with (p/(selected["id"]+".json")).open("x") as f:
             record={"id":selected["id"],"state":"reserved","run":os.environ["GITHUB_RUN_ID"],"agent":cat[selected["id"].removesuffix("R1")]["agent"],**budget.stamp(values)}
