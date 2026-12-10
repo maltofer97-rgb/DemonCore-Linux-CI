@@ -91,6 +91,46 @@ class CycleTests(unittest.TestCase):
         self.assertNotIn("merge",create[0])
         self.assertIn("agents/A012",create[0])
 
+    def test_owner_authorized_gated_merge(self):
+        with patch.dict(os.environ,{"GITHUB_REPOSITORY":"owner/repo"}):
+            pub=importlib.import_module("publish_candidate")
+        base="a"*40
+        head="b"*40
+        repo="owner/repo"
+        env={"GITHUB_ACTIONS":"true","GITHUB_REF":"refs/heads/main",
+             "GITHUB_RUN_ATTEMPT":"1","GITHUB_WORKFLOW_REF":repo+"/.github/workflows/demoncore-development.yml@refs/heads/main",
+             "GITHUB_SHA":base}
+        pr={"state":"open","draft":True,"user":{"id":41898282},
+            "head":{"sha":head,"repo":{"full_name":repo}},
+            "base":{"sha":base,"ref":"main"},"commits":1,"changed_files":1,"mergeable":True}
+        url="https://github.com/"+repo+"/pull/23"
+        commands=[]
+        def run(*args,**kwargs):
+            commands.append(args)
+            return SimpleNamespace(stdout='{"merged":true}',returncode=0)
+        with patch.dict(os.environ,env),patch.object(pub,"REPO",repo),patch.object(pub,"run",side_effect=run),patch.object(pub,"git",return_value=base),patch.object(pub,"api",side_effect=[pr,{**pr,"draft":False}]):
+            self.assertTrue(pub.gated_merge(url,head,base,base))
+        self.assertIn("sha="+head,commands[-1])
+        self.assertIn("PUT",commands[-1])
+        for bad in ({**pr,"changed_files":2},{**pr,"mergeable":False},
+                    {**pr,"head":{"sha":"c"*40,"repo":{"full_name":repo}}},
+                    {**pr,"user":{"id":123}},{**pr,"base":{"sha":"c"*40,"ref":"main"}}):
+            with patch.dict(os.environ,env),patch.object(pub,"REPO",repo),patch.object(pub,"run") as call,patch.object(pub,"api",return_value=bad):
+                self.assertFalse(pub.gated_merge(url,head,base,base))
+                call.assert_not_called()
+        with patch.dict(os.environ,{**env,"GITHUB_RUN_ATTEMPT":"2"}),patch.object(pub,"REPO",repo),patch.object(pub,"api") as call:
+            self.assertFalse(pub.gated_merge(url,head,base,base))
+            call.assert_not_called()
+        with patch.dict(os.environ,env),patch.object(pub,"REPO",repo),patch.object(pub,"run") as call,patch.object(pub,"api") as read:
+            self.assertFalse(pub.gated_merge(url,head,base,"c"*40))
+            call.assert_not_called()
+            read.assert_not_called()
+        commands.clear()
+        with patch.dict(os.environ,env),patch.object(pub,"REPO",repo),patch.object(pub,"run",side_effect=run),patch.object(pub,"git",return_value="c"*40),patch.object(pub,"api",side_effect=[pr,{**pr,"draft":False},{**pr,"draft":False}]):
+            self.assertFalse(pub.gated_merge(url,head,base,base))
+        self.assertTrue(any("--undo" in c for c in commands))
+        self.assertFalse(any("PUT" in c for c in commands))
+
     def test_untrusted_or_expired_run_denied(self):
         meta={"id":123,"workflow_id":447409641,"head_branch":"main","run_attempt":1,"status":"completed","repository":{"full_name":"o/r"},"head_repository":{"full_name":"o/r"},"head_sha":"a"*40}
         jobs=[{"name":n,"conclusion":"success"} for n in ("reserve","audit")]
