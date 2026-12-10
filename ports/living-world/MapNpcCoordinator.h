@@ -64,7 +64,7 @@ public:
     }
     bool submit(const MapNpcCommand& c) {
         std::lock_guard<std::mutex> g(lock_);
-        if(!c.npc.valid()||c.npc.epoch!=epoch_||c.deadline<=Clock::now()||c.deadline>Clock::now()+std::chrono::seconds(5)||
+        if(!c.npc.valid()||c.npc.epoch!=epoch_||c.deadline<=Clock::now()||c.deadline>Clock::now()+std::chrono::seconds(c.op==MapNpcOp::Spawn?5:181)||
             stopped_||(draining_&&c.op==MapNpcOp::Spawn)||(c.op==MapNpcOp::Spawn?c.guid.valid():!c.guid.valid())||
             seen_.size()>=RecoveryLimit*3||pending_.size()+inflight_.size()+receipts_.size()>=RecoveryLimit||!seen_.emplace(c.npc.id,c.op).second)return false;
         pending_.push_back(c);return true;
@@ -84,6 +84,15 @@ public:
             return c;
         }
         return {};
+    }
+    // Requeue only before any world effect, e.g. waiting for native corpse decay.
+    bool deferRemoval(const MapNpcCommand& c) {
+        std::lock_guard<std::mutex> g(lock_);
+        auto it=inflight_.find(c.npc.id);
+        if(stopped_||c.op==MapNpcOp::Spawn||it==inflight_.end()||
+            !(it->second.npc==c.npc)||it->second.op!=c.op||!(it->second.guid==c.guid)||
+            it->second.deadline!=c.deadline||c.deadline<=Clock::now())return false;
+        pending_.push_back(it->second);inflight_.erase(it);return true;
     }
     bool finishSpawn(const NpcIdentity& n,RuntimeGuid guid,bool success) {
         std::lock_guard<std::mutex> g(lock_);
