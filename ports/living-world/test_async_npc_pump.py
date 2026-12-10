@@ -160,7 +160,11 @@ int main(){
         assert(removal&&removal->op==MapNpcOp::Drain&&removal->npc==cmd->npc);
         assert(!c->mailbox().nativeRemoved(0,0,42,cmd->npc.attempt,1,{124,456},true));
         assert(!c->mailbox().nativeRemoved(0,0,42,cmd->npc.attempt,1,guid,false));
-        assert(c->mailbox().nativeRemoved(0,0,42,cmd->npc.attempt,1,guid,true));
+        NpcDeathNotice death{0,0,42,cmd->npc.attempt,1,guid};
+        assert(c->mailbox().nativeDeath(death)&&c->mailbox().nativeDeath(death));
+        assert(c->mailbox().nativeRemoved(0,0,42,cmd->npc.attempt,1,guid,false));
+        db.tx("INSERT INTO lw_npc_death");
+        db.q("SELECT d.npc_id",row({"42"}));
         db.tx("SET state='removed'");
         db.q("SELECT a.state",row({"removed","drain","123","456"}));
         db.q("a.state='live'",emptyWork());
