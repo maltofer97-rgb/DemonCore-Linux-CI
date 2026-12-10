@@ -36,7 +36,21 @@ class TC_GAME_API TempSummon : public Creature""")
     change(header,
         "TempSummon* SummonCreature(uint32 entry, Position const& pos, SummonPropertiesEntry const* properties = nullptr, uint32 duration = 0, Unit* summoner = nullptr, ObjectGuid targetGuid = ObjectGuid::Empty, uint32 spellId = 0, int32 vehId = 0, ObjectGuid viewerGuid = ObjectGuid::Empty, GuidUnorderedSet* viewersList = nullptr);",
         "TempSummon* SummonCreature(uint32 entry, Position const& pos, SummonPropertiesEntry const* properties = nullptr, uint32 duration = 0, Unit* summoner = nullptr, ObjectGuid targetGuid = ObjectGuid::Empty, uint32 spellId = 0, int32 vehId = 0, ObjectGuid viewerGuid = ObjectGuid::Empty, GuidUnorderedSet* viewersList = nullptr, LivingWorldNpcTag const* livingWorldTag = nullptr);")
+    change(header,"        bool IsGridLoaded(float x, float y) const;","        bool IsGridLoaded(float x, float y) const;\n        bool IsLivingWorldUpdateThread() const;")
     source="src/server/game/Maps/Map.cpp"
+    change(source,"void Map::Update(const uint32 t_diff)\n{", """namespace {
+thread_local Map const* lwActiveMap = nullptr;
+struct LivingWorldMapScope
+{
+    Map const* previous;
+    explicit LivingWorldMapScope(Map const* map) : previous(lwActiveMap) { lwActiveMap=map; }
+    ~LivingWorldMapScope() { lwActiveMap=previous; }
+};
+}
+bool Map::IsLivingWorldUpdateThread() const { return lwActiveMap==this; }
+void Map::Update(const uint32 t_diff)
+{
+    LivingWorldMapScope lwScope(this);""")
     change(source,
         "GuidUnorderedSet* viewersList /*= NULL*/)\n{\n    if (summoner && entry",
         "GuidUnorderedSet* viewersList /*= NULL*/, LivingWorldNpcTag const* livingWorldTag)\n{\n    if (livingWorldTag && (!livingWorldTag->Valid() || properties || duration || summoner || !targetGuid.IsEmpty() || spellId || vehId || !viewerGuid.IsEmpty() || viewersList))\n        return nullptr;\n    if (summoner && entry")
