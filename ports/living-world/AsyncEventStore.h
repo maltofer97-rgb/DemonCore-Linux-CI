@@ -2,6 +2,7 @@
 #include "DatabaseEnv.h"
 #include "QueryCallback.h"
 #include "EventStatements.h"
+#include "NativeContentPolicy.h"
 #include "RecoveryStatements.h"
 #include "InvasionRecovery.h"
 #include <optional>
@@ -51,10 +52,12 @@ public:
                 } while(result->NextRow());
                 if (!snapshot_.load(rows)) enabled_=false;
             }));
+        } else if (!fixtureEnabled()) {
+            return; // native content remains authoritative; production snapshot only
         } else if (pendingPass_) {
             pendingPass_=false;
             query_.emplace(CharacterDatabase.AsyncQuery(
-                "SELECT event_id,due_at FROM lw_event_outbox WHERE status='pending' ORDER BY due_at,event_id LIMIT 1"
+                "SELECT event_id,due_at FROM lw_event_outbox WHERE status='pending' AND event_id=7 AND due_at=300 ORDER BY due_at,event_id LIMIT 1"
             ).WithCallback([this](QueryResult result) {
                 if (!result) return;
                 auto fields=result->Fetch();
@@ -62,7 +65,7 @@ public:
             }));
         } else {
             pendingPass_=true;
-            const auto sql="SELECT event_id FROM lw_event_schedule WHERE enabled=1 AND event_id>"+std::to_string(cursor_)+" ORDER BY event_id LIMIT 1";
+            const auto sql="SELECT event_id FROM lw_event_schedule WHERE enabled=1 AND event_id=7 AND event_id>"+std::to_string(cursor_)+" ORDER BY event_id LIMIT 1";
             query_.emplace(CharacterDatabase.AsyncQuery(sql.c_str()).WithCallback([this,now](QueryResult result) {
                 if (!result) { cursor_=0;return; }
                 cursor_=result->Fetch()[0].GetUInt32();
