@@ -45,7 +45,7 @@
       "reports": [
         "DC-D05"
       ],
-      "state": "ready"
+      "state": "reserved_or_blocked"
     },
     {
       "depends": [
@@ -114,6 +114,12 @@
       "priority": 0,
       "reason": "inspect failed trusted CI; no automatic infrastructure patch",
       "sha": "f466d037768cdd7c6c01fb40f056eec0c36c8c4b"
+    },
+    {
+      "key": "ci:48432905003",
+      "priority": 0,
+      "reason": "inspect failed trusted CI; no automatic infrastructure patch",
+      "sha": "9b42ee2d570a5b26a08ab7119fc9c5f0d26b86f0"
     },
     {
       "key": "report:DC-D01",
