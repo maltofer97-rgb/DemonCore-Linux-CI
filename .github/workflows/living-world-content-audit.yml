@@ -55,6 +55,10 @@ jobs:
           docker exec -i "$DB_CONTAINER" mysql -uroot -pfixture-only --batch world_fixture < ports/living-world/audit/native_content_inventory.sql > audit-results/inventory.tsv
           test -s audit-results/inventory.tsv
           wc -l audit-results/inventory.tsv
+      - name: Audit current update metadata and exact Azshara GUID links
+        env:
+          DB_CONTAINER: ${{ job.services.world.id }}
+        run: python3 ports/living-world/audit/audit_updates.py core audit-results
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
