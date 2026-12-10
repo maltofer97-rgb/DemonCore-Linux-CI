@@ -11,11 +11,12 @@ struct RuntimeGuid {
     bool operator==(const RuntimeGuid& g)const{return key()==g.key();}
     bool operator<(const RuntimeGuid& g)const{return key()<g.key();}
 };
+inline bool validWorldRoute(std::uint32_t map,std::uint32_t zone){return (map==1220||map==1669)?zone!=0:zone==0;}
 struct NpcIdentity {
     std::uint64_t id=0,attempt=0,epoch=0;
     InvasionKey invasion;
     std::uint32_t entry=0,map=0,instance=0;
-    bool valid()const{return id&&attempt&&epoch&&invasion.event&&invasion.stage&&invasion.stage<=64&&invasion.revision&&entry&&!instance;}
+    bool valid()const{return id&&attempt&&epoch&&invasion.event&&invasion.stage&&invasion.stage<=64&&invasion.revision&&entry&&validWorldRoute(map,instance);}
     auto key()const{return std::make_tuple(id,attempt,epoch,invasion.event,invasion.due,invasion.stage,invasion.revision,entry,map,instance);}
     bool operator==(const NpcIdentity& n)const{return key()==n.key();}
 };
