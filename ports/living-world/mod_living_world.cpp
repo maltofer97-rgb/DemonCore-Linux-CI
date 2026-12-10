@@ -32,6 +32,10 @@ public:
         auto c=owner_.coordinator();
         if(c&&map)c->onMapTick(*map);
     }
+    void OnLivingWorldNpcDeath(uint32 map,uint32 instance,uint64 id,uint64 attempt,uint64 epoch,uint64 high,uint64 low) override {
+        auto c=owner_.coordinator();
+        if(c)c->onDeath({map,instance,id,attempt,epoch,{high,low}});
+    }
     void OnLivingWorldNpcRemoved(uint32 map,uint32 instance,uint64 id,uint64 attempt,uint64 epoch,uint64 high,uint64 low,bool wasAlive) override {
         auto c=owner_.coordinator();
         if(c)c->onRemoved(map,instance,id,attempt,epoch,{high,low},wasAlive);
