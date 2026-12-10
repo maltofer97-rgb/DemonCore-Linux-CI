@@ -43,9 +43,14 @@ public:
             queue_.stop();
         // No success here; native post-delete callback is required.
     }
-    void onRemoved(std::uint32_t map,std::uint32_t instance,std::uint64_t id,std::uint64_t attempt,std::uint64_t epoch,RuntimeGuid guid) {
+    void onRemoved(std::uint32_t map,std::uint32_t instance,std::uint64_t id,std::uint64_t attempt,std::uint64_t epoch,RuntimeGuid guid,bool wasAlive) {
         if(epoch!=epoch_)return;
-        if(!queue_.nativeRemoved(map,instance,id,attempt,epoch,guid))queue_.stop();
+        if(!queue_.nativeRemoved(map,instance,id,attempt,epoch,guid,wasAlive))queue_.stop();
+    }
+    void onMapDestroyed(Map& map) {
+        std::lock_guard<std::mutex> g(registryLock_);
+        auto it=adapters_.find(map.GetId());
+        if(it!=adapters_.end()&&it->second.map==&map){queue_.stop();adapters_.erase(it);}
     }
 private:
     struct Entry {Map* map;std::shared_ptr<LegionNpcAdapter> adapter;};
