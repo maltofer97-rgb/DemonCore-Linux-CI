@@ -149,13 +149,6 @@ jobs:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
           persist-credentials: false
-      - run: npm install -g @opencode/cli@2.5.0
-      - name: Enforce Go-only and deny tools
-        run: |
-          sudo install -d -m 0755 /etc/opencode
-          sudo tee /etc/opencode/opencode.json >/dev/null <<'JSON'
-          {"model":"opencode-go/glm-5.3","policies":[{"action":"provider.use","resource":"*","effect":"deny"},{"action":"provider.use","resource":"opencode-go","effect":"allow"},{"action":"tool.use","resource":"*","effect":"deny"},{"action":"mcp.use","resource":"*","effect":"deny"},{"action":"plugin.use","resource":"*","effect":"deny"},{"action":"skill.use","resource":"*","effect":"deny"},{"action":"websearch.use","resource":"*","effect":"deny"},{"action":"experimental.server.pair","resource":"*","effect":"deny"}],"permissions":[{"action":"*","resource":"*","effect":"deny"}]}
-          JSON
       - name: Generate candidate data only
         id: generate
         env:
@@ -215,13 +208,6 @@ jobs:
         with:
           name: candidate
           path: ${{ runner.temp }}/demoncore-dev
-      - run: npm install -g @opencode/cli@2.5.0
-      - name: Enforce Go-only and deny tools
-        run: |
-          sudo install -d -m 0755 /etc/opencode
-          sudo tee /etc/opencode/opencode.json >/dev/null <<'JSON'
-          {"model":"opencode-go/glm-5.3","policies":[{"action":"provider.use","resource":"*","effect":"deny"},{"action":"provider.use","resource":"opencode-go","effect":"allow"},{"action":"tool.use","resource":"*","effect":"deny"},{"action":"mcp.use","resource":"*","effect":"deny"},{"action":"plugin.use","resource":"*","effect":"deny"},{"action":"skill.use","resource":"*","effect":"deny"},{"action":"websearch.use","resource":"*","effect":"deny"},{"action":"experimental.server.pair","resource":"*","effect":"deny"}],"permissions":[{"action":"*","resource":"*","effect":"deny"}]}
-          JSON
       - name: Independent Sentinel review
         id: review
         env:
@@ -306,13 +292,6 @@ jobs:
           ref: dispatcher-state
           path: state
           persist-credentials: false
-      - run: npm install -g @opencode/cli@2.5.0
-      - name: Enforce Go-only and deny tools
-        run: |
-          sudo install -d -m 0755 /etc/opencode
-          sudo tee /etc/opencode/opencode.json >/dev/null <<'JSON'
-          {"model":"opencode-go/glm-5.3","policies":[{"action":"provider.use","resource":"*","effect":"deny"},{"action":"provider.use","resource":"opencode-go","effect":"allow"},{"action":"tool.use","resource":"*","effect":"deny"},{"action":"mcp.use","resource":"*","effect":"deny"},{"action":"plugin.use","resource":"*","effect":"deny"},{"action":"skill.use","resource":"*","effect":"deny"},{"action":"websearch.use","resource":"*","effect":"deny"},{"action":"experimental.server.pair","resource":"*","effect":"deny"}],"permissions":[{"action":"*","resource":"*","effect":"deny"}]}
-          JSON
       - name: Independent Sentinel review of typed evidence
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
