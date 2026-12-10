@@ -4,6 +4,9 @@ class RehearsalTests(unittest.TestCase):
     def test_insert_only_and_batch_guard(self):
         stmt=insert_missing("az_repair")
         self.assertIn("r.guid IS NULL AND @conflicts=0",stmt)
+        self.assertIn("CREATE TEMPORARY TABLE az_seen AS SELECT guid FROM `az_repair`",stmt)
+        self.assertIn("LEFT JOIN az_seen r",stmt)
+        self.assertNotIn("LEFT JOIN `az_repair`",stmt)
         self.assertNotIn("DELETE",stmt)
         self.assertNotIn("REPLACE",stmt)
         self.assertNotIn("IGNORE",stmt)

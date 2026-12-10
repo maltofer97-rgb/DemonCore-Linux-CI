@@ -65,11 +65,17 @@ def conflict_count(table,columns=COLUMNS):
     return "SELECT COUNT(*) FROM "+q(table)+" r JOIN az_expected e ON r.guid=e.guid WHERE NOT ("+eq+")"
 
 def insert_missing(table):
-    # One statement, all-or-none guard; cannot replace even a single row.
+    # A session-local GUID snapshot avoids MySQL 1137 (reading the target
+    # TEMPORARY table inside INSERT ... SELECT). No other session can mutate
+    # these tables between snapshot and insertion.
+    if table not in ("az_repair","az_conflict"):
+        raise ValueError("Unexpected temporary target")
     cols=",".join(map(q,COLUMNS))
     selected=",".join("e."+q(c) for c in COLUMNS)
-    return ("INSERT INTO "+q(table)+" ("+cols+") SELECT "+selected+
-        " FROM az_expected e LEFT JOIN "+q(table)+" r ON r.guid=e.guid"
+    return ("DROP TEMPORARY TABLE IF EXISTS az_seen;\n"
+        "CREATE TEMPORARY TABLE az_seen AS SELECT guid FROM "+q(table)+";\n"
+        "INSERT INTO "+q(table)+" ("+cols+") SELECT "+selected+
+        " FROM az_expected e LEFT JOIN az_seen r ON r.guid=e.guid"
         " WHERE r.guid IS NULL AND @conflicts=0;")
 
 def verify_result(data):
