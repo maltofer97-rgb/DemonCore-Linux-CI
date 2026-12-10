@@ -2,7 +2,7 @@ name: Arcanist class ability source audit
 on:
   push:
     branches: [audit/class-abilities]
-    paths: ['dispatcher/class_audit.py','dispatcher/class-audit-policy.json','.github/workflows/class-abilities-audit.yml']
+    paths: ['dispatcher/class_audit.py','dispatcher/test_class_audit.py','dispatcher/class-audit-policy.json','.github/workflows/class-abilities-audit.yml']
 permissions:
   contents: read
 concurrency:
@@ -22,6 +22,7 @@ jobs:
           git -C core remote add origin https://github.com/DemonCore-Legion/DemonCore.git
           git -C core fetch --depth=1 origin 4cf91b4806e285ab14d3053de13282783addf01f
           git -C core checkout --detach FETCH_HEAD
+          python3 -m unittest discover -s dispatcher -p test_class_audit.py
           python3 dispatcher/class_audit.py core > class-inventory.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
