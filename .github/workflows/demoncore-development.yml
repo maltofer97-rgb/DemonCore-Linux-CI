@@ -11,7 +11,9 @@ on:
     - cron: '43 * * * *'
   push:
     branches: [main]
-    paths: ['.github/workflows/demoncore-development.yml']
+    paths:
+      - '.github/workflows/demoncore-development.yml'
+      - 'dispatcher/spec_review.py'
 permissions:
   contents: read
 concurrency:
@@ -89,6 +91,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 dispatcher/publish_candidate.py recover
   quota:
+    outputs:
+      snapshot: ${{ steps.meter.outputs.snapshot }}
     needs: recover
     if: github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: ubuntu-24.04
@@ -98,9 +102,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Check Go allowance before reservation
+        id: meter
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-        run: python3 dispatcher/develop.py quota
+        run: python3 dispatcher/develop.py quota_snapshot
   reserve:
     needs: quota
     if: github.ref == 'refs/heads/main' && github.run_attempt == 1
@@ -113,6 +118,7 @@ jobs:
     outputs:
       task: ${{ steps.reserve.outputs.task }}
       triage: ${{ steps.reserve.outputs.triage }}
+      state_sha: ${{ steps.reserve.outputs.state_sha }}
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
@@ -124,6 +130,7 @@ jobs:
       - name: Reserve task before any inference
         id: reserve
         env:
+          GO_BUDGET_SNAPSHOT: ${{ needs.quota.outputs.snapshot }}
           STATE_DIR: ${{ github.workspace }}/state
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -136,6 +143,7 @@ jobs:
             git -C state commit -m "Reserve autonomous development attempt"
             git -C state push origin HEAD:dispatcher-state
           fi
+          echo "state_sha=$(git -C state rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   propose:
     outputs:
       invalid_candidate: ${{ steps.generate.outputs.invalid_candidate }}
@@ -145,9 +153,15 @@ jobs:
     timeout-minutes: 8
     env:
       DEV_TASK: ${{ needs.reserve.outputs.task }}
+      STATE_DIR: ${{ github.workspace }}/state
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: ${{ needs.reserve.outputs.state_sha }}
+          path: state
           persist-credentials: false
       - name: Generate candidate data only
         id: generate
@@ -171,9 +185,15 @@ jobs:
       contents: read
     env:
       DEV_TASK: ${{ needs.reserve.outputs.task }}
+      STATE_DIR: ${{ github.workspace }}/state
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: ${{ needs.reserve.outputs.state_sha }}
+          path: state
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
@@ -200,9 +220,15 @@ jobs:
     timeout-minutes: 8
     env:
       DEV_TASK: ${{ needs.reserve.outputs.task }}
+      STATE_DIR: ${{ github.workspace }}/state
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: ${{ needs.reserve.outputs.state_sha }}
+          path: state
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
@@ -223,6 +249,7 @@ jobs:
       pull-requests: write
     env:
       DEV_TASK: ${{ needs.reserve.outputs.task }}
+      STATE_DIR: ${{ github.workspace }}/state
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
@@ -230,6 +257,11 @@ jobs:
         with:
           name: candidate
           path: ${{ runner.temp }}/demoncore-dev
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: ${{ needs.reserve.outputs.state_sha }}
+          path: state
+          persist-credentials: false
       - name: Publish only reviewed header as draft
         run: python3 dispatcher/publish_candidate.py publish
   record:
@@ -280,6 +312,7 @@ jobs:
     timeout-minutes: 8
     permissions:
       contents: read
+      actions: read
     env:
       TRIAGE_ID: ${{ needs.reserve.outputs.triage }}
       STATE_DIR: ${{ github.workspace }}/state
@@ -292,10 +325,14 @@ jobs:
           ref: dispatcher-state
           path: state
           persist-credentials: false
+      - name: Collect verified CI and generated source evidence without Go credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: CI_CONTEXT="$RUNNER_TEMP/ci-context.json" TRIAGE_OUT="$RUNNER_TEMP/demoncore-triage" python3 dispatcher/triage.py collect
       - name: Independent Sentinel review of typed evidence
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-        run: TRIAGE_OUT="$RUNNER_TEMP/demoncore-triage" python3 dispatcher/triage.py execute
+        run: CI_CONTEXT="$RUNNER_TEMP/ci-context.json" TRIAGE_OUT="$RUNNER_TEMP/demoncore-triage" python3 dispatcher/triage.py execute
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: triage-report

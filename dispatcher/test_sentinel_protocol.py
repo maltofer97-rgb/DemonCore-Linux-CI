@@ -61,6 +61,7 @@ class ProtocolTests(unittest.TestCase):
                     else:
                         with self.assertRaises(ValueError):call_agent("fixture-key",model,"test",quota)
                     self.assertEqual(b.return_value.open.call_count,1)
+                    self.assertEqual(b.return_value.open.call_args.kwargs["timeout"],150 if model=="mimo-v2.6-flash" else 90)
                     req=b.return_value.open.call_args.args[0]
                     self.assertEqual(json.loads(req.data)["model"],model)
                     self.assertNotIn("tools",json.loads(req.data))
@@ -71,5 +72,15 @@ class ProtocolTests(unittest.TestCase):
             def closed(k):raise RuntimeError("Quota closed")
             with self.assertRaises(RuntimeError):call_agent("fixture-key","glm-5.3","test",closed)
             b.return_value.open.assert_not_called()
+
+    def test_timeout_does_not_repeat_inference(self):
+        from unittest.mock import Mock
+        q=Mock(return_value={"rolling":0,"weekly":0,"monthly":0})
+        with patch("sentinel_go.urllib.request.build_opener") as b:
+            b.return_value.open.side_effect=TimeoutError("fixture")
+            with self.assertRaises(TimeoutError):call_agent("fixture-key","mimo-v2.6-flash","test",q)
+            self.assertEqual(b.return_value.open.call_count,1)
+            self.assertEqual(b.return_value.open.call_args.kwargs["timeout"],150)
+            self.assertEqual(q.call_count,2)
 
 if __name__=="__main__":unittest.main()
