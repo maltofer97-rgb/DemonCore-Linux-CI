@@ -21,7 +21,7 @@ def inputs(state):
     published={p["headRefName"].split("/")[-1] for p in prs if not p["isCrossRepository"] and re.fullmatch(r"agents/A[0-9]{3}(?:R1)?",p["headRefName"]) and (p["state"]=="MERGED" or p["state"]=="OPEN" and p["isDraft"])}
     ci=gh(["run","list","--limit","50","--json","databaseId,workflowName,headBranch,headSha,conclusion,status"])
     return reports,attempts,published,ci
-def plan(reports,attempts,published,ci):
+def plan(reports,attempts,published,ci,approved=()):
     cat=catalog(); rows=[]; triage=[]
     complete={i.removesuffix("R1") for i in published}
     for tid,t in cat.items():
@@ -31,6 +31,7 @@ def plan(reports,attempts,published,ci):
         row={"id":tid,"priority":t.get("priority",0),"depends":deps,"reports":sources,"file":t["file"],"state":"ready"}
         if tid in complete:row["state"]="draft_or_merged"
         elif not set(sources)<=reports:row["state"]="waiting_evidence"
+        elif t.get("admission")=="sentinel" and tid not in approved:row["state"]="waiting_sentinel"
         elif not set(deps)<=complete:row["state"]="waiting_dependency"
         elif tid in attempts:
             a=attempts[tid]
@@ -53,7 +54,8 @@ def plan(reports,attempts,published,ci):
             triage.append({"key":"ci:"+str(r["databaseId"]),"priority":0,"reason":"inspect failed trusted CI; no automatic infrastructure patch","sha":r["headSha"]})
     # Unmapped completed audit findings become explicit research backlog, not arbitrary executable tests.
     mapped={s for t in cat.values() for s in t.get("reports",[])}
-    for rid in sorted(reports-mapped):
+    gated={s for t in cat.values() if t.get("admission")=="sentinel" and t["id"] not in approved for s in t.get("reports",[])}
+    for rid in sorted((reports-mapped)|(reports&gated)):
         triage.append({"key":"report:"+rid,"priority":1,"reason":"review findings and establish a fixed acceptance contract"})
     rows.sort(key=lambda r:(r["priority"],r["id"]))
     # Deduplicate by component path among ready tasks.
@@ -73,7 +75,7 @@ def plan(reports,attempts,published,ci):
             if r["state"]=="ready":r["state"]="waiting_publication"
     return {"version":1,"tasks":rows,"triage":sorted(triage.values(),key=lambda r:(r["priority"],r["key"])),"publication_blocked":blocked}
 def replenish(state):
-    result=plan(*inputs(state))
+    result=plan(*inputs(state),approved=dynamic.approved_contracts(state,catalog()))
     result["dynamic_tasks"]=dynamic.dynamic_tasks(result["triage"],dynamic.load_attempts(state))
     p=state/"dispatcher/dev-queue.json";p.parent.mkdir(parents=True,exist_ok=True)
     p.write_text(json.dumps(result,indent=2,sort_keys=True)+"\n")
