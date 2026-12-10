@@ -1,4 +1,6 @@
 import hashlib
+import importlib
+from types import SimpleNamespace
 import json
 import os
 import pathlib
@@ -64,6 +66,31 @@ class CycleTests(unittest.TestCase):
                 self.assertEqual(model.call_count,2)
                 self.assertEqual(model.call_args.args[0],"minimax-m3")
             self.assertEqual(triage.reserve(state,triage.dynamic_tasks(rows,{}),125),"")
+    def test_publication_is_draft_only(self):
+        with patch.dict(os.environ,{"GITHUB_REPOSITORY":"owner/repo"}):
+            pub=importlib.import_module("publish_candidate")
+        t=planner.catalog()["A012"]
+        raw="#pragma once\n#include <cstdint>\n"
+        commands=[]
+        def run(*args,**kwargs):
+            commands.append(args)
+            if args[:3]==("gh","pr","list"): return SimpleNamespace(stdout="[]",returncode=0)
+            if args[:2]==("git","ls-remote"): return SimpleNamespace(stdout="",returncode=0)
+            if args[:2]==("git","show"): return SimpleNamespace(stdout=raw,returncode=0)
+            return SimpleNamespace(stdout="fixture",returncode=0)
+        def git(*args):
+            if args[:1]==("rev-parse",): return "a"*40
+            if args[:1]==("rev-list",): return "a"*40+" "+"b"*40
+            if args[:1]==("diff",): return "A\t"+t["file"]
+            return ""
+        with patch.object(pub,"run",side_effect=run),patch.object(pub,"git",side_effect=git),patch.object(pub,"load_historical",return_value=t):
+            pub.publish("A012",raw)
+        create=[a for a in commands if a[:3]==("gh","pr","create")]
+        self.assertEqual(len(create),1)
+        self.assertIn("--draft",create[0])
+        self.assertNotIn("merge",create[0])
+        self.assertIn("agents/A012",create[0])
+
     def test_untrusted_or_expired_run_denied(self):
         meta={"id":123,"workflow_id":447409641,"head_branch":"main","run_attempt":1,"status":"completed","repository":{"full_name":"o/r"},"head_repository":{"full_name":"o/r"},"head_sha":"a"*40}
         jobs=[{"name":n,"conclusion":"success"} for n in ("reserve","audit")]
