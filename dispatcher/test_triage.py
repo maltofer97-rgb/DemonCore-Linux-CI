@@ -41,13 +41,16 @@ class DynamicTests(unittest.TestCase):
         a["task"]["agent"]="Other"
         p.write_text(json.dumps(a))
         with self.assertRaises(ValueError):triage.reservation(self.state,tid,123)
+    def ci_fixture(self):
+        return {"version":2,"run":"1","sha":"a"*40,"workflow":"DemonCore autonomous audit dispatcher","branch":"main","attempt":1,
+                "jobs":[{"id":"12","name":"record","conclusion":"failure","steps":[],"log_sha256":"b"*64,"diagnostics":[{"line":1,"event":"Audit stopped; state retained; inspect before retry"}]}]}
     def test_sentinel_call_and_record_no_retry(self):
         tid=triage.reserve(self.state,self.rows(),123,self.now)
         out=self.state/"artifact"
         with patch("develop.model",return_value="NEEDS_EVIDENCE") as call:
-            triage.execute(self.state,tid,123,out)
+            triage.execute(self.state,tid,123,out,self.ci_fixture())
             self.assertEqual(call.call_args.args[0],"minimax-m3")
-            self.assertIn("Only trusted event metadata",call.call_args.args[1])
+            self.assertIn("Audit stopped; state retained; inspect before retry",call.call_args.args[1])
         triage.record(self.state,tid,123,out,True)
         self.assertEqual(triage.load_attempts(self.state)[tid]["state"],"reviewed")
         self.assertEqual((self.state/"dispatcher/triage-results"/(tid+".md")).read_text(),"NEEDS_EVIDENCE")
@@ -67,7 +70,7 @@ class DynamicTests(unittest.TestCase):
         tid=triage.reserve(self.state,self.rows(),123,self.now)
         out=self.state/"artifact"
         with patch("develop.model",side_effect=RuntimeError("Quota gate closed")):
-            with self.assertRaises(RuntimeError):triage.execute(self.state,tid,123,out)
+            with self.assertRaises(RuntimeError):triage.execute(self.state,tid,123,out,self.ci_fixture())
         self.assertFalse(out.exists())
         self.assertEqual(triage.reserve(self.state,self.rows(),124,self.now),"")
 

@@ -280,6 +280,7 @@ jobs:
     timeout-minutes: 8
     permissions:
       contents: read
+      actions: read
     env:
       TRIAGE_ID: ${{ needs.reserve.outputs.triage }}
       STATE_DIR: ${{ github.workspace }}/state
@@ -292,10 +293,14 @@ jobs:
           ref: dispatcher-state
           path: state
           persist-credentials: false
+      - name: Collect verified CI diagnostics without Go credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: CI_CONTEXT="$RUNNER_TEMP/ci-context.json" TRIAGE_OUT="$RUNNER_TEMP/demoncore-triage" python3 dispatcher/triage.py collect
       - name: Independent Sentinel review of typed evidence
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-        run: TRIAGE_OUT="$RUNNER_TEMP/demoncore-triage" python3 dispatcher/triage.py execute
+        run: CI_CONTEXT="$RUNNER_TEMP/ci-context.json" TRIAGE_OUT="$RUNNER_TEMP/demoncore-triage" python3 dispatcher/triage.py execute
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: triage-report
