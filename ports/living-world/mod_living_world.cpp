@@ -4,6 +4,9 @@
 #include "AsyncEventStore.h"
 // Native adapter is compiled but not activated until a map-thread coordinator is proven.
 #include "LegionNpcAdapter.h"
+#include "NativeMapNpcCoordinator.h"
+#include "NpcOwnerStatements.h"
+#include <memory>
 #include <chrono>
 namespace {
 class LivingWorldScript final : public WorldScript {
@@ -24,8 +27,26 @@ public:
         }
         // No schedule definitions loaded or gameplay actions admitted yet.
     }
-    void OnShutdown() override { store_.stop(); lifecycle_.stop(); }
+    void OnLivingWorldMapUpdate(Map* map) override {
+        auto c=std::atomic_load(&native_);
+        if(c&&map)c->onMapTick(*map);
+    }
+    void OnLivingWorldNpcRemoved(uint32 map,uint32 instance,uint64 id,uint64 attempt,uint64 epoch,uint64 high,uint64 low,bool wasAlive) override {
+        auto c=std::atomic_load(&native_);
+        if(c)c->onRemoved(map,instance,id,attempt,epoch,{high,low},wasAlive);
+    }
+    void OnLivingWorldMapDestroyed(Map* map) override {
+        auto c=std::atomic_load(&native_);
+        if(c&&map)c->onMapDestroyed(*map);
+    }
+    void OnShutdown() override {
+        auto c=std::atomic_exchange(&native_,std::shared_ptr<demoncore::living::NativeMapNpcCoordinator>{});
+        if(c)c->mailbox().stop();
+        store_.stop(); lifecycle_.stop();
+    }
 private:
+    // Intentionally null: the durable async owner/readback pump must be wired before activation.
+    std::shared_ptr<demoncore::living::NativeMapNpcCoordinator> native_;
     demoncore::living::Lifecycle lifecycle_;
     demoncore::living::AsyncEventStore store_;
 };
