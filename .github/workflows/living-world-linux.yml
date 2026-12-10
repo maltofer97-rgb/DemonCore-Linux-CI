@@ -6,8 +6,7 @@ on:
     branches: [integration/invasion-recovery]
     paths:
       - '.github/workflows/living-world-linux.yml'
-      - 'ports/living-world/install_native_identity.py'
-      - 'ports/living-world/LegionNpcAdapter.h'
+      - 'ports/living-world/**'
 
 permissions:
   contents: read
@@ -139,7 +138,11 @@ jobs:
           printf "map target: %s\n" "$map_target"
           test -n "$map_target"
           test "$(printf '%s\n' "$map_target" | wc -l)" -eq 1
-          ninja -C build -j3 "$target" "$map_target" 2>&1 | tee logs/compile.log
+          script_target=$(awk -F': ' '/[/]Scripting[/]ScriptMgr\.cpp\.o: / {print $1}' logs/ninja-targets.txt)
+          printf "script target: %s\n" "$script_target"
+          test -n "$script_target"
+          test "$(printf '%s\n' "$script_target" | wc -l)" -eq 1
+          ninja -C build -j3 "$target" "$map_target" "$script_target" 2>&1 | tee logs/compile.log
           echo 'PASS native Legion NPC adapter compilation'
       - name: Retain diagnostics
         if: always()
