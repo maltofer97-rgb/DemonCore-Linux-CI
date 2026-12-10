@@ -29,7 +29,65 @@ def check_contract(sha,tid,t,origin=None):
             if git("rev-parse",sha+":"+p)!=git("rev-parse",origin+":"+p):raise ValueError("Generated policy changed; quarantine candidate")
     elif contract(load_historical(sha,tid))!=contract(t):raise ValueError("Historical contract changed")
 
-def publish(tid,raw,state=None,origin=None):
+def gated_merge(pr_url, head, base, origin):
+    """Only a fresh publication from the trusted successful test/review job chain.
+    Recovery, manual invocations, changed bases and uncertain results remain draft.
+    No extra inference and no execution of candidate code in this privileged job.
+    """
+    if not (os.environ.get("GITHUB_ACTIONS")=="true"
+            and os.environ.get("GITHUB_REF")=="refs/heads/main"
+            and os.environ.get("GITHUB_RUN_ATTEMPT")=="1"
+            and os.environ.get("GITHUB_WORKFLOW_REF")==REPO+"/.github/workflows/demoncore-development.yml@refs/heads/main"
+            and origin==base==os.environ.get("GITHUB_SHA")
+            and re.fullmatch(r"[0-9a-f]{40}",head)
+            and re.fullmatch(r"[0-9a-f]{40}",base)):
+        return False
+    m=re.fullmatch(r"https://github\\.com/"+re.escape(REPO)+r"/pull/([1-9][0-9]*)",pr_url)
+    if not m:return False
+    n=m.group(1)
+    def matches(p, draft):
+        return (p.get("state")=="open" and p.get("draft") is draft
+                and p.get("user",{}).get("id")==41898282
+                and p.get("head",{}).get("sha")==head
+                and p.get("head",{}).get("repo",{}).get("full_name")==REPO
+                and p.get("base",{}).get("sha")==base
+                and p.get("base",{}).get("ref")=="main"
+                and p.get("commits")==1 and p.get("changed_files")==1)
+    def inspect():
+        p=api("pulls/"+n)
+        for _ in range(3):
+            if p.get("mergeable") is not None:break
+            import time
+            time.sleep(2)
+            p=api("pulls/"+n)
+        return p
+    ready=False
+    try:
+        p=inspect()
+        if not matches(p,True) or p.get("mergeable") is not True:return False
+        run("gh","pr","ready",n,"--repo",REPO)
+        ready=True
+        p=inspect()
+        if not matches(p,False) or p.get("mergeable") is not True:raise RuntimeError("PR changed")
+        git("fetch","--no-tags","origin","main")
+        if git("rev-parse","FETCH_HEAD")!=base:raise RuntimeError("Base changed")
+        result=json.loads(run("gh","api","--method","PUT","repos/"+REPO+"/pulls/"+n+"/merge",
+                              "-f","sha="+head,"-f","merge_method=merge").stdout)
+        if result.get("merged") is not True:raise RuntimeError("Merge not confirmed")
+        print("Gated merge confirmed",n,flush=True)
+        return True
+    except Exception as e:
+        print("Gated merge stopped:",type(e).__name__,flush=True)
+        if ready:
+            try:
+                p=api("pulls/"+n)
+                if p.get("merged") is True and p.get("head",{}).get("sha")==head:return True
+                if matches(p,False):run("gh","pr","ready",n,"--undo","--repo",REPO)
+            except Exception:
+                print("Check PR state manually; no merge retry",flush=True)
+        return False
+
+def publish(tid,raw,state=None,origin=None,allow_merge=False):
     assert re.fullmatch(r"A[0-9]{3}(?:R1)?",tid)
     is_generated=factory.GENERATED.fullmatch(tid)
     if is_generated:
@@ -51,6 +109,7 @@ def publish(tid,raw,state=None,origin=None):
     git("fetch","--no-tags","origin","main")
     base=git("rev-parse","FETCH_HEAD")
     check_contract(base,tid,t,origin)
+    fresh=False
     existing=run("git","ls-remote","--exit-code","--heads","origin","refs/heads/"+branch,check=False)
     if existing.returncode==0:
         git("fetch","--no-tags","origin","refs/heads/"+branch)
@@ -75,10 +134,14 @@ def publish(tid,raw,state=None,origin=None):
         git("diff","--cached","--check")
         assert git("diff","--cached","--name-status")=="A\t"+path
         git("commit","-m","Agent candidate "+tid)
+        head=git("rev-parse","HEAD")
         git("push","origin","HEAD:refs/heads/"+branch)
+        fresh=True
     else:raise RuntimeError("Cannot inspect candidate branch")
     r=run("gh","pr","create","--draft","--base","main","--head",branch,"--title","DemonCore agent "+tid,"--body","Bounded candidate; isolated fixed tests and independent Sentinel review passed. Not integrated with live worldserver. Owner review and merge required.")
     print(r.stdout.strip())
+    if allow_merge and fresh:
+        gated_merge(r.stdout.strip(),head,base,origin)
 def recover():
     state=pathlib.Path(os.environ["STATE_DIR"])
     for p in sorted((state/"dispatcher/dev-attempts").glob("*.json")):
@@ -119,7 +182,7 @@ if __name__=="__main__":
             from develop import OUT,task
             t=task()
             state=pathlib.Path(os.environ["STATE_DIR"]) if t.get("generated") else None
-            publish(os.environ["DEV_TASK"],(OUT/"candidate.h").read_text(),state=state,origin=os.environ.get("GITHUB_SHA"))
+            publish(os.environ["DEV_TASK"],(OUT/"candidate.h").read_text(),state=state,origin=os.environ.get("GITHUB_SHA"),allow_merge=True)
         else:raise RuntimeError("Unknown operation")
     except subprocess.CalledProcessError as e:
         # No credentials, raw provider responses or candidate contents in logs.
