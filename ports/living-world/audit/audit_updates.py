@@ -56,12 +56,27 @@ for line in links.splitlines():
     fields=line.split("\t")
     if len(fields)!=13:raise ValueError("Unexpected link row")
     actual.append({"event":int(fields[0]),"guid":int(fields[1]),"creature_present":fields[2]!="NULL","template_present":fields[12]!="NULL"})
+# Expected template entries and historical spawn GUIDs are distinct namespaces.
+expected_entries=sorted({r["entry"] for r in rows})
+entry_csv=",".join(map(str,expected_entries))
+guid_csv=",".join(map(str,sorted(ids)))
+templates=query("SELECT entry FROM creature_template WHERE entry IN ("+entry_csv+") ORDER BY entry;")
+found_templates={int(v) for v in templates.splitlines()}
+(out/"azshara-expected-templates.tsv").write_text(templates)
+refs=query("SELECT eventEntry,guid FROM game_event_creature WHERE guid IN ("+guid_csv+") ORDER BY eventEntry,guid;")
+(out/"azshara-all-event-references.tsv").write_text(refs)
+all_refs={tuple(map(int,line.split("\t"))) for line in refs.splitlines()}
+same_numbers=query("SELECT entry FROM creature_template WHERE entry IN ("+guid_csv+") ORDER BY entry;")
+(out/"azshara-guid-as-template-entry.tsv").write_text(same_numbers)
 historical={(r["event"],r["guid"]) for r in rows}
 live={(r["event"],r["guid"]) for r in actual}
 counts={m:sum(r["status"]==m for r in status.values()) for m in ("match","missing","empty_hash","changed")}
 report={"core":manifest["core_commit"],"current_updates":len(paths),"metadata_comparison":counts,
         "candidate_update_files":len(hits),"historical_links":len(historical),"baseline_links":len(actual),
         "missing_creature_rows":sum(not r["creature_present"] for r in actual),
+        "missing_expected_template_entries":sorted(set(expected_entries)-found_templates),
+        "other_event_references":sorted(all_refs-historical),
+        "guid_numbers_used_as_template_entries":len(same_numbers.splitlines()),
         "historical_links_not_in_baseline":sorted(historical-live),"baseline_links_not_in_history":sorted(live-historical),
         "scope":"read-only public baseline; numeric references are candidates, not proof of SQL effects; no update replay"}
 (out/"azshara-summary.json").write_text(json.dumps(report,indent=2))
