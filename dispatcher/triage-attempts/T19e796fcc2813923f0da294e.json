@@ -1,1 +1,28 @@
-{"id": "T19e796fcc2813923f0da294e", "run": "48612369925", "reserved_at": "2026-12-10T18:07:47.241073+00:00", "day": "2026-12-10", "quota_at_reservation": {"rolling": 0.0, "weekly": 0.0, "monthly": 0.0}, "state": "reserved", "task": {"id": "T19e796fcc2813923f0da294e", "kind": "generated", "evidence": {"contract": "A202", "fingerprint": "54291fef1f8b5772ce379d6004b889666ad0baa8e1eaafbe174c6e6ea1c03815", "version": 2}, "priority": -1, "agent": "Sentinel", "state": "ready"}}
+{
+  "id": "T19e796fcc2813923f0da294e",
+  "run": "48612369925",
+  "reserved_at": "2026-12-10T18:07:47.241073+00:00",
+  "day": "2026-12-10",
+  "quota_at_reservation": {
+    "rolling": 0.0,
+    "weekly": 0.0,
+    "monthly": 0.0
+  },
+  "state": "reviewed",
+  "task": {
+    "id": "T19e796fcc2813923f0da294e",
+    "kind": "generated",
+    "evidence": {
+      "contract": "A202",
+      "fingerprint": "54291fef1f8b5772ce379d6004b889666ad0baa8e1eaafbe174c6e6ea1c03815",
+      "version": 2
+    },
+    "priority": -1,
+    "agent": "Sentinel",
+    "state": "ready"
+  },
+  "report_sha256": "6299aee8dcae0d932633d8c04a37bae92ea67db4b81e178ff791e84c100bc396",
+  "spec_review_sha256": "0fbf611a74bca40553c4760790c9eb4ee8a0671794a245b483c2aea6cd6d6429",
+  "source_context_sha256": "d1a1fcdad4641134fb99354d108d3652e3f59b8f5231a2021ca0bcda4080a807",
+  "decision": "NEEDS_EVIDENCE"
+}
