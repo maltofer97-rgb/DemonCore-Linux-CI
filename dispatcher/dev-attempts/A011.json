@@ -1,1 +1,9 @@
-{"id": "A011", "state": "reserved", "run": "48587749526"}
+{
+  "id": "A011",
+  "state": "draft_published",
+  "run": "48587749526",
+  "propose": "success",
+  "test": "success",
+  "review": "success",
+  "publish": "success"
+}
