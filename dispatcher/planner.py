@@ -3,6 +3,7 @@ import json, pathlib, re, subprocess, hashlib
 import triage as dynamic
 import contract_factory as factory
 import spec_review
+import adaptive_budget as budget
 ROOT=pathlib.Path(__file__).resolve().parent.parent
 def read(p):return json.loads(p.read_text())
 def catalog(state=None):
@@ -91,13 +92,16 @@ def plan(reports,attempts,published,ci,approved=(),cat=None):
         for r in rows:
             if r["state"]=="ready":r["state"]="waiting_publication"
     return {"version":1,"tasks":rows,"triage":sorted(triage.values(),key=lambda r:(r["priority"],r["key"])),"publication_blocked":blocked}
-def replenish(state):
+def replenish(state,values=None):
+    if values is None:values=budget.from_env()
     factory.replenish(state,catalog())
     cat=catalog(state)
     result=plan(*inputs(state),approved=dynamic.approved_contracts(state,cat),cat=cat)
-    if not factory.daily_allowed(state):
+    allocation=budget.allocation(state,values,cat)
+    result["adaptive_budget"]=allocation
+    if not budget.permits(allocation,"development"):
         for row in result["tasks"]:
-            if row["state"]=="ready" and factory.GENERATED.fullmatch(row["id"]):row["state"]="waiting_daily_budget"
+            if row["state"]=="ready":row["state"]="waiting_go_budget"
     attempts=dynamic.load_attempts(state)
     eligible=[]
     blocked_specs=set()
@@ -114,8 +118,7 @@ def replenish(state):
     for row in result["tasks"]:
         if row["id"] in blocked_specs and row["state"]=="waiting_sentinel":row["state"]="waiting_new_evidence"
     result["dynamic_tasks"]=dynamic.dynamic_tasks(eligible,attempts)
-    result["triage_daily_remaining"]=dynamic.review_budget_remaining(state)
-    if not result["triage_daily_remaining"]:
+    if not budget.permits(allocation,"triage"):
         for row in result["tasks"]:
             if row["state"]=="waiting_sentinel" and factory.GENERATED.fullmatch(row["id"]):row["state"]="waiting_review_budget"
     p=state/"dispatcher/dev-queue.json";p.parent.mkdir(parents=True,exist_ok=True)

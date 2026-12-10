@@ -27,13 +27,14 @@ class DynamicTests(unittest.TestCase):
         rows=triage.dynamic_tasks([{"key":"report:DC-D12"},{"key":"reject:A007R1"},{"key":"ci:1","sha":"b"*40}],{})
         self.assertEqual({r["kind"] for r in rows},{"report","sentinel_reject","ci"})
         self.assertEqual(len(self.rows(100)),triage.MAX_READY)
-    def test_reserve_once_and_daily_limit(self):
-        rows=self.rows(8)
-        ids=[triage.reserve(self.state,rows,i,self.now) for i in range(6)]
+    def test_reserve_once_and_adaptive_window(self):
+        rows=self.rows(20)
+        values={w:8.5 for w in ("rolling","weekly","monthly")}
+        ids=[triage.reserve(self.state,rows,i,self.now,values=values) for i in range(6)]
         self.assertEqual(len(set(ids[:4])),4)
         self.assertEqual(ids[4:],["",""])
         self.assertEqual(len(triage.load_attempts(self.state)),4)
-        self.assertTrue(triage.reserve(self.state,rows,8,self.now+dt.timedelta(days=1)))
+        self.assertTrue(triage.reserve(self.state,rows,8,self.now+dt.timedelta(hours=6),values=values))
     def test_reservation_contract_and_run(self):
         tid=triage.reserve(self.state,self.rows(),123,self.now)
         p,a=triage.reservation(self.state,tid,123)

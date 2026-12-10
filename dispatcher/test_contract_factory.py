@@ -65,8 +65,11 @@ class FactoryTests(unittest.TestCase):
             (a/"A201.json").write_text(json.dumps({"id":"A201","state":"reserved","run":"124","contract_sha256":triage.contract_digest(t),"day":"2026-12-10"}))
             self.assertEqual(develop.generated_task(state,"A201","124"),t)
             with self.assertRaises(ValueError):develop.generated_task(state,"A201","125")
-            self.assertFalse(factory.daily_allowed(state,dt.datetime(2026,12,10,tzinfo=dt.timezone.utc)))
-            self.assertTrue(factory.daily_allowed(state,dt.datetime(2026,12,11,tzinfo=dt.timezone.utc)))
+            import adaptive_budget as budget
+            alloc=budget.allocation(state,{w:0 for w in budget.WINDOWS},cat,dt.datetime(2026,12,10,tzinfo=dt.timezone.utc))
+            self.assertEqual(alloc["role_units"]["Arcanist"],1)
+            self.assertEqual(alloc["role_units"]["Sentinel"],1)
+            self.assertTrue(budget.permits(alloc,"development"))
             # Changing reviewed evidence never silently replaces the approved contract.
             (state/"dispatcher/results"/("a"*24)/"DC-D14.md").write_bytes(b"modified")
             with self.assertRaises(ValueError):planner.catalog(state)
@@ -120,7 +123,9 @@ class FactoryTests(unittest.TestCase):
             now=dt.datetime(2026,12,10,tzinfo=dt.timezone.utc)
             rows=triage.dynamic_tasks([{"key":"report:DC-D14"},{"key":"generated:A202:"+"b"*64,"review_version":2},{"key":"generated:A201:"+"b"*64,"review_version":2},{"key":"ci:1","sha":"a"*40},{"key":"ci:2","sha":"a"*40}],{})
             self.assertEqual([r["evidence"].get("contract") for r in rows[:2]],["A201","A202"])
-            for i in range(triage.DAILY_LIMIT):self.assertTrue(triage.reserve(state,rows,i+1,now))
-            self.assertEqual(triage.review_budget_remaining(state,now),0)
-            self.assertEqual(triage.reserve(state,rows,100,now),"")
-            self.assertEqual(triage.review_budget_remaining(state,now+dt.timedelta(days=1)),triage.DAILY_LIMIT)
+            import adaptive_budget as budget
+            values={w:8.5 for w in budget.WINDOWS}
+            for i in range(budget.capacity(values)):self.assertTrue(triage.reserve(state,rows,i+1,now,values=values))
+            self.assertEqual(budget.allocation(state,values,now=now)["remaining_units"],0)
+            self.assertEqual(triage.reserve(state,rows,100,now,values=values),"")
+            self.assertEqual(budget.allocation(state,values,now=now+dt.timedelta(hours=6))["remaining_units"],budget.capacity(values))

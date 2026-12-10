@@ -40,7 +40,7 @@ class ArtifactTests(unittest.TestCase):
         new=triage.dynamic_tasks([{**item,"ci_version":3}],{old["id"]:{}})[0]
         self.assertNotEqual(old["id"],new["id"])
         self.assertEqual(new["evidence"]["version"],3)
-    def test_arcanist_priority_and_daily_cap(self):
+    def test_arcanist_priority_and_weighted_rotation(self):
         with tempfile.TemporaryDirectory() as d:
             state=pathlib.Path(d);now=dt.datetime(2026,12,10,tzinfo=dt.timezone.utc)
             task,entries,batch=audit.select(state,now)
