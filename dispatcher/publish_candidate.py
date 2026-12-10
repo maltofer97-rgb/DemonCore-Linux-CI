@@ -20,7 +20,7 @@ def load_historical(sha,tid):
             for t in json.loads(result.stdout):
                 if t["id"]==tid.removesuffix("R1"):return t
     raise RuntimeError("Historical task not found")
-POLICY_FILES=("dispatcher/adaptive_budget.py","dispatcher/contract_factory.py","dispatcher/spec_review.py","dispatcher/evidence.json","dispatcher/discovery.py","dispatcher/audit.py","dispatcher/triage.py","dispatcher/planner.py","dispatcher/develop.py","dispatcher/publish_candidate.py","dispatcher/sentinel_protocol.py","dispatcher/sentinel_go.py",".github/workflows/demoncore-development.yml")
+POLICY_FILES=("dispatcher/adaptive_discovery.py","dispatcher/adaptive_budget.py","dispatcher/contract_factory.py","dispatcher/spec_review.py","dispatcher/evidence.json","dispatcher/discovery.py","dispatcher/audit.py","dispatcher/triage.py","dispatcher/planner.py","dispatcher/develop.py","dispatcher/publish_candidate.py","dispatcher/sentinel_protocol.py","dispatcher/sentinel_go.py",".github/workflows/demoncore-development.yml")
 
 def check_contract(sha,tid,t,origin=None):
     if t.get("generated"):

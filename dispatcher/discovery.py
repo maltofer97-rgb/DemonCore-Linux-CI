@@ -169,7 +169,7 @@ def donor_window(topic,rows,api,raw=None):
     seen={s["repo"].lower() for d in rows.values() for s in d["sources"] if s["repo"] not in (CORE_REPO,BOTS_REPO)}
     for item in results:
         repo=item.get("full_name","")
-        if not safe_repo(repo) or repo.lower() in seen or repo in (CORE_REPO,BOTS_REPO) or item.get("private") is not False or item.get("archived") is True or item.get("fork") is True:continue
+        if not safe_repo(repo) or repo.lower() in seen or repo.lower() in (CORE_REPO.lower(),BOTS_REPO.lower()) or item.get("private") is not False or item.get("archived") is True or item.get("fork") is True:continue
         hint=(item.get("license") or {}).get("spdx_id","NOASSERTION")
         if hint not in LICENSES:hint="NOASSERTION"
         try:

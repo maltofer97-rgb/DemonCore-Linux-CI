@@ -172,7 +172,16 @@ def main():
 
 if __name__=="__main__":
     import sys
-    if sys.argv[1:]==["discover"]:discovery.replenish(pathlib.Path(os.environ["STATE_DIR"]),CLASS_EXCERPTS)
+    if sys.argv[1:]==["discover"]:
+        import adaptive_discovery
+        from planner import catalog
+        state=pathlib.Path(os.environ["STATE_DIR"])
+        values=budget.from_env()
+        alloc=budget.allocation(state,values,catalog(state))
+        tasks=json.loads((ROOT/"dispatcher/donor-backlog.json").read_text())["tasks"]
+        _,_,reserved=adaptive_discovery.metrics(state,discovery.load(state),budget.utc())
+        static_pending=sum(t["id"] not in reserved for t in tasks)
+        adaptive_discovery.replenish(state,CLASS_EXCERPTS,alloc,static_pending,os.environ["GITHUB_RUN_ID"])
     elif sys.argv[1:]==["reserve"]: reserve()
     elif not sys.argv[1:]: main()
     else: raise ValueError("Unknown operation")
