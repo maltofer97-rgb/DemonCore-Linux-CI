@@ -2,6 +2,8 @@
 #include "Config.h"
 #include "LivingWorldLifecycle.h"
 #include "AsyncEventStore.h"
+// Native adapter is compiled but not activated until a map-thread coordinator is proven.
+#include "LegionNpcAdapter.h"
 #include <chrono>
 namespace {
 class LivingWorldScript final : public WorldScript {
