@@ -67,6 +67,55 @@ void Map::Update(const uint32 t_diff)
         summon->SetTempSummonType(TEMPSUMMON_MANUAL_DESPAWN);
 
     if (!viewerGuid.IsEmpty())""")
+    # Only actual deletion, not absence or a queued removal, produces a receipt.
+    change(source,"void Map::RemoveFromMap(T *obj, bool remove)\n{\n    if (Creature* creature = obj->ToCreature())",
+        """void Map::RemoveFromMap(T *obj, bool remove)
+{
+    LivingWorldNpcTag lwRemovedTag{};
+    ObjectGuid lwRemovedGuid;
+    if (remove)
+        if (Creature* creature = obj->ToCreature())
+            if (TempSummon* summon = creature->ToTempSummon())
+            {
+                lwRemovedTag = summon->GetLivingWorldNpcTag();
+                lwRemovedGuid = summon->GetGUID();
+            }
+    if (Creature* creature = obj->ToCreature())""")
+    change(source,"        DeleteFromWorld(obj);\n    }\n}\n\ntemplate<>\nvoid Map::RemoveFromMap(Transport* obj, bool remove)",
+        """        DeleteFromWorld(obj);
+        if (lwRemovedTag.Valid())
+            sScriptMgr->OnLivingWorldNpcRemoved(GetId(), GetInstanceId(), lwRemovedTag.logicalId, lwRemovedTag.attempt,
+                lwRemovedTag.epoch, lwRemovedGuid.GetHighPart(), lwRemovedGuid.GetLowPart());
+    }
+}
+
+template<>
+void Map::RemoveFromMap(Transport* obj, bool remove)""")
+    change(source,"    m_Functions.Update(t_diff);\n\n    _dynamicTree.update(t_diff);",
+        "    sScriptMgr->OnLivingWorldMapUpdate(this);\n    m_Functions.Update(t_diff);\n\n    _dynamicTree.update(t_diff);")
+    script_h="src/server/game/Scripting/ScriptMgr.h"
+    change(script_h,"        virtual void OnUpdate(uint32 /*diff*/) { }\n\n        // Called when the world is started.",
+        """        virtual void OnUpdate(uint32 /*diff*/) { }
+        virtual void OnLivingWorldMapUpdate(Map*) { }
+        virtual void OnLivingWorldNpcRemoved(uint32, uint32, uint64, uint64, uint64, uint64, uint64) { }
+
+        // Called when the world is started.""")
+    change(script_h,"        void OnWorldUpdate(uint32 diff);",
+        """        void OnWorldUpdate(uint32 diff);
+        void OnLivingWorldMapUpdate(Map* map);
+        void OnLivingWorldNpcRemoved(uint32 map, uint32 instance, uint64 id, uint64 attempt, uint64 epoch, uint64 high, uint64 low);""")
+    script_cpp="src/server/game/Scripting/ScriptMgr.cpp"
+    change(script_cpp,"void ScriptMgr::OnWorldUpdate(uint32 diff)\n{",
+        """void ScriptMgr::OnLivingWorldMapUpdate(Map* map)
+{
+    FOREACH_SCRIPT(WorldScript)->OnLivingWorldMapUpdate(map);
+}
+void ScriptMgr::OnLivingWorldNpcRemoved(uint32 map, uint32 instance, uint64 id, uint64 attempt, uint64 epoch, uint64 high, uint64 low)
+{
+    FOREACH_SCRIPT(WorldScript)->OnLivingWorldNpcRemoved(map, instance, id, attempt, epoch, high, low);
+}
+void ScriptMgr::OnWorldUpdate(uint32 diff)
+{""")
     # Validate all anchors before modifying any source.
     for p,data in files.items():p.write_bytes(data)
 
