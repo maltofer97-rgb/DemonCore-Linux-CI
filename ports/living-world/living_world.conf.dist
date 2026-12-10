@@ -4,3 +4,6 @@ LivingWorld.Enabled = 0
 
 # Requires reviewed SQL schema in character DB. No real gameplay effects.
 LivingWorld.DatabaseEnabled = 0
+
+# Requires migration 002; read-only startup snapshot, no world spawning.
+LivingWorld.RecoveryEnabled = 0
