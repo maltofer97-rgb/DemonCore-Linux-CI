@@ -67,8 +67,8 @@ public:
     // No side effects. A missing or uncertain inventory, conflicting live entity,
     // stale snapshot or duplicate identity stops the entire batch.
     bool plan(const RecoverySnapshot& snapshot,const std::vector<ObservedNpc>& observed,bool authoritative,
-              std::vector<RecoveryWork>& work) const {
-        work.clear();
+              std::vector<RecoveryWork>& work) {
+        work.clear(); authorized_.clear(); adopted_.clear();
         if (!snapshot.ready() || !authoritative || observed.size()>RecoveryLimit) return false;
         std::map<std::uint64_t,ObservedNpc> live;
         std::set<std::uint64_t> tokens;
@@ -86,15 +86,20 @@ public:
             else if (!uncertain_.count(r.npcId)) next.push_back({r.npcId,0,RecoveryAction::RequestSpawn});
         }
         if (!live.empty()) return false; // orphan or stale stage; no automatic destructive cleanup
+        for(const auto& item:next) {
+            if(item.action==RecoveryAction::RequestSpawn) authorized_.insert(item.npcId);
+            if(item.action==RecoveryAction::Adopt) adopted_.insert(item.npcId);
+        }
         work=std::move(next);return true;
     }
     // Must be called before external spawn. One attempt per ID in this process;
     // after an ambiguous outcome only an authoritative observed entity may clear it.
     bool beginSpawn(std::uint64_t id){
-        return id && uncertain_.size()<RecoveryLimit && uncertain_.insert(id).second;
+        if(!id || !authorized_.erase(id) || uncertain_.size()>=RecoveryLimit) return false;
+        return uncertain_.insert(id).second;
     }
-    bool confirmObserved(std::uint64_t id){return uncertain_.erase(id)==1;}
+    bool confirmObserved(std::uint64_t id){return adopted_.erase(id)==1 && uncertain_.count(id)==1;}
 private:
-    std::set<std::uint64_t> uncertain_;
+    std::set<std::uint64_t> uncertain_,authorized_,adopted_;
 };
 }
