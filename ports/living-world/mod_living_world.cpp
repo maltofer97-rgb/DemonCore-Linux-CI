@@ -16,7 +16,7 @@ public:
         const bool db=enabled&&sConfigMgr->GetBoolDefault("LivingWorld.DatabaseEnabled",false);
         const bool recovery=sConfigMgr->GetBoolDefault("LivingWorld.RecoveryEnabled",false);
         store_.start(db,recovery);
-        ownerRequested_=db&&recovery&&sConfigMgr->GetBoolDefault("LivingWorld.NpcWorldEnabled",false);
+        ownerRequested_=demoncore::living::fixtureEnabled()&&db&&recovery&&sConfigMgr->GetBoolDefault("LivingWorld.NpcWorldEnabled",false);
     }
     void OnUpdate(uint32 diff) override {
         const auto seconds=std::chrono::duration_cast<std::chrono::seconds>(
