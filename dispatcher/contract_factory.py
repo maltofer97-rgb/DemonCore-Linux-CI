@@ -86,6 +86,7 @@ def evidence(state,batch,rid):
     if a.get("batch")!=batch or a.get("task",{}).get("id")!=rid or a["task"].get("agent")!=row["agent"] or a.get("entries")!=row.get("sources") or not isinstance(row.get("sources"),list) or not row["sources"]:raise ValueError("Research reservation mismatch")
     sources=row["sources"]
     import discovery
+    if rid in discovery.STATIC_FORUM_IDS:raise ValueError("Forum-motivated donor audit is read-only; requires separately reviewed native contract")
     if discovery.ID.fullmatch(rid):
         d=discovery.load(state).get(rid)
         if not d or discovery.entries(d)!=sources or discovery.task(d)!=a["task"]:raise ValueError("Discovered source reservation mismatch")

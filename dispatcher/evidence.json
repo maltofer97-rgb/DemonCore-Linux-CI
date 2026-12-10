@@ -196,5 +196,77 @@
     "path": "src/server/game/Globals/QuestData.cpp",
     "sha": "e3b70833795f68f556d42cb57f0f30cb6f491be2",
     "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/common/DataStores/DB2FileLoader.h",
+    "sha": "0088d640750d34eadea6ee7d4ce35dcb783849d5",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/common/DataStores/DB2FileLoader.cpp",
+    "sha": "00b60edea079323d7e320025a84e6280d4c87202",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "LegionEmulationProject/AshamaneCore",
+    "path": "src/common/DataStores/DB2FileLoader.h",
+    "sha": "e1f8888dbe3984b0666e51f1da787fe3a043aab7",
+    "ref": "3bd71200aeacb7abd0e381fb406d29b826ce3eb7"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore-Playerbots",
+    "path": "src/PlayerbotMgr.cpp",
+    "sha": "776d2d56c7d6f6c1b00fdfc215f1756bebead847",
+    "ref": "ab4f4b182a27a2720d23e7ae89fae5ede53a9296"
+  },
+  {
+    "repo": "psychochaingang/LrdPsychoChains-WOW-HUB",
+    "path": "projects/legionbotai/LegionBotAI.cpp",
+    "sha": "e60bcbe205792679ec28550167f39fc44bcca2f3",
+    "ref": "dde5f9631ba8996962ced004ef43af4b9fa7c6df"
+  },
+  {
+    "repo": "psychochaingang/LrdPsychoChains-WOW-HUB",
+    "path": "LICENSE",
+    "sha": "7d202de291d1564657aea4c66255fe5c11258291",
+    "ref": "dde5f9631ba8996962ced004ef43af4b9fa7c6df"
+  },
+  {
+    "repo": "Titans-Project/LegionCore-Reforged",
+    "path": "sql/updates/hotfixes/2026_11_14_05_demon_invasion_map_conditions.sql",
+    "sha": "575542f798c07081dd550fece2ae947196b52104",
+    "ref": "fab338ee9bb5327be58dc80980c6a1b5793a4575"
+  },
+  {
+    "repo": "Titans-Project/LegionCore-Reforged",
+    "path": "sql/updates/world/2026_11_14_10_demon_invasion.sql",
+    "sha": "116c4369be8cfc2eaf93cdd682e2d7b535774af0",
+    "ref": "fab338ee9bb5327be58dc80980c6a1b5793a4575"
+  },
+  {
+    "repo": "The-Legion-Preservation-Project/LegionCore-7.3.5",
+    "path": "README.md",
+    "sha": "8a6d5740040e303c34f2750fd6dd9ef35a4432cf",
+    "ref": "fed58f79c498521836612acd12009e9fa9e60e31"
+  },
+  {
+    "repo": "Titans-Project/LegionCore-Reforged",
+    "path": "README.md",
+    "sha": "7eb4554a1ae1da215301422e69b899d32bb90a85",
+    "ref": "fab338ee9bb5327be58dc80980c6a1b5793a4575"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/game/Spells/SpellInfo.cpp",
+    "sha": "376146e30e321493d4e8b2575d41ec248c9492fd",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "Titans-Project/LegionCore-Reforged",
+    "path": "src/server/game/Spells/SpellInfo.cpp",
+    "sha": "5946a2b483712aa224671bb73cf576e26bd08a05",
+    "ref": "fab338ee9bb5327be58dc80980c6a1b5793a4575"
   }
 ]

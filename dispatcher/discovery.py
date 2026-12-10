@@ -31,7 +31,8 @@ NATIVE={
 }
 PATTERN=re.compile(r"\b(?:AfterCast|OnEffectRemove|GetSpellInfo|GetTargetCount|GetUnit|AddDelayedEvent|RemoveFromWorld|BeginTransaction|CommitTransaction|ModifyMoney|AddToMapWait|ShutdownServ)\b")
 HEX=re.compile(r"[0-9a-f]{40}")
-ID=re.compile(r"DC-D(?:[2-9][0-9])")
+ID=re.compile(r"DC-D(?:[2-8][0-9]|9[5-9])")
+STATIC_FORUM_IDS=frozenset(f"DC-D{i:02d}" for i in range(90,95))
 REPO=re.compile(r"[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}")
 LICENSES={"MIT","GPL-2.0","GPL-2.0-only","GPL-2.0-or-later","GPL-3.0","GPL-3.0-only","GPL-3.0-or-later","AGPL-3.0","AGPL-3.0-only","AGPL-3.0-or-later","Apache-2.0","BSD-2-Clause","BSD-3-Clause","MPL-2.0","NOASSERTION"}
 MAX_PENDING=8
@@ -215,7 +216,7 @@ def replenish(state,excluded=None,api=public_api,now=None,raw=None):
     for p in (state/"dispatcher/audit-attempts").glob("*.json"):
         if p.is_file() and not p.is_symlink():attempted.add(json.loads(p.read_text()).get("task",{}).get("id"))
     if sum(rid not in attempted for rid in rows)>=MAX_PENDING:return []
-    slots=[f"DC-D{i:02d}" for i in range(20,100) if f"DC-D{i:02d}" not in rows]
+    slots=[f"DC-D{i:02d}" for i in range(20,100) if ID.fullmatch(f"DC-D{i:02d}") and f"DC-D{i:02d}" not in rows]
     if not slots:return []
     # Reservation before network; no repeated query on a partially completed day.
     with marker.open("x") as f:json.dump({"version":1,"day":day,"state":"reserved"},f)
