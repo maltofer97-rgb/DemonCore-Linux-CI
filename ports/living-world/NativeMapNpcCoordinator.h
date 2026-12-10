@@ -49,8 +49,9 @@ public:
         if(!actual||!(*actual==cmd->guid)){queue_.stop();return;}
         const auto& n=cmd->npc;
         const bool died=queue_.knowsDeath({n.map,n.instance,n.id,n.attempt,n.epoch,cmd->guid});
-        if(adapter->cleanup(cmd->npc,true,true,cmd->op==MapNpcOp::Drain&&!died)!=CleanupResult::RemovalRequested)
-            queue_.stop();
+        const auto result=adapter->cleanup(cmd->npc,true,true,cmd->op==MapNpcOp::Drain&&!died);
+        if(result==CleanupResult::Deferred) {if(!queue_.deferRemoval(*cmd))queue_.stop();}
+        else if(result!=CleanupResult::RemovalRequested)queue_.stop();
         // No success here; native post-delete callback is required.
     }
     void onDeath(const NpcDeathNotice& n) {
