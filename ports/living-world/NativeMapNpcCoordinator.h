@@ -13,6 +13,13 @@ public:
     void onMapTick(Map& map) {
         if(!map.IsLivingWorldUpdateThread()||map.Instanceable()||!validWorldRoute(map.GetId(),map.GetInstanceId()))return;
         if(map.CanCreatedZone()&&!dynamic_cast<ZoneMap*>(&map))return;
+        if(auto probe=queue_.takeProbe(map.GetId(),map.GetInstanceId(),true)) {
+            Position pos;pos.Relocate(probe->x,probe->y,probe->z,probe->o);
+            bool ready=pos.IsPositionValid()&&map.IsGridLoaded(probe->x,probe->y)&&
+                sObjectMgr->GetCreatureTemplate(probe->npc.entry)&&
+                (!probe->npc.instance||map.GetZoneId(probe->x,probe->y,probe->z)==probe->npc.instance);
+            queue_.completeProbe(probe->npc,ready);
+        }
         auto cmd=queue_.take(map.GetId(),map.GetInstanceId(),true);
         if(!cmd)return;
         std::shared_ptr<LegionNpcAdapter> adapter;
