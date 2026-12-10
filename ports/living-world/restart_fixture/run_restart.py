@@ -1,6 +1,7 @@
 """Opt-in integration test; never uses production databases or remote Docker images."""
 import argparse
 import math
+import os
 import pathlib
 import re
 import subprocess
@@ -34,6 +35,8 @@ def run(*args,timeout=60,**kw):
 def output(*args,timeout=60):
     return run(*args,timeout=timeout,text=True,capture_output=True).stdout.strip()
 # Do not use a remote context or caller-selected credentials/endpoints.
+if not __debug__ or any(os.environ.get(k) for k in ('DOCKER_HOST','DOCKER_CONTEXT','DOCKER_TLS_VERIFY','DOCKER_CERT_PATH')):
+    raise SystemExit('Use normal Python and local Docker without remote overrides')
 host=output("docker","context","inspect","--format","{{.Endpoints.docker.Host}}")
 if host!="unix:///var/run/docker.sock":raise SystemExit("Local default Docker socket required")
 for image in (a.server_image,a.db_image):
@@ -87,8 +90,9 @@ with tempfile.TemporaryDirectory(prefix=prefix) as temp:
             raise RuntimeError("Require fresh database without Living World state")
         if query("SELECT COUNT(*) FROM creature_template WHERE entry="+str(a.entry),"world_legion")!="1":
             raise RuntimeError("Fixture creature template missing")
-        for migration in sorted((src/"sql").glob("00[1-6]_*.sql")):
-            query(migration.read_text())
+        migrations=sorted((src/"sql").glob("00[1-6]_*.sql"))
+        if [m.name[:3] for m in migrations]!=[f'{i:03}' for i in range(1,7)]:raise RuntimeError('Missing migration')
+        for migration in migrations:query(migration.read_text())
         for name in ("event","recovery"):
             run("g++","-std=c++17",str(src/("emit_"+name+"_statements.cpp")),"-o",str(tmp/name))
         def native(name,*args):
@@ -133,6 +137,10 @@ with tempfile.TemporaryDirectory(prefix=prefix) as temp:
                         remove(name);process.wait(timeout=30)
             remove(name)
         print("PASS two real worldserver processes, same logical NPC, distinct durable attempts and confirmed clean drains")
+    except Exception:
+        for log in sorted(tmp.glob('world*.log')):
+            print(log.name,log.read_text(errors='replace')[-6000:])
+        raise
     finally:
         for name in reversed(containers):remove(name)
         subprocess.run(["docker","network","rm",network],check=False,timeout=30)
