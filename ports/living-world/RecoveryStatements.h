@@ -5,7 +5,7 @@ namespace demoncore::living {
 // The extra row allows the consumer to fail closed on truncation.
 inline constexpr char RecoverySelect[] =
     "SELECT i.event_id,i.due_at,i.stage,i.revision,i.stage_count,s.revision,"
-    "n.npc_id,n.slot,n.creature_entry,n.map_id,n.desired,n.stage_revision "
+    "n.npc_id,n.slot,n.creature_entry,n.map_id,n.desired,n.stage_revision,n.attempt_id "
     "FROM (SELECT 1 AS marker) seed "
     "LEFT JOIN lw_event_instance i ON i.phase='running' "
     "LEFT JOIN lw_invasion_stage_start s ON s.event_id=i.event_id AND s.due_at=i.due_at AND s.stage=i.stage "
@@ -25,6 +25,20 @@ inline Statements reserveNpc(std::uint32_t id,std::uint64_t due,std::uint32_t st
         " FROM lw_event_instance WHERE "+currentStage(id,due,stage,revision)+
         " AND EXISTS(SELECT 1 FROM lw_invasion_stage_start WHERE "+k+" AND stage="+s+" AND revision="+rev+")"+
         " AND NOT EXISTS(SELECT 1 FROM lw_invasion_npc WHERE "+k+" AND stage="+s+" AND slot="+sl+")"
+    };
+}
+// Commit a single irreversible attempt BEFORE external world action. Never clear
+// or replay an attempt after a crash. A successful transaction is not proof
+// that the update affected a row; caller must reread and verify ownership.
+inline Statements claimSpawn(std::uint32_t id,std::uint64_t due,std::uint32_t stage,std::uint64_t revision,std::uint64_t npc,std::uint64_t attempt) {
+    if (!id || !stage || stage>64 || !revision || !npc || !attempt) return {};
+    const auto k=identity(id,due);
+    return {
+        "UPDATE lw_event_instance SET revision=revision WHERE "+k,
+        "UPDATE lw_invasion_npc SET attempt_id="+std::to_string(attempt)+" WHERE "+k+
+        " AND stage="+std::to_string(stage)+" AND stage_revision="+std::to_string(revision)+
+        " AND npc_id="+std::to_string(npc)+" AND desired='present' AND attempt_id IS NULL"+
+        " AND EXISTS(SELECT 1 FROM lw_event_instance WHERE "+currentStage(id,due,stage,revision)+")"
     };
 }
 inline Statements retireNpc(std::uint32_t id,std::uint64_t due,std::uint32_t stage,std::uint64_t revision,std::uint64_t npc) {
