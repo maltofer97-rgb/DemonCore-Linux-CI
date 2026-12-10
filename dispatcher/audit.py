@@ -64,11 +64,8 @@ def sources(entries):
         parts.append(f"{repo}/{path} blob {sha}\n"+"\n".join(f"{i+1}: {s[:300]}" for i,s in enumerate(lines[:100])))
     return "\n\n".join(parts)[:12000]
 
-def main():
+def select(state):
     tasks=json.loads((ROOT/"dispatcher/donor-backlog.json").read_text())["tasks"]
-    state=pathlib.Path(os.environ["STATE_DIR"])
-    out=pathlib.Path(os.environ["REPORT_DIR"])
-    out.mkdir(parents=True,exist_ok=True)
     if len({t["id"] for t in tasks})!=len(tasks): raise SystemExit("Duplicate task ID")
     selected=None
     # One admission per run. Recorded failures are never automatically retried.
@@ -78,11 +75,30 @@ def main():
         batch=hashlib.sha256((("v2-source-repair:" if t["id"]=="DC-D01" else "v2:")+json.dumps(t,sort_keys=True)+json.dumps(entries)).encode()).hexdigest()[:24]
         if t["id"] in ("DC-D10","DC-D11"):
             batch=hashlib.sha256(("source-repair-v3:"+batch).encode()).hexdigest()[:24]
-        if entries and not (state/"dispatcher/results"/batch/"manifest.json").exists():
+        if entries and not (state/"dispatcher/results"/batch/"manifest.json").exists() and not (state/"dispatcher/audit-attempts"/(batch+".json")).exists():
             selected=(t,entries,batch);break
-    if selected is None:
-        print("No unprocessed evidence-ready tasks; unresolved donors require source clearance");return
-    task,entries,batch=selected
+    return selected
+
+def reserve():
+    state=pathlib.Path(os.environ["STATE_DIR"])
+    selected=select(state)
+    batch=""
+    if selected:
+        task,entries,batch=selected
+        p=state/"dispatcher/audit-attempts";p.mkdir(parents=True,exist_ok=True)
+        with (p/(batch+".json")).open("x") as f:
+            json.dump({"batch":batch,"run":os.environ["GITHUB_RUN_ID"],"task":task,"entries":entries},f)
+    with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("batch="+batch+"\n")
+
+def main():
+    state=pathlib.Path(os.environ["STATE_DIR"])
+    out=pathlib.Path(os.environ["REPORT_DIR"]);out.mkdir(parents=True,exist_ok=True)
+    batch=os.environ["AUDIT_BATCH"]
+    if not re.fullmatch(r"[0-9a-f]{24}",batch): raise ValueError("Invalid batch")
+    a=json.loads((state/"dispatcher/audit-attempts"/(batch+".json")).read_text())
+    if a["batch"]!=batch or a["run"]!=os.environ["GITHUB_RUN_ID"]: raise ValueError("Invalid reservation")
+    task,entries=a["task"],a["entries"]
+    if task not in json.loads((ROOT/"dispatcher/donor-backlog.json").read_text())["tasks"] or entries!=EVIDENCE.get(task["id"][3:]): raise ValueError("Invalid audit contract")
     name=task["agent"];model,share=ROLES[name]
     key=os.environ.pop("OPENCODE_API_KEY","")
     if not key: raise SystemExit("Missing credential")
@@ -126,12 +142,17 @@ def main():
             finally:
                 after=quota()
             if any(after[w]<before[w] or after[w]-before[w]>=share for w in before): raise RuntimeError("Quota attribution uncertain")
-            (out/(task["id"]+".md")).write_text("# "+task["id"]+" "+name+"\n\nUnverified candidate findings from limited excerpts.\n\n"+answer)
-            result.update(status="review_required",quota_before=before,quota_after=after)
+            report=("# "+task["id"]+" "+name+"\n\nUnverified candidate findings from limited excerpts.\n\n"+answer).encode("utf-8")
+            (out/(task["id"]+".md")).write_bytes(report)
+            result.update(status="review_required",quota_before=before,quota_after=after,report_sha256=hashlib.sha256(report).hexdigest(),source_context_sha256=hashlib.sha256(context.encode()).hexdigest(),sources=entries)
             print(name,task["id"],"report ready",flush=True)
     except Exception as exc:
         result.update(stage=stage,reason=type(exc).__name__)
         print("Stopped",task["id"],stage,type(exc).__name__,flush=True)
     (out/"manifest.json").write_text(json.dumps({"batch":batch,"core":CORE,"bots":BOTS,"results":[result],"complete":result["status"]=="review_required"},indent=2))
 
-if __name__=="__main__": main()
+if __name__=="__main__":
+    import sys
+    if sys.argv[1:]==["reserve"]: reserve()
+    elif not sys.argv[1:]: main()
+    else: raise ValueError("Unknown operation")
