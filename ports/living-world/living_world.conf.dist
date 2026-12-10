@@ -8,6 +8,6 @@ LivingWorld.DatabaseEnabled = 0
 # Requires migration 002; read-only startup snapshot, no world spawning.
 LivingWorld.RecoveryEnabled = 0
 
-# Experimental: requires 001–005, independently reviewed placement rows and isolated worldserver validation.
+# Experimental: requires 001–006, independently reviewed placement rows and isolated worldserver validation.
 # No automatic takeover. Schedule shutdown with enough time for asynchronous drain; never force-reset an owner.
 LivingWorld.NpcWorldEnabled = 0
