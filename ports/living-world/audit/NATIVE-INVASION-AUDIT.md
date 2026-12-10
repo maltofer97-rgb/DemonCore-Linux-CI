@@ -1,0 +1,22 @@
+# Native Legion invasion content — audit, not deployment data
+
+Core 4cf91b4806e285ab14d3053de13282783addf01f. All native content remains exclusively owned by the existing core. This draft deliberately switches ordinary Living World builds to read-only snapshot mode. No configuration flag alone enables NPC effects. The separate local fixture installer can compile a synthetic map-0 test scope for event 7, due 300, stage/revision 1 and one exact non-reserved entry. It rejects actual database spawns or monster quest objectives for that entry. Do not distribute that binary.
+
+## Native ownership
+- Prepatch: DemonInvasionPrepatch.h/.cpp, blobs 4c68c6056fa346677de39c7f0f7929fb5a80a0ec / 4078df8800a85253d6f89f473a73c6db607f7b16. Four phases: defend, commander, repel, boss; six zones; events 900–923; native creature range 900001–900099; native config default off. Native StartEvent/StopEvent, kill counts and rewards must not be replayed by Living World.
+- Historical SQL archived under sql/old/world/2026. The machine-readable manifest native_prepatch_spawns.json gives each of 324 records with exact event link, original GUID, entry, map, zone, area, spawnMask, phaseMask, PhaseId and x/y/z/orientation. Each event has 20/3/30/1 spawns by stage. All six blob hashes are pinned; verify_prepatch.py compares every record. These are archive records, not evidence that the live schema retains the same GUIDs.
+- Broken Isles: QuestData.cpp blob e3b70833795f68f556d42cb57f0f30cb6f491be2, QuestDef.h; QuestInfoID 139,142,146. Native world quest generation/expiry owns zone selection, EventID/VariableID and world quest persistence. IsLegionInvasion identifies wrapper 146. Source does not give a complete static table of open-world spawns or phases. No independent schedule or reward logic.
+- Argus: QuestInfoID 149,150; GenerateInvasionPointUpdate; invasion_point_argus.cpp blob cd95ffae0da0670cb86406e8f9351dde18be23cd; OutdoorPvP owns native scenario progression. Not the same mechanism as Broken Isles or prepatch.
+- PhaseMgr.cpp blob c69ce7dac51f176d0681c71a88a6469c0023dc86 computes player phases from phase definitions, conditions and spells. Stage is not PhaseId. Never infer a phase from an event ID or force a phase mask to make a spawn visible.
+
+## Verified scenario anchors (not open-world placements)
+| Zone | Scenario map | Quest guard | Instance script blob | Evidence |
+|---|---:|---:|---|---|
+| Azsuna | 1705 | 46199 | 97f2774d1b45885a22dd6930ef29302a24dce846 | 119515/119516/119517/119466/119467 death criteria, 119130 bomber |
+| Highmountain | 1706 | 46182 | 65017fd5737301ce37f9fe00e1b06769c60ebe6e | 120060 at (4057.25,4434.91,665.91,0), (4100.33,4436.91,665.91,0); 119860 at (4143.27,4396.79,666.76,0); scenario-controlled waves |
+| Stormheim | 1707 | 46110 | 76bd644dcb49ba79a86f8cc2ca56eef41830922e | 119016/118838/118915/118808/118800/118807 criteria |
+| Valsharah | 1704 | 45856 | b7879649c1b704deff36345d023a7866d6f1d105 | 118180 death changes scenario step, 118445 path, 118463 stalker |
+All four native OnPlayerEnter guards use quest-incomplete and otherwise teleport to map 1220 at (-834.95,4277.59,746.25,1.0). These are native return coordinates, not independent NPC locations. Valsharah script separately teleports to 1220 (2281.60,6596.24,137.58,0.0). Stormheim script includes native teleports to 1220 (4951.40,380.97,74.63,4.13), (11.0,6734.76,55.58,3.17), (4268.68,4563.80,670.46,0.0), (2414.27,872.90,253.03,3.9). Do not repurpose these for spawn placement.
+
+## Remaining evidence
+native_content_inventory.sql is read-only (transaction READ ONLY, rollback). It joins native quest types, world quest update events, monster objectives, game event creatures, scenario maps, phase definitions and phase conditions. The isolated public baseline CI imports only pinned base dumps into a new MySQL service; results do not include later updates or actual realm customizations. A final audit against a complete updated disposable replica and client map/phase data must confirm coordinates, conditions, script ownership, quest criteria and rewards. No direct access to production realm is requested or performed. There is no safe generic allowlist until that review. Native events remain unchanged; no original creature/template/game event data written, and no native schedules advanced. The existing lw_* tables and portable state-machine tests remain experimental. The runtime gate is intentional, not evidence of completed native content integration.
