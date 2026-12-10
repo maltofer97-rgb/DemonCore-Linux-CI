@@ -54,7 +54,7 @@ for _ in range(45):
 else:raise AssertionError("Database not ready after claim")
 race("claim",6,200,1,1,npc,9000)
 eq("SELECT attempt_id FROM lw_invasion_npc;",token)
-assert query(snapshot).split("\\t")[-1]==token
+assert query(snapshot).split("\t")[-1]==token
 native("retire",6,200,1,2,npc)
 eq("SELECT desired FROM lw_invasion_npc;","present")
 race("retire",6,200,1,1,npc)
