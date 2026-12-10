@@ -58,14 +58,14 @@ public:
             ).WithCallback([this](QueryResult result) {
                 if (!result) return;
                 auto fields=result->Fetch();
-                submit(materialize(fields[0].Get<uint32>(),fields[1].Get<uint64>()));
+                submit(materialize(fields[0].GetUInt32(),fields[1].GetUInt64()));
             }));
         } else {
             pendingPass_=true;
             const auto sql="SELECT event_id FROM lw_event_schedule WHERE enabled=1 AND event_id>"+std::to_string(cursor_)+" ORDER BY event_id LIMIT 1";
             query_.emplace(CharacterDatabase.AsyncQuery(sql.c_str()).WithCallback([this,now](QueryResult result) {
                 if (!result) { cursor_=0;return; }
-                cursor_=result->Fetch()[0].Get<uint32>();
+                cursor_=result->Fetch()[0].GetUInt32();
                 if (cursor_) submit(admit(cursor_,now));
             }));
         }
