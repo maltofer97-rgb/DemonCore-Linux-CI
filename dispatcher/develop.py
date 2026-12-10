@@ -2,6 +2,7 @@
 import json, math, os, pathlib, re, subprocess, tempfile, urllib.request, hashlib, sys
 ROOT=pathlib.Path(__file__).resolve().parent.parent
 from planner import catalog, replenish
+import triage as dynamic
 TASKS=catalog()
 MODELS={"Titan":"glm-5.3","Phantom":"deepseek-v4.1-flash","Atlas":"mimo-v2.6-flash","Sentinel":"minimax-m3"}
 OUT=pathlib.Path(os.environ.get("DEV_OUT",str(pathlib.Path(os.environ.get("RUNNER_TEMP","/tmp"))/"demoncore-dev")))
@@ -66,7 +67,12 @@ def reserve():
     selected=next((t for t in queue["tasks"] if t["state"]=="ready" and not (p/(t["id"]+".json")).exists()),None)
     if selected:
         (p/(selected["id"]+".json")).write_text(json.dumps({"id":selected["id"],"state":"reserved","run":os.environ["GITHUB_RUN_ID"]}))
-    with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("task="+(selected["id"] if selected else "")+"\n")
+    triage_id=""
+    if not selected and not queue["publication_blocked"]:
+        triage_id=dynamic.reserve(state,queue["dynamic_tasks"],os.environ["GITHUB_RUN_ID"])
+    with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+        f.write("task="+(selected["id"] if selected else "")+"\n")
+        f.write("triage="+triage_id+"\n")
 def normalize_candidate(a):
     a=a.strip()
     if a.startswith("```") and a.endswith("```"):
