@@ -17,6 +17,6 @@ jobs:
         with:
           persist-credentials: false
       - name: Validate workflow syntax and expressions
-        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck= -pyflakes= .github/workflows/demoncore-development.yml .github/workflows/demoncore-dispatcher.yml .github/workflows/dispatcher-regression.yml .github/workflows/sentinel-protocol-smoke.yml
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck= -pyflakes= .github/workflows/demoncore-development.yml .github/workflows/demoncore-dispatcher.yml .github/workflows/dispatcher-regression.yml .github/workflows/sentinel-protocol-smoke.yml .github/workflows/demoncore-command-signal.yml .github/workflows/demoncore-command-router.yml
       - run: python3 -m compileall -q dispatcher
       - run: python3 -m unittest discover -s dispatcher -p 'test_*.py' -v
