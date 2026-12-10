@@ -138,6 +138,16 @@
       "acceptance": "No duplicate inference; no automatic retry of ambiguous consumed request; no paid fallback",
       "status": "pending",
       "requires_source_and_license_clearance": true
+    },
+    {
+      "id": "DC-D14",
+      "agent": "Arcanist",
+      "priority": "P1",
+      "donors": "DemonCore-Legion/DemonCore",
+      "task": "Audit exact pinned Victory Rush, Arcane Barrage and Glide excerpts. Identify testable hypotheses, not confirmed defects without 26972 SpellInfo, native SQL bindings and real casts. Include Playerbots parity. Do not prescribe speculative fixes.",
+      "acceptance": "Exact pinned file/line evidence, independent Sentinel review, fixed reproducible tests before any Draft PR. No new gameplay until real cast evidence.",
+      "status": "pending",
+      "requires_source_and_license_clearance": true
     }
   ]
 }
