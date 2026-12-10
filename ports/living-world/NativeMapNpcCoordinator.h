@@ -15,7 +15,7 @@ public:
         if(map.CanCreatedZone()&&!dynamic_cast<ZoneMap*>(&map))return;
         if(auto probe=queue_.takeProbe(map.GetId(),map.GetInstanceId(),true)) {
             Position pos;pos.Relocate(probe->x,probe->y,probe->z,probe->o);
-            bool ready=pos.IsPositionValid()&&map.IsGridLoaded(probe->x,probe->y)&&
+            bool ready=contentAllowsSpawn(probe->npc)&&pos.IsPositionValid()&&map.IsGridLoaded(probe->x,probe->y)&&
                 sObjectMgr->GetCreatureTemplate(probe->npc.entry)&&
                 (!probe->npc.instance||map.GetZoneId(probe->x,probe->y,probe->z)==probe->npc.instance);
             queue_.completeProbe(probe->npc,ready);
