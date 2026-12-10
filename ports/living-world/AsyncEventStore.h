@@ -30,7 +30,7 @@ public:
             recoveryPending_=false;
             query_.emplace(CharacterDatabase.AsyncQuery(RecoverySelect).WithCallback([this](QueryResult result) {
                 std::vector<RecoveryRow> rows;
-                if (!result || result->GetRowCount()>RecoveryLimit || result->GetFieldCount()!=12) { enabled_=false;return; }
+                if (!result || result->GetRowCount()>RecoveryLimit || result->GetFieldCount()!=13) { enabled_=false;return; }
                 do {
                     auto f=result->Fetch();
                     RecoveryRow r{};
@@ -44,6 +44,7 @@ public:
                             const auto desired=f[10].GetString();
                             if(desired!="present"&&desired!="retired"){enabled_=false;return;}
                             r.retired=desired=="retired";r.npcRevision=f[11].GetUInt64();
+                            if(!f[12].IsNull())r.attemptId=f[12].GetUInt64();
                         }
                     }
                     rows.push_back(r);
