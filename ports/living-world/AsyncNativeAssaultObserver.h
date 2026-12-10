@@ -14,6 +14,7 @@ public:
     void stop(){enabled_=false;query_.reset();state_.reset();next_={};}
     void update(std::uint64_t now){
         if(!enabled_)return;
+        now_=now;
         if(query_){
             if(Clock::now()>=deadline_){
                 // No retry after a stuck callback; do not retain stale state.
@@ -26,7 +27,7 @@ public:
         next_=Clock::now()+std::chrono::seconds(30);
         deadline_=Clock::now()+std::chrono::seconds(10);
         query_.emplace(CharacterDatabase.AsyncQuery(NativeAssaultSelect).WithCallback(
-            [this,now](QueryResult result){
+            [this](QueryResult result){
                 if(!result||result->GetFieldCount()!=7||result->GetRowCount()==0||result->GetRowCount()>4){
                     publish({});return;
                 }
@@ -44,7 +45,7 @@ public:
                     rows.push_back({f[0].GetUInt32(),f[1].GetUInt32(),f[2].GetUInt32(),
                         f[3].GetUInt32(),f[4].GetUInt32(),f[5].GetUInt32(),f[6].GetUInt32()});
                 } while(result->NextRow());
-                publish(observeAssaults(rows,now));
+                publish(observeAssaults(rows,now_));
             }));
     }
 private:
@@ -62,6 +63,7 @@ private:
         }
     }
     bool enabled_=false;
+    std::uint64_t now_=0;
     NativeAssaultObservation state_;
     Clock::time_point next_{},deadline_{};
     std::optional<QueryCallback> query_;
