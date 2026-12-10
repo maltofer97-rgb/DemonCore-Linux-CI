@@ -59,6 +59,13 @@ jobs:
         env:
           DB_CONTAINER: ${{ job.services.world.id }}
         run: python3 ports/living-world/audit/audit_updates.py core audit-results
+      - name: Rehearse native Azshara placements in session-local tables
+        env:
+          DB_CONTAINER: ${{ job.services.world.id }}
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s ports/living-world/audit -p test_rehearse_azshara.py
+          python3 ports/living-world/audit/rehearse_azshara.py core audit-results
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
