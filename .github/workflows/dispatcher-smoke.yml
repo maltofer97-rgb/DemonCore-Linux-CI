@@ -29,7 +29,7 @@ jobs:
       - name: One bounded Go request; no checkout or external executable
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          SCENARIO: ${{ inputs.scenario || 'negative' }}
+          SCENARIO: ${{ inputs.scenario || 'positive' }}
         run: |
           python3 - <<'PY'
           import math,urllib.error
