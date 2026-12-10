@@ -45,10 +45,14 @@ def quota(key):
     values=validate_meters(meters)
     print("Go quota gate passed",flush=True)
     return values
-def model(model_id,prompt):
+def model(model_id,prompt,structured=False):
     if model_id not in MODELS.values(): raise ValueError("Unapproved Go model")
     key=os.environ.pop("OPENCODE_API_KEY","")
     if not key: raise RuntimeError("Missing configured Go credential")
+    if structured:
+        if model_id!=MODELS["Sentinel"]: raise ValueError("Structured mode is Sentinel-only")
+        from sentinel_go import structured_call
+        return structured_call(key,prompt,quota)
     before=quota(key)
     with tempfile.TemporaryDirectory() as d:
         tmp=pathlib.Path(d)
