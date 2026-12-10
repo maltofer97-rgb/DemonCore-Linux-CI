@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: demoncore-invasion-native
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -124,14 +124,17 @@ jobs:
           grep -Fx 'SCRIPTS_MOD_LIVING_WORLD:STRING=static' build/CMakeCache.txt
           grep -Fx "OPENSSL_INCLUDE_DIR:PATH=$DEMONCORE_OPENSSL/include" build/CMakeCache.txt
           grep -E "^OPENSSL_(SSL|CRYPTO)_LIBRARY:[^=]+=$DEMONCORE_OPENSSL/lib/lib(ssl|crypto)\\.so$" build/CMakeCache.txt
-      - name: Compile native Living World translation unit
+      - name: Compile native Living World and map translation units
         shell: bash
         run: |
           set -euo pipefail
           target=$(ninja -C build -t targets all | awk -F': ' '/mod_living_world\.cpp\.o: / {print $1}')
           test -n "$target"
           test "$(printf '%s\n' "$target" | wc -l)" -eq 1
-          ninja -C build -j3 "$target" 2>&1 | tee logs/compile.log
+          map_target=$(ninja -C build -t targets all | awk -F': ' '/[/]Maps[/]Map\\.cpp\\.o: / {print $1}')
+          test -n "$map_target"
+          test "$(printf '%s\\n' "$map_target" | wc -l)" -eq 1
+          ninja -C build -j3 "$target" "$map_target" 2>&1 | tee logs/compile.log
           echo 'PASS native Legion NPC adapter compilation'
       - name: Retain diagnostics
         if: always()
