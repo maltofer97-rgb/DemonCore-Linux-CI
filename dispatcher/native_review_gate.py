@@ -316,6 +316,9 @@ def verify_source_rows(manifest,identity,reader,originals=None):
         seen.add((repo,path));ids.add(row["id"])
         raw=reader(repo,manifest[repo],path,row["blob"])
         patched=reconstruct_source(raw,row)
+        if "after_blob" in row or "after_sha256" in row:
+            if row.get("after_blob")!=git_blob(patched) or row.get("after_sha256")!=hashlib.sha256(patched).hexdigest():
+                raise ValueError("Declared resulting native identity mismatch")
         if originals is not None:originals[repo][path]=raw
         expected.append({"id":row["id"],"repo":repo,"path":path,"before":git_blob(raw),
                          "after":git_blob(patched),"sha256":hashlib.sha256(patched).hexdigest()})
@@ -398,6 +401,50 @@ def verify_binary_evidence(binaries,smoke,module,core):
         raise ValueError("Missing Playerbots install evidence")
     return hashes
 
+FIXTURE_MARKERS=(
+    "Native effect-index regression passed; XP and parser candidates are inactive",
+    "UBSan fixture executed: 1953 legacy-parity pairs, 65536 empty-mask pairs, raid fallback, missing-map and high-bit boundaries",
+    "Exact in-memory patch rollback verified against pinned original bytes; no live realm or DB2 claim",
+)
+
+def verify_fixture_log(raw):
+    lines=raw.decode("utf-8").splitlines()
+    if any(lines.count(marker)!=1 for marker in FIXTURE_MARKERS):
+        raise ValueError("Missing or repeated fixture execution evidence")
+    if [lines.index(marker) for marker in FIXTURE_MARKERS]!=sorted(lines.index(marker) for marker in FIXTURE_MARKERS):
+        raise ValueError("Fixture execution markers out of order")
+    return {"sha256":hashlib.sha256(raw).hexdigest(),"transcript":raw.decode("utf-8"),
+            "fixture_not_runtime":True,"rollback_in_memory_only":True}
+
+def verify_held_catalog(deferred,manifest,active,reader,metadata_only=False):
+    if deferred.get("not_applied") is not True or any(deferred.get(k)!=manifest[k] for k in ("core","bots")):
+        raise ValueError("Invalid deferred catalog")
+    if metadata_only and deferred.get("version")!=2:
+        raise ValueError("Rejected replacement bodies must be historical only")
+    held=[];seen=set()
+    active_ids={r["id"] for r in manifest["patches"]}
+    for row in deferred["patches"]:
+        key=(row["repo"],row["path"])
+        if key in active or key in seen or row["id"] in active_ids or row["id"] in held:
+            raise ValueError("Held change overlaps active source or identity")
+        seen.add(key)
+        raw=reader(row["repo"],manifest[row["repo"]],row["path"],row["blob"])
+        if git_blob(raw)!=row["blob"]:raise ValueError("Held original blob mismatch")
+        if deferred.get("version")==2:
+            if "edits" in row or not isinstance(row.get("anchors"),list) or not row["anchors"]:
+                raise ValueError("Rejected replacement bodies are not excluded")
+            for anchor in row["anchors"]:
+                if not isinstance(anchor,str) or not anchor or raw.count(anchor.encode())!=1:
+                    raise ValueError("Held original anchor mismatch")
+        else:
+            reconstruct_source(raw,row)
+            if any(e["new"].encode() in raw for e in row["edits"]):
+                raise ValueError("Held change already present in pinned source")
+        held.append(row["id"])
+    if metadata_only and set(held)!={"N001","N003"}:
+        raise ValueError("Incomplete held scope")
+    return held
+
 def verify_complete_evidence(t,manifest,identity,build,entry):
     head=t["head"]
     controller=identity["controller_sha"]
@@ -416,17 +463,13 @@ def verify_complete_evidence(t,manifest,identity,build,entry):
     originals={repo:{} for repo in UPSTREAM_REPOS}
     rows=verify_source_rows(manifest,identity,upstream_bytes,originals)
     deferred=json.loads(candidate_bytes(head,"native/deferred-patches.json"))
-    if deferred.get("not_applied") is not True or any(deferred.get(k)!=manifest[k] for k in ("core","bots")):
-        raise ValueError("Invalid deferred catalog")
     active={(r["repo"],r["path"]) for r in rows}
-    held=[]
-    for row in deferred["patches"]:
-        if (row["repo"],row["path"]) in active:raise ValueError("Held change overlaps active source")
-        raw=upstream_bytes(row["repo"],manifest[row["repo"]],row["path"],row["blob"])
-        reconstruct_source(raw,row)
-        if any(e["new"].encode() in raw for e in row["edits"]):
-            raise ValueError("Held change already present in pinned source")
-        held.append(row["id"])
+    strict=bool(t.get("fixture_evidence_v3"))
+    held=verify_held_catalog(deferred,manifest,active,upstream_bytes,strict)
+    if strict:
+        n002=[r for r in manifest["patches"] if r["id"]=="N002"]
+        if len(n002)!=1 or not SHA.fullmatch(n002[0].get("after_blob","")) or not HEX256.fullmatch(n002[0].get("after_sha256","")):
+            raise ValueError("N002 declared post-application identity missing")
     by_repo={repo:{r["path"]:(r["before"],r["after"]) for r in rows if r["repo"]==repo} for repo in UPSTREAM_REPOS}
     compat_path="src/server/scripts/Draenor/zone_spires_of_arak.cpp"
     raw=upstream_bytes("core",manifest["core"],compat_path)
@@ -454,13 +497,26 @@ def verify_complete_evidence(t,manifest,identity,build,entry):
         raise ValueError("Pinned core license mismatch")
     hashes=verify_binary_evidence(entry("logs/binaries.log"),entry("logs/binary-smoke.log"),
                                   entry("logs/module-config.log"),manifest["core"])
-    return {"version":2,"source_reconstruction":rows,"header_blob":git_blob(header),
+    result={"version":3 if strict else 2,"source_reconstruction":rows,"header_blob":git_blob(header),
             "test_python_ast_valid":True,"test_blob":git_blob(test),"held_candidate_ids":held,
             "controller_ancestry_and_paths_verified":True,"native_core_patch":core_patch,"native_bots_patch":bots_patch,
             "compile_log_sha256":hashlib.sha256(compile_log.encode()).hexdigest(),
             "binary_sha256":hashes,"cli_smoke":entry("logs/binary-smoke.log").decode(),
             "core_license_blob":git_blob(license_raw),"core_license_sha256":hashlib.sha256(license_raw).hexdigest(),
             "runtime_verified":False,"redistribution_clearance":False}
+    if strict:
+        fixture=verify_fixture_log(entry("logs/native-fixture.log"))
+        rollback=candidate_bytes(head,"native/ROLLBACK.md").decode("utf-8")
+        # Give all groups and final synthesis the exact fixture and native
+        # diff, not just model-generated claims about code in another group.
+        # Full manifest is separately reviewed in the exact controller diff;
+        # its declared identities are independently checked above.
+        result.update(fixture_execution=fixture,fixture_source=test.decode("utf-8"),
+            rollback_source=rollback,held_replacements_absent=True,
+            core_source_notice="\n".join(originals["core"]["src/server/game/Spells/SpellInfo.cpp"].decode("utf-8").splitlines()[:10]),
+            playerbots_rights_status="Unresolved; no redistribution or release authorized by this evidence.",
+            declared_post_identity_verified=True)
+    return result
 
 def canonical_evidence(t):
     # Read only bounded named diagnostics as data; never extract or run artifact content.
@@ -509,7 +565,7 @@ def review_scope(t):
                "reservation identity, deterministic edit validation, artifact handling, secretless CI, source tests, workflow dispatch, failure recovery, independent merge and no code execution from model output. ")
     elif t.get("canonical_scope")=="N002_only":
         scope=("Both full native build and dispatcher regression completed for the narrowed exact head. "
-               "Only N002 effect-index protection is active; the previously rejected N001 XP and N003 bot changes are retained but inactive. "
+               "Only N002 effect-index protection is active; the previously rejected N001 XP and N003 bot changes are inactive and, for the new metadata-only catalog, their replacement bodies exist only in history. "
                "Evaluate whether canonical ordinary/PR/agent build integration, verified actual source identity, fixture parity, CLI smoke, licensing and rollback satisfy this engineering scope. "
                "No live realm/DB2 or redistribution clearance is claimed. Do not approve any held change or infer production readiness. ")
     else:
@@ -572,7 +628,7 @@ def make_plan(t,diff,a):
                 "An approval of a group is not approval of the PR.\nComplete ordered file-diff index:\n"+index+"\n"+envelope+
                 "\nScope: judge this group, using shared evidence; cite the exact path or evidence field for any finding. "
                 "Do not conflate upstream source, resulting source, header and controller identities. "
-                "This does not waive independent approval or missing cross-group evidence.")
+                "This does not waive independent approval or missing cross-group evidence. The verified native diff, full fixture source and execution transcript, source identities and rollback scope are shared when supplied. Distinguish exact extracted-function UBSan execution from live runtime testing.")
         # Conservative headroom for part labels. Keep whole file groups.
         limit=MAX_PROMPT-len(common)-300
         if limit<1000:raise ValueError("Evidence envelope leaves no review capacity")

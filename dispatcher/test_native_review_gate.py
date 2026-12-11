@@ -271,3 +271,38 @@ class DeterministicEvidenceTests(unittest.TestCase):
         answers=iter(json.dumps({"verdict":v,"reason":"fixture"}) for v in ("REJECT","APPROVE","APPROVE"))
         result=gate.run_reviews(target,a,prompts,plan,lambda _:next(answers))
         self.assertEqual(result["verdict"],"REJECT")
+
+
+class FixtureEvidenceV3Tests(unittest.TestCase):
+    def test_declared_post_identity_not_just_artifact_claim(self):
+        old=b"old\n";new=b"new\n"
+        row={"id":"N002","repo":"core","path":"src/a.cpp","blob":gate.git_blob(old),
+             "after_blob":gate.git_blob(new),"after_sha256":gate.hashlib.sha256(new).hexdigest(),
+             "edits":[{"old":"old","new":"new"}]}
+        manifest={"core":"a"*40,"bots":"b"*40,"patches":[row]}
+        identity={"source_files":[{"id":"N002","repo":"core","path":"src/a.cpp","before":row["blob"],
+                                  "after":row["after_blob"],"sha256":row["after_sha256"]}]}
+        self.assertEqual(gate.verify_source_rows(manifest,identity,lambda *args:old),identity["source_files"])
+        for field in ("after_blob","after_sha256"):
+            bad=copy.deepcopy(manifest);bad["patches"][0][field]="0"*len(row[field])
+            with self.assertRaisesRegex(ValueError,"Declared resulting native identity"):
+                gate.verify_source_rows(bad,identity,lambda *args:old)
+    def test_fixture_transcript_requires_exact_execution_markers(self):
+        raw=("\n".join(gate.FIXTURE_MARKERS)+"\n").encode()
+        evidence=gate.verify_fixture_log(raw)
+        self.assertTrue(evidence["fixture_not_runtime"])
+        self.assertTrue(evidence["rollback_in_memory_only"])
+        for invalid in (b"",raw+raw,("\n".join(reversed(gate.FIXTURE_MARKERS))).encode()):
+            with self.assertRaises(ValueError):gate.verify_fixture_log(invalid)
+    def test_held_metadata_only_and_pinned_anchors(self):
+        old=b"original\n"
+        manifest={"core":"a"*40,"bots":"b"*40,"patches":[{"id":"N002"}]}
+        rows=[{"id":i,"repo":repo,"path":path,"blob":gate.git_blob(old),"anchors":["original"]}
+              for i,repo,path in (("N001","core","a"),("N003","bots","b"))]
+        held={"version":2,"not_applied":True,"core":manifest["core"],"bots":manifest["bots"],"patches":rows}
+        self.assertEqual(gate.verify_held_catalog(held,manifest,set(),lambda *args:old,True),["N001","N003"])
+        bad=copy.deepcopy(held);bad["patches"][0]["edits"]=[{"old":"original","new":"rejected"}]
+        with self.assertRaisesRegex(ValueError,"replacement bodies"):
+            gate.verify_held_catalog(bad,manifest,set(),lambda *args:old,True)
+        with self.assertRaises(ValueError):gate.verify_held_catalog(held,manifest,set(),lambda *args:b"changed",True)
+        with self.assertRaises(ValueError):gate.verify_held_catalog(held,manifest,{("core","a")},lambda *args:old,True)
