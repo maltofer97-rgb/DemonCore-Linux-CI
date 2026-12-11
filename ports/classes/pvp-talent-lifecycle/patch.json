@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "client_build": 26972,
+  "path": "src/server/game/Entities/Player/Player.cpp",
+  "blob": "3d9256ab9d44b58502ca1881fe91f729aa93a311",
+  "edits": [
+    {
+      "old": "void Player::TogglePvpTalents(bool enable)\n{\n    if (getLevel() < 110 || (GetMap()->IsDungeon() && enable && !sWorld->getBoolConfig(CONFIG_PLAYER_ALLOW_PVP_TALENTS_ALL_THE_TIME)))\n        return;\n\n    for (auto const& v : *GetPvPTalentMap(GetActiveTalentGroup()))\n    {\n        auto pvpTalentInfo = sDB2Manager.GetPvpTalentBySpellID(v.first);\n        if (!pvpTalentInfo)\n            continue;\n\n        if (enable && v.second != PLAYERSPELL_REMOVED || sWorld->getBoolConfig(CONFIG_PLAYER_ALLOW_PVP_TALENTS_ALL_THE_TIME))\n        {\n            if (pvpTalentInfo->OverrideSpellID)\n                AddOverrideSpell(pvpTalentInfo->OverrideSpellID, pvpTalentInfo->SpellID);\n\n            learnSpell(pvpTalentInfo->SpellID, false);\n        }\n        else\n        {\n            if (pvpTalentInfo->OverrideSpellID)\n                RemoveOverrideSpell(pvpTalentInfo->OverrideSpellID, pvpTalentInfo->SpellID);\n\n            removeSpell(pvpTalentInfo->SpellID, true);\n        }\n    }\n}",
+      "new": "void Player::TogglePvpTalents(bool enable)\n{\n    if (getLevel() < 110 || (GetMap()->IsDungeon() && enable && !sWorld->getBoolConfig(CONFIG_PLAYER_ALLOW_PVP_TALENTS_ALL_THE_TIME)))\n        return;\n\n    for (auto const& v : *GetPvPTalentMap(GetActiveTalentGroup()))\n    {\n        auto pvpTalentInfo = sDB2Manager.GetPvpTalentBySpellID(v.first);\n        if (!pvpTalentInfo)\n            continue;\n\n        if (v.second != PLAYERSPELL_REMOVED && (enable || sWorld->getBoolConfig(CONFIG_PLAYER_ALLOW_PVP_TALENTS_ALL_THE_TIME)))\n        {\n            if (pvpTalentInfo->OverrideSpellID)\n                AddOverrideSpell(pvpTalentInfo->OverrideSpellID, pvpTalentInfo->SpellID);\n\n            learnSpell(pvpTalentInfo->SpellID, false);\n        }\n        else\n        {\n            if (pvpTalentInfo->OverrideSpellID)\n                RemoveOverrideSpell(pvpTalentInfo->OverrideSpellID, pvpTalentInfo->SpellID);\n\n            removeSpell(pvpTalentInfo->SpellID, true);\n        }\n    }\n}"
+    }
+  ]
+}
