@@ -6,6 +6,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import time
 import adaptive_budget as budget
 from develop import model
 
@@ -71,11 +72,23 @@ def drift_ok(origin,main,allowed,candidate_files):
 def denied(t,reason):
     print("Native admission blocked:",t["pr"],reason,flush=True)
     return None
+def inspect_pr(t,draft=True):
+    # GitHub computes mergeability asynchronously. No inference and no write
+    # until an exact, current PR reports true; a known dirty conflict stops.
+    for attempt in range(5):
+        p=api("pulls/"+str(t["pr"]))
+        if not pr_matches(p,t,draft):return denied(t,"PR identity, state, author or file count mismatch")
+        if p.get("mergeable") is True:return p
+        status=p.get("mergeable_state")
+        print("Native mergeability observation:",t["pr"],attempt+1,
+              p.get("mergeable"),status if status in ("dirty","unknown","clean","unstable","blocked","behind","draft","has_hooks") else "other",flush=True)
+        if p.get("mergeable") is False and status=="dirty":break
+        if attempt<4:time.sleep(3)
+    return denied(t,"PR not confirmed mergeable after bounded metadata checks")
 def exact_context(t,draft=True):
     if not SHA.fullmatch(t["head"]) or not SHA.fullmatch(t["origin"]):raise ValueError("Invalid target")
-    p=api("pulls/"+str(t["pr"]))
-    if not pr_matches(p,t,draft):return denied(t,"PR identity, state, author or file count mismatch")
-    if p.get("mergeable") is not True:return denied(t,"PR not confirmed mergeable")
+    p=inspect_pr(t,draft)
+    if p is None:return None
     for kind in required_kinds(t):
         if not run_matches(api("actions/runs/"+str(t[kind+"_run"])),t,kind):return denied(t,kind+" CI identity or successful outcome mismatch")
     main=api("branches/main")["commit"]["sha"]

@@ -54,6 +54,20 @@ class NativeGateTests(unittest.TestCase):
         with patch("builtins.print") as log:
             self.assertIsNone(gate.denied(self.t,"fixture denial"))
             log.assert_called_once()
+    def test_mergeability_metadata_only_poll(self):
+        unknown={**self.p,"mergeable":None,"mergeable_state":"unknown"}
+        ready={**self.p,"mergeable":True,"mergeable_state":"clean"}
+        dirty={**self.p,"mergeable":False,"mergeable_state":"dirty"}
+        with patch.object(gate,"api",side_effect=[unknown,ready]) as api, patch.object(gate.time,"sleep") as sleep:
+            self.assertEqual(gate.inspect_pr(self.t),ready)
+            self.assertEqual(api.call_count,2);sleep.assert_called_once_with(3)
+        with patch.object(gate,"api",return_value=dirty) as api, patch.object(gate.time,"sleep"):
+            self.assertIsNone(gate.inspect_pr(self.t));api.assert_called_once()
+        with patch.object(gate,"api",return_value=unknown) as api, patch.object(gate.time,"sleep"):
+            self.assertIsNone(gate.inspect_pr(self.t));self.assertEqual(api.call_count,5)
+        wrong=copy.deepcopy(ready);wrong["head"]["sha"]="0"*40
+        with patch.object(gate,"api",side_effect=[unknown,wrong]), patch.object(gate.time,"sleep"):
+            self.assertIsNone(gate.inspect_pr(self.t))
     def test_exact_success(self):
         t=self.t;k="build"
         r={"id":t[k+"_run"],"workflow_id":t[k+"_workflow"],"head_sha":t["head"],"head_branch":t["branch"],
