@@ -107,9 +107,12 @@ jobs:
           set -euo pipefail
           python3 native/apply_native.py core
           python3 native/test_native.py core
+          python3 native/verify_native_build.py sources core
           git -C core diff --check
           git -C core/modules/mod-playerbots diff --check
           git -C core diff -- src/server > logs/native-core.patch
+          git -C core hash-object src/server/game/Spells/DemonCoreEffectIndexFence.h > logs/a201-installed-blob.txt
+          cp core/LICENSE logs/core-LICENSE.txt
           git -C core/modules/mod-playerbots diff > logs/native-playerbots.patch
       - name: Configure Linux Release with Playerbots
         shell: bash
@@ -136,6 +139,7 @@ jobs:
         run: |
           set -euo pipefail
           cmake --build build --parallel 3 2>&1 | tee logs/compile.log
+          python3 native/verify_native_build.py build build logs
       - name: Install and verify binaries
         shell: bash
         run: |

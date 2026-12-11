@@ -21,13 +21,13 @@
       "agent": "Phantom",
       "path": "src/PlayerbotMgr.cpp",
       "status": "candidate",
-      "acceptance": "No overflow or exception from invalid spell whitelist IDs; preserve valid IDs."
+      "acceptance": "Skip each overflowing decimal token only; preserve all other valid IDs in the same list, including maximum uint32, duplicates, zero and prior separator semantics. No exception or wraparound."
     },
     {
       "id": "N004",
       "agent": "Titan",
       "path": "src/server/game/Events/GameEventMgr.cpp",
-      "status": "research",
+      "status": "research_only_not_in_pr_acceptance",
       "acceptance": "Integrate PR 1/9 only after real hooks, original native events, no duplicate spawn or rewards."
     },
     {

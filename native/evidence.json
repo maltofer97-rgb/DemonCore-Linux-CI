@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "prior_review": {
+    "run": 48713986640,
+    "artifact": 16487118216,
+    "verdict": "REJECT",
+    "head": "a7e035c932292272246e63ab1261488dfc7ded1a",
+    "diff_sha256": "7811f1a6023414eb681f49421f9cee19617a48eedf6d243228d3e9d2520956c8"
+  },
+  "prior_build": {
+    "run": 48624541476,
+    "artifact": 16449525138,
+    "artifact_sha256": "3da6697efce1b3be0e89893724ee2627221bfe370778dee17ef0a89ffe9a6b51",
+    "head": "a7e035c932292272246e63ab1261488dfc7ded1a",
+    "actual_compile_lines": [
+      "[555/1881] Building CXX object src/server/game/CMakeFiles/game.dir/Spells/SpellInfo.cpp.o",
+      "[1840/1881] Building CXX object src/server/scripts/CMakeFiles/scripts.dir/__/__/__/modules/mod-playerbots/src/PlayerbotMgr.cpp.o",
+      "[1878/1881] Linking CXX executable src/server/bnetserver/bnetserver",
+      "[1881/1881] Linking CXX executable src/server/worldserver/worldserver"
+    ],
+    "binaries": {
+      "worldserver": "f03640722c807b0df8068d0746c8ab38a88c31c934a7f66b993c45f0a502d022",
+      "bnetserver": "9f0e89ecd196185eed0f690623fc84c37e876697b197e833fe8dd746eba5b51e"
+    }
+  },
+  "upstream": {
+    "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+    "bots": "ab4f4b182a27a2720d23e7ae89fae5ede53a9296",
+    "spell_info_h": {
+      "path": "src/server/game/Spells/SpellInfo.h",
+      "blob": "92af0bc03c76dfe0b58180500a48c12988cef2d8",
+      "declarations": [
+        "uint32 EffectMask;",
+        "uint64 EffectDifficultyMask[MAX_SPELL_EFFECTS];",
+        "SpellEffectInfo* Effects[MAX_SPELL_EFFECTS];"
+      ]
+    },
+    "shared_defines": {
+      "path": "src/server/game/Miscellaneous/SharedDefines.h",
+      "blob": "f6455dfaeca260bab18c610226f847b2777d7a9e",
+      "effect_count": 32
+    },
+    "a201": {
+      "path": "ports/classes/EffectIndexFence.h",
+      "blob": "ec536db5b700e0ba7f754a1ea3386a861dd1429d",
+      "namespace": "demoncore::generated::classes",
+      "signature": "inline bool indexAllowed(std::uint32_t index, std::uint32_t count, bool loaded)"
+    },
+    "core_license": {
+      "path": "LICENSE",
+      "blob": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
+      "license": "GPL-3.0 root; Formulas.h GPL-2.0-or-later; SpellInfo.cpp retains original copyright banner; do not infer permissions beyond actual notices"
+    },
+    "playerbots_license": {
+      "status": "No separate LICENSE file or README license declaration found at pinned revision; no redistribution or release authorized by this evidence."
+    }
+  },
+  "openssl": {
+    "release": "https://github.com/openssl/openssl/releases/tag/openssl-3.5.10",
+    "published_at": "2026-12-01T14:29:51Z",
+    "asset": "openssl-3.5.10.tar.gz",
+    "asset_sha256": "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03",
+    "prior_ci_sha256_check": "OK"
+  },
+  "scope": {
+    "runtime": "No live realm or DB tested; fixture tests only for behavior; actual full build separately verified.",
+    "N004": "Research only, not part of acceptance or native changes.",
+    "redistribution": "Blocked pending provenance/rights review of Playerbots and any conflicting notices."
+  }
+}
