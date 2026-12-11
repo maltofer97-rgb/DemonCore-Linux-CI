@@ -31,6 +31,19 @@ class NativeGateTests(unittest.TestCase):
         self.assertEqual(second["depends_on"],25)
         self.assertEqual(gate.required_kinds(second),("regression",))
         self.assertEqual(gate.required_kinds(self.t),("build","regression"))
+    def test_pinned_night_drift(self):
+        origin="a"*40;main="b"*40
+        path="ports/playerbots/TargetFence.h"
+        status,blob=gate.PINNED_DRIFT[path]
+        def check(rows,actual=blob,ancestor=origin,overlap=()):
+            with patch.object(gate,"command",side_effect=[ancestor,rows]+([actual] if rows and path in rows and not overlap and rows.startswith(status+"\t") else [])):
+                return gate.drift_ok(origin,main,set(),overlap)
+        self.assertTrue(check(status+"\t"+path))
+        self.assertFalse(check(status+"\t"+path,"0"*40))
+        self.assertFalse(check("M\t"+path))
+        self.assertFalse(check("A\tports/core/Unknown.h"))
+        self.assertFalse(check(status+"\t"+path,overlap=(path,)))
+        self.assertFalse(check("",ancestor="c"*40))
     def test_exact_success(self):
         t=self.t;k="build"
         r={"id":t[k+"_run"],"workflow_id":t[k+"_workflow"],"head_sha":t["head"],"head_branch":t["branch"],

@@ -1,5 +1,11 @@
 name: DemonCore independent native review
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/native-review-gate.yml'
+      - 'dispatcher/native_review_gate.py'
+      - 'dispatcher/native-review-targets.json'
   workflow_run:
     workflows: ["DemonCore native source integration"]
     types: [completed]
