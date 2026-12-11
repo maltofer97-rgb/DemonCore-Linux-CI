@@ -81,5 +81,15 @@
     "verdict": "REJECT",
     "diff_sha256": "1f393fd89febc5c631471fb9e91c70be2cce8c3f3cc5a63ee9c2240925b38129",
     "reason_summary": "Separate CI not canonical build; XP hook and parser context, live runtime/DB2, Playerbots license/redistribution and quota/rollback evidence insufficient."
+  },
+  "third_review": {
+    "run": 48750239387,
+    "artifact": 16502687595,
+    "head": "163e1e97fa5b61becbacee19619e852ec7c88c4d",
+    "verdict": "REJECT",
+    "diff_sha256": "a6a1e112fa7aa08f8850407ef9c3a4a4e78d1e9cedd687cb9928e33a41f39bc8",
+    "build_artifact": 16499364139,
+    "build_artifact_sha256": "7fba59d846b07073a9fe13a521212740458d677fc6e6217d50836f46251eb41c",
+    "response": "Independently reconstructed exact old/new source Git blob and SHA256 match retained build evidence. Prior Python fixture actually ran; revised fixture has explicit separate source blocks and stronger edge tests. Rejected replacement bodies removed from active catalog; historical artifacts retained. Fresh full build and independent review required."
   }
 }

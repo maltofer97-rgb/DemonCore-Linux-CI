@@ -23,7 +23,17 @@ class CanonicalNativeTests(unittest.TestCase):
         self.assertTrue(held["not_applied"])
         self.assertEqual({x["id"] for x in held["patches"]},{"N001","N003"})
         self.assertIn("N002",{x["id"] for x in active["patches"]})
-        for row in active["patches"]:
-            for rejected in held["patches"]:
-                if (row["repo"],row["path"])==(rejected["repo"],rejected["path"]):
-                    self.assertFalse(any(x["old"]==y["old"] or x["new"]==y["new"] for x in row["edits"] for y in rejected["edits"]))
+        self.assertEqual(held["version"],2)
+        self.assertFalse({x["id"] for x in held["patches"]}&{x["id"] for x in active["patches"]})
+        for row in held["patches"]:
+            self.assertNotIn("edits",row)
+            self.assertTrue(row["anchors"])
+        n002=next(x for x in active["patches"] if x["id"]=="N002")
+        self.assertEqual(n002["after_blob"],"ca8eb9cf00b8d72de3ada93a4286a485a7a44ec3")
+        self.assertEqual(n002["after_sha256"],"92465dc2c5749b7a411ea5ad58be859cc321e6048e5468e697756df14bfa05a2")
+    def test_fixture_syntax_and_retained_execution(self):
+        import ast
+        ast.parse((ROOT/"native/test_native.py").read_bytes())
+        workflow=(ROOT/".github/workflows/demoncore-native.yml").read_text()
+        self.assertIn("python3 -m py_compile native/test_native.py",workflow)
+        self.assertIn("python3 native/test_native.py core 2>&1 | tee logs/native-fixture.log",workflow)
