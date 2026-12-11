@@ -303,7 +303,7 @@ def reconstruct_source(raw,row):
         raw=raw.replace(old,new,1)
     return raw
 
-def verify_source_rows(manifest,identity,reader):
+def verify_source_rows(manifest,identity,reader,originals=None):
     rows=manifest["patches"]
     actual=identity["source_files"]
     if not isinstance(rows,list) or not 0<len(rows)<=16 or not isinstance(actual,list) or len(actual)!=len(rows):
@@ -316,6 +316,7 @@ def verify_source_rows(manifest,identity,reader):
         seen.add((repo,path));ids.add(row["id"])
         raw=reader(repo,manifest[repo],path,row["blob"])
         patched=reconstruct_source(raw,row)
+        if originals is not None:originals[repo][path]=raw
         expected.append({"id":row["id"],"repo":repo,"path":path,"before":git_blob(raw),
                          "after":git_blob(patched),"sha256":hashlib.sha256(patched).hexdigest()})
     key=lambda row:(row["repo"],row["path"])
@@ -323,29 +324,62 @@ def verify_source_rows(manifest,identity,reader):
         raise ValueError("Independently reconstructed native identity mismatch")
     return expected
 
-def verify_patch_index(raw,expected):
-    # The patch is retained verbatim as evidence, not executed. Bind its file
-    # list and index prefixes to independently reconstructed identities.
-    text=raw.decode("utf-8")
-    blocks=re.split(r"(?m)(?=^diff --git )",text)
+def replay_native_hunks(original,body):
+    """Apply only bounded ordinary unified text hunks to inert source bytes."""
+    source=original.splitlines(keepends=True)
+    out=[];pos=0;i=0
+    if not body:raise ValueError("Missing native patch hunks")
+    while i<len(body):
+        match=re.fullmatch(rb"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@[^\n]*\n",body[i])
+        if not match:raise ValueError("Unexpected native patch hunk")
+        old_start,old_count,new_start,new_count=(int(v) if v is not None else 1 for v in match.groups())
+        offset=old_start-1 if old_count else old_start
+        target=new_start-1 if new_count else new_start
+        if not pos<=offset<=len(source):raise ValueError("Invalid native patch range")
+        out.extend(source[pos:offset]);pos=offset
+        if len(out)!=target:raise ValueError("Native patch target offset mismatch")
+        i+=1;consumed=added=0
+        while i<len(body) and not body[i].startswith(b"@@ "):
+            line=body[i];i+=1
+            if line[:1] not in (b" ",b"-",b"+") or not line.endswith(b"\n"):
+                raise ValueError("Unsupported native patch line")
+            if line[:1] in (b" ",b"-"):
+                if pos>=len(source) or source[pos]!=line[1:]:
+                    raise ValueError("Native patch context mismatch")
+                pos+=1;consumed+=1
+            if line[:1] in (b" ",b"+"):
+                out.append(line[1:]);added+=1
+        if (consumed,added)!=(old_count,new_count):
+            raise ValueError("Native patch hunk counts mismatch")
+    out.extend(source[pos:])
+    return b"".join(out)
+
+def verify_patch_index(raw,expected,originals):
+    # Bind every ordinary text hunk, not just its advertised index prefix,
+    # to the independently reconstructed original and resulting Git blobs.
+    blocks=re.split(rb"(?m)(?=^diff --git )",raw)
     if blocks[0]:raise ValueError("Unexpected patch preamble")
     actual={}
     for block in blocks[1:]:
-        lines=block.splitlines()
-        header=re.fullmatch(r"diff --git a/([^ ]+) b/([^ ]+)",lines[0])
+        lines=block.splitlines(keepends=True)
+        header=re.fullmatch(rb"diff --git a/([^ ]+) b/([^ ]+)\n",lines[0])
         if not header or header[1]!=header[2]:raise ValueError("Unexpected native patch header")
-        path=checked_path(header[1])
-        index=re.fullmatch(r"index ([0-9a-f]{7,40})\.\.([0-9a-f]{7,40}) 100644",lines[1] if len(lines)>1 else "")
+        path=checked_path(header[1].decode("utf-8"))
+        index=re.fullmatch(rb"index ([0-9a-f]{7,40})\.\.([0-9a-f]{7,40}) 100644\n",lines[1] if len(lines)>1 else b"")
         if path in actual or path not in expected or not index:
             raise ValueError("Unexpected native patch file")
         before,after=expected[path]
-        if not before.startswith(index[1]) or not after.startswith(index[2]):
+        if not before.startswith(index[1].decode()) or not after.startswith(index[2].decode()):
             raise ValueError("Native patch index mismatch")
-        if len(lines)<5 or lines[2]!="--- a/"+path or lines[3]!="+++ b/"+path:
+        if len(lines)<5 or lines[2]!=b"--- a/"+path.encode()+b"\n" or lines[3]!=b"+++ b/"+path.encode()+b"\n":
             raise ValueError("Missing native patch body")
+        original=originals[path]
+        if git_blob(original)!=before or git_blob(replay_native_hunks(original,lines[4:]))!=after:
+            raise ValueError("Native patch content mismatch")
         actual[path]=True
-    if set(actual)!=set(expected):raise ValueError("Missing native patch file")
-    return text
+    if set(actual)!=set(expected) or set(originals)!=set(expected):
+        raise ValueError("Missing native patch file")
+    return raw.decode("utf-8")
 
 def verify_binary_evidence(binaries,smoke,module,core):
     binary_text=binaries.decode("utf-8");smoke_text=smoke.decode("utf-8")
@@ -379,7 +413,8 @@ def verify_complete_evidence(t,manifest,identity,build,entry):
     header=candidate_bytes(head,"ports/classes/EffectIndexFence.h")
     if git_blob(header)!=manifest["header_blob"] or entry("logs/a201-installed-blob.txt").decode().strip()!=manifest["header_blob"]:
         raise ValueError("A201 header identity mismatch")
-    rows=verify_source_rows(manifest,identity,upstream_bytes)
+    originals={repo:{} for repo in UPSTREAM_REPOS}
+    rows=verify_source_rows(manifest,identity,upstream_bytes,originals)
     deferred=json.loads(candidate_bytes(head,"native/deferred-patches.json"))
     if deferred.get("not_applied") is not True or any(deferred.get(k)!=manifest[k] for k in ("core","bots")):
         raise ValueError("Invalid deferred catalog")
@@ -398,8 +433,9 @@ def verify_complete_evidence(t,manifest,identity,build,entry):
     compat=reconstruct_source(raw,{"blob":git_blob(raw),"edits":[{"old":"pkt.SourceRotation = { 0.0f, 0.0f, 0.0f };","new":"pkt.SourceRotation = Position(0.0f, 0.0f, 0.0f);"}]})
     if compat_path in by_repo["core"]:raise ValueError("Linux compatibility edit overlaps manifest")
     by_repo["core"][compat_path]=(git_blob(raw),git_blob(compat))
-    core_patch=verify_patch_index(entry("logs/native-core.patch"),by_repo["core"])
-    bots_patch=verify_patch_index(entry("logs/native-playerbots.patch",allow_empty=True),by_repo["bots"])
+    originals["core"][compat_path]=raw
+    core_patch=verify_patch_index(entry("logs/native-core.patch"),by_repo["core"],originals["core"])
+    bots_patch=verify_patch_index(entry("logs/native-playerbots.patch",allow_empty=True),by_repo["bots"],originals["bots"])
     # Actual retained compile transcript must contain the specific claimed
     # lines; no inference is used to establish this fact.
     compile_log=entry("logs/compile.log",limit=2000000).decode("utf-8")
