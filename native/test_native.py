@@ -28,39 +28,6 @@ def main(core):
         path=root/row["path"]
         original=subprocess.check_output(["git","-C",str(root),"show","HEAD:"+row["path"]])
         assert path.read_bytes()==transform(original,row)
-    xp=(core/"src/server/game/Miscellaneous/Formulas.h").read_text()
-    xp_fn="inline uint32 BaseGain("+extract(xp,"inline uint32 BaseGain(","\n        inline uint32 Gain(")
-    original_xp=subprocess.check_output(["git","-C",str(core),"show","HEAD:src/server/game/Miscellaneous/Formulas.h"],text=True)
-    xp_old="inline uint32 BaseGainOriginal("+extract(original_xp,"inline uint32 BaseGain(","\n        inline uint32 Gain(")
-    compile_run("""
-#include <cassert>
-#include <cmath>
-#include <cstdint>
-using uint8=std::uint8_t;
-using uint32=std::uint32_t;
-using std::round;
-struct GtXpEntry {float PerKill, Divisor;};
-struct Table {GtXpEntry row{100.f,1.f}; GtXpEntry const* GetRow(uint8 x){return x==0||x>123?nullptr:&row;}} sXpGameTable;
-uint8 GetGrayLevel(uint8){return 1;}
-uint8 GetZeroDifference(uint8){return 10;}
-struct Script {unsigned calls=0;void OnBaseGainCalculation(uint32&,uint8,uint8){++calls;}} mgr;
-Script* sScriptMgr=&mgr;
-"""+xp_fn+xp_old+"""
-int main(){
-for(unsigned p=10;p<=117;++p){
-    for(int delta=-5;delta<=5;++delta){
-        auto before=mgr.calls;
-        auto expected=BaseGainOriginal(uint8(p),uint8(int(p)+delta));
-        auto actual=BaseGain(uint8(p),uint8(int(p)+delta));
-        assert(actual==expected && mgr.calls==before+2);
-    }
-}
-assert(BaseGain(110,110)==100);assert(BaseGain(110,115)==120);assert(BaseGain(110,109)==90);assert(BaseGain(110,1)==0);
-auto before=mgr.calls;
-assert(BaseGain(210,110)==0);assert(BaseGain(110,210)==0);assert(BaseGain(0,110)==0);
-assert(mgr.calls==before);
-}
-""",core)
     spell=(core/"src/server/game/Spells/SpellInfo.cpp").read_text()
     spell_fn="SpellEffectInfo const* SpellInfo::GetEffect("+extract(spell,"SpellEffectInfo const* SpellInfo::GetEffect(","\n\nbool SpellInfo::HasEffect")
     original_spell=subprocess.check_output(["git","-C",str(core),"show","HEAD:src/server/game/Spells/SpellInfo.cpp"],text=True)
@@ -103,27 +70,6 @@ for(unsigned i=0;i<31;++i)for(unsigned d=0;d<63;++d)
     assert(s.GetEffect(uint8(i),uint8(d))==s.GetEffectOriginal(uint8(i),uint8(d)));
 }
 """,include)
-    bots=(core/"modules/mod-playerbots/src/PlayerbotMgr.cpp").read_text()
-    block="        uint32 number = 0;"+extract(bots,"        uint32 number = 0;","\n    }\n    _strategy.lootMinQuality")
-    compile_run("""
-#include <cassert>
-#include <cstdint>
-#include <limits>
-#include <set>
-#include <string>
-using uint32=std::uint32_t;
-std::set<uint32> parse(std::string const& list) {
-    struct {std::set<uint32> whitelist;} _avoidAoe;
-"""+block+"""
-    return _avoidAoe.whitelist;
-}
-int main(){assert(parse("1,42,4294967295")==std::set<uint32>({1,42,4294967295u}));
-assert(parse("4294967296,999999999999999999999999999999,7")==std::set<uint32>({7}));
-assert(parse("8,4294967296,9,999999999999999999999999999999,10,4294967295")==std::set<uint32>({8,9,10,4294967295u}));
-assert(parse("4294967296")==std::set<uint32>());
-assert(parse("1,2;3,4")==std::set<uint32>({1,2,3,4}));
-assert(parse("00000000000000000000000001,0;4")==std::set<uint32>({0,1,4}));}
-""",core)
-    print("Native XP, spell effects and Playerbots regression tests passed")
+    print("Native effect-index regression passed; XP and parser candidates are inactive")
 if __name__=="__main__":
     main(sys.argv[1])

@@ -5,19 +5,6 @@
   "header_blob": "ec536db5b700e0ba7f754a1ea3386a861dd1429d",
   "patches": [
     {
-      "id": "N001",
-      "agent": "Atlas",
-      "repo": "core",
-      "path": "src/server/game/Miscellaneous/Formulas.h",
-      "blob": "7b32f375e241569b15c21f320296c6057b309130",
-      "edits": [
-        {
-          "old": "            GtXpEntry const* xpMob = sXpGameTable.GetRow(mob_level);\n\n            if (mob_level >= pl_level)",
-          "new": "            GtXpEntry const* xpMob = sXpGameTable.GetRow(mob_level);\n\n            if (xpPlayer == nullptr || xpMob == nullptr)\n                return 0;\n\n            if (mob_level >= pl_level)"
-        }
-      ]
-    },
-    {
       "id": "N002",
       "agent": "Arcanist",
       "repo": "core",
@@ -31,23 +18,6 @@
         {
           "old": "SpellEffectInfo const* SpellInfo::GetEffect(uint8 effect, uint8 difficulty) const\n{\n    if ((EffectMask & 1 << effect) == 0)\n        return &NullEffect;\n\n    if (difficulty)\n    {\n        // check alternative diff for get data\n        if (!(EffectDifficultyMask[effect] & (SI64LIT(1) << difficulty)) && difficulty == DIFFICULTY_MYTHIC_KEYSTONE)\n            difficulty = DIFFICULTY_MYTHIC_DUNGEON;\n        if (!(EffectDifficultyMask[effect] & (SI64LIT(1) << difficulty)) && difficulty == DIFFICULTY_MYTHIC_DUNGEON)\n            difficulty = DIFFICULTY_HEROIC;\n        if (!(EffectDifficultyMask[effect] & (SI64LIT(1) << difficulty)) && difficulty == DIFFICULTY_MYTHIC_RAID)\n            difficulty = DIFFICULTY_HEROIC_RAID;\n        if (!(EffectDifficultyMask[effect] & (SI64LIT(1) << difficulty)) && difficulty == DIFFICULTY_HEROIC_RAID)\n            difficulty = DIFFICULTY_NORMAL_RAID;\n\n        if (EffectDifficultyMask[effect] & (SI64LIT(1) << difficulty))\n            return Trinity::Containers::MapGetValuePtr(EffectsMap, MAKE_PAIR16(effect, difficulty));\n    }\n\n    return Effects[effect];\n}",
           "new": "SpellEffectInfo const* SpellInfo::GetEffect(uint8 effect, uint8 difficulty) const\n{\n    static_assert(MAX_SPELL_EFFECTS == 32, \"Unexpected native effect count\");\n    static_assert(sizeof(EffectMask) == 4 && sizeof(EffectDifficultyMask[0]) == 8, \"Unexpected native effect mask widths\");\n    if (!demoncore::generated::classes::indexAllowed(effect, MAX_SPELL_EFFECTS, true) || effect >= 32 || difficulty >= 64)\n        return &NullEffect;\n\n    if ((EffectMask & (uint32(1) << effect)) == 0)\n        return &NullEffect;\n\n    if (difficulty)\n    {\n        // check alternative diff for get data\n        if (!(EffectDifficultyMask[effect] & (uint64(1) << difficulty)) && difficulty == DIFFICULTY_MYTHIC_KEYSTONE)\n            difficulty = DIFFICULTY_MYTHIC_DUNGEON;\n        if (!(EffectDifficultyMask[effect] & (uint64(1) << difficulty)) && difficulty == DIFFICULTY_MYTHIC_DUNGEON)\n            difficulty = DIFFICULTY_HEROIC;\n        if (!(EffectDifficultyMask[effect] & (uint64(1) << difficulty)) && difficulty == DIFFICULTY_MYTHIC_RAID)\n            difficulty = DIFFICULTY_HEROIC_RAID;\n        if (!(EffectDifficultyMask[effect] & (uint64(1) << difficulty)) && difficulty == DIFFICULTY_HEROIC_RAID)\n            difficulty = DIFFICULTY_NORMAL_RAID;\n\n        if (EffectDifficultyMask[effect] & (uint64(1) << difficulty))\n            return Trinity::Containers::MapGetValuePtr(EffectsMap, MAKE_PAIR16(effect, difficulty));\n    }\n\n    return Effects[effect];\n}"
-        }
-      ]
-    },
-    {
-      "id": "N003",
-      "agent": "Phantom",
-      "repo": "bots",
-      "path": "src/PlayerbotMgr.cpp",
-      "blob": "776d2d56c7d6f6c1b00fdfc215f1756bebead847",
-      "edits": [
-        {
-          "old": "#include <set>\n",
-          "new": "#include <set>\n#include <limits>\n"
-        },
-        {
-          "old": "        std::string number;\n        for (char c : list + \",\")\n        {\n            if (c >= '0' && c <= '9')\n                number += c;\n            else if (!number.empty())\n            {\n                _avoidAoe.whitelist.insert(uint32(std::stoul(number)));\n                number.clear();\n            }\n        }",
-          "new": "        uint32 number = 0;\n        bool hasDigits = false;\n        bool overflow = false;\n        for (char c : list + \",\")\n        {\n            if (c >= '0' && c <= '9')\n            {\n                hasDigits = true;\n                uint32 const digit = uint32(c - '0');\n                if (!overflow && number <= (std::numeric_limits<uint32>::max() - digit) / 10)\n                    number = number * 10 + digit;\n                else\n                    overflow = true;\n            }\n            else if (hasDigits)\n            {\n                if (!overflow)\n                    _avoidAoe.whitelist.insert(number);\n                number = 0;\n                hasDigits = false;\n                overflow = false;\n            }\n        }"
         }
       ]
     }

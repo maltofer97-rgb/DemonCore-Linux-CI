@@ -63,8 +63,23 @@
     "prior_ci_sha256_check": "OK"
   },
   "scope": {
-    "runtime": "No live realm or DB tested; fixture tests only for behavior; actual full build separately verified.",
+    "runtime": "Only CLI startup smoke (--version/--help), not live realm or DB2; no gameplay or DB acceptance claimed.",
     "N004": "Research only, not part of acceptance or native changes.",
-    "redistribution": "Blocked pending provenance/rights review of Playerbots and any conflicting notices."
+    "redistribution": "Blocked pending provenance/rights review of Playerbots and any conflicting notices.",
+    "active": [
+      "N002"
+    ],
+    "deferred": [
+      "N001",
+      "N003"
+    ]
+  },
+  "second_review": {
+    "run": 48735309316,
+    "artifact": 16495724406,
+    "head": "6d48a006d77739f7d40634aae39ec12250eed14f",
+    "verdict": "REJECT",
+    "diff_sha256": "1f393fd89febc5c631471fb9e91c70be2cce8c3f3cc5a63ee9c2240925b38129",
+    "reason_summary": "Separate CI not canonical build; XP hook and parser context, live runtime/DB2, Playerbots license/redistribution and quota/rollback evidence insufficient."
   }
 }

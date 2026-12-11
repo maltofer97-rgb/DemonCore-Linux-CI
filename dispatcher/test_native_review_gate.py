@@ -79,6 +79,14 @@ class NativeGateTests(unittest.TestCase):
         self.assertFalse(gate.build_steps_ok([{**job,"steps":job["steps"][:-1]}]))
         self.assertFalse(gate.build_steps_ok([job,job]))
         self.assertFalse(gate.build_steps_ok([{**job,"conclusion":"failure"}]))
+    def test_revised_head_not_rejected_head(self):
+        cfg=json.loads((gate.ROOT/"dispatcher/native-review-targets.json").read_text())
+        old=next(x for x in cfg["superseded"] if x["pr"]==25)
+        self.assertEqual(old["verdict"],"REJECT")
+        self.assertNotEqual(old["head"],self.t["head"])
+        self.assertNotEqual(old["build_run"],self.t["build_run"])
+        self.assertTrue(self.t["evidence_revision"])
+        self.assertEqual(self.t["origin"],gate.targets()[1]["origin"])
     def test_exact_success(self):
         t=self.t;k="build"
         r={"id":t[k+"_run"],"workflow_id":t[k+"_workflow"],"head_sha":t["head"],"head_branch":t["branch"],

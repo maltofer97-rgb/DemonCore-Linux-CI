@@ -34,9 +34,9 @@ def check_build(build,logs):
         if not matches:raise ValueError("Actual native build evidence missing: "+token)
         found.append(matches[-1])
     dep=subprocess.check_output(["ninja","-C",str(build),"-t","deps"],text=True,timeout=120)
-    for name in ("Formulas.h","DemonCoreEffectIndexFence.h"):
+    for name in ("DemonCoreEffectIndexFence.h",):
         if not any(line.strip().endswith("/"+name) for line in dep.splitlines()):raise ValueError("Native build dependency absent: "+name)
-    (logs/"native-build-evidence.json").write_text(json.dumps({"actual_compile_lines":found,"native_header_dependencies":["Formulas.h","DemonCoreEffectIndexFence.h"],"fixture_tests_are_not_runtime_tests":True},indent=2))
+    (logs/"native-build-evidence.json").write_text(json.dumps({"actual_compile_lines":found,"native_header_dependencies":["DemonCoreEffectIndexFence.h"],"fixture_tests_are_not_runtime_tests":True},indent=2))
     print("Actual native translation units, headers and both server link steps verified")
 
 if __name__=="__main__":

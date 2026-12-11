@@ -6,22 +6,24 @@
       "id": "N001",
       "agent": "Atlas",
       "path": "src/server/game/Miscellaneous/Formulas.h",
-      "status": "candidate",
-      "acceptance": "Missing XP rows return zero; valid XP unchanged; verify SQL and data compatibility."
+      "status": "held_not_applied",
+      "acceptance": "Missing XP rows return zero; valid XP unchanged; verify SQL and data compatibility.",
+      "blocker": "Real FormulaScript hook and DB2/XP validation required"
     },
     {
       "id": "N002",
       "agent": "Arcanist",
       "path": "src/server/game/Spells/SpellInfo.cpp",
-      "status": "candidate",
+      "status": "candidate_pending_independent_review",
       "acceptance": "A201 active in native GetEffect; verify boundary, difficulty fallback and valid effect parity."
     },
     {
       "id": "N003",
       "agent": "Phantom",
       "path": "src/PlayerbotMgr.cpp",
-      "status": "candidate",
-      "acceptance": "Skip each overflowing decimal token only; preserve all other valid IDs in the same list, including maximum uint32, duplicates, zero and prior separator semantics. No exception or wraparound."
+      "status": "held_not_applied",
+      "acceptance": "Skip each overflowing decimal token only; preserve all other valid IDs in the same list, including maximum uint32, duplicates, zero and prior separator semantics. No exception or wraparound.",
+      "blocker": "Surrounding parser behavior and Playerbots license/rights validation required"
     },
     {
       "id": "N004",

@@ -1,12 +1,14 @@
 name: DemonCore native source integration
 
 on:
+  workflow_call:
   workflow_dispatch:
   pull_request:
     paths:
       - 'native/**'
       - 'ports/classes/EffectIndexFence.h'
       - '.github/workflows/demoncore-native.yml'
+      - '.github/workflows/linux.yml'
 
 permissions:
   contents: read
@@ -108,6 +110,7 @@ jobs:
           python3 native/apply_native.py core
           python3 native/test_native.py core
           python3 native/verify_native_build.py sources core
+          python3 native/source_identity.py core logs/source-identity.json
           git -C core diff --check
           git -C core/modules/mod-playerbots diff --check
           git -C core diff -- src/server > logs/native-core.patch
@@ -150,6 +153,8 @@ jobs:
             test -n "$path" && test -x "$path"
             file "$path" | tee -a logs/binaries.log
             sha256sum "$path" | tee -a logs/binaries.log
+            timeout 30 "$path" --version | tee -a logs/binary-smoke.log
+            timeout 30 "$path" --help >> logs/binary-smoke.log
             ldd "$path" | tee -a logs/binaries.log
           done
           if grep -q 'not found' logs/binaries.log; then exit 1; fi
