@@ -50,6 +50,10 @@ class NativeGateTests(unittest.TestCase):
             section=workflow.split("\n  "+job+":\n",1)[1]
             first=section.split("      - uses: actions/checkout@",1)[1]
             self.assertIn("fetch-depth: 0",first.split("      - uses: actions/checkout@",1)[0])
+    def test_denial_is_fail_closed(self):
+        with patch("builtins.print") as log:
+            self.assertIsNone(gate.denied(self.t,"fixture denial"))
+            log.assert_called_once()
     def test_exact_success(self):
         t=self.t;k="build"
         r={"id":t[k+"_run"],"workflow_id":t[k+"_workflow"],"head_sha":t["head"],"head_branch":t["branch"],
