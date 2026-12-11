@@ -1,0 +1,1 @@
+{"agent": "Sentinel", "day": "2026-12-11", "head": "163e1e97fa5b61becbacee19619e852ec7c88c4d", "kind": "native_review_unit", "parent": "N20d4a0c152e903f8bae758faa710d73dbaae542a", "parent_run": "48750239387", "quota_at_reservation": {"monthly": 0.0, "rolling": 0.0, "weekly": 0.0}, "reserved_at": "2026-12-11T09:03:01.903446+00:00", "state": "reserved", "unit": 2}
