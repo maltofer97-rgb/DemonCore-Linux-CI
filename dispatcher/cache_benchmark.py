@@ -37,6 +37,26 @@ def start():
     # Start before the ordinary OpenSSL step. No remote restore/save in this mode.
     stamp_path().write_text(json.dumps({"start":time.monotonic(),"controller":os.environ["GITHUB_SHA"]}))
 
+def tick(index,phase):
+    if not cache.trusted_fast(os.environ) or os.environ.get("CACHE_BENCHMARK")!="true":raise ValueError("Invalid benchmark timing")
+    name=NAMES[int(index)]
+    if phase not in ("start","end"):raise ValueError("Invalid phase")
+    path=stamp_path();data=json.loads(path.read_text())
+    marks=data.setdefault("steps",{}).setdefault(name,{})
+    if phase in marks or (phase=="end" and "start" not in marks):raise ValueError("Invalid timing sequence")
+    marks[phase]=time.monotonic()
+    path.write_text(json.dumps(data))
+
+def matched_steps(record):
+    rows=record["steps"]
+    if set(rows)!=set(NAMES):raise ValueError("Incomplete cold timing")
+    result={}
+    for name in NAMES:
+        marks=rows[name]
+        if set(marks)!={"start","end"} or not 0<marks["end"]-marks["start"]<=18000:raise ValueError("Invalid stage duration")
+        result[name]=round(marks["end"]-marks["start"],3)
+    return result
+
 def extract_steps(source):
     # The canonical workflow is trusted main source, not PR or model content.
     # Require exactly the four fixed shell blocks; stop on layout change.
@@ -79,7 +99,7 @@ def compare():
     if record["controller"]!=os.environ["GITHUB_SHA"]:raise ValueError("Controller changed")
     logs=ROOT/"logs"
     cold={"elapsed_seconds":round(time.monotonic()-record["start"],3),"stats":stats(),
-          "source_identity_sha256":identity(),"binaries":binary_hashes((logs/"binaries.log").read_text())}
+          "source_identity_sha256":identity(),"binaries":binary_hashes((logs/"binaries.log").read_text()),"steps_seconds":matched_steps(record)}
     saved=logs/"benchmark-cold";saved.mkdir(exist_ok=False)
     for name in LOGS:
         if not (logs/name).is_file():raise ValueError("Missing cold evidence "+name)
@@ -93,7 +113,7 @@ def compare():
     # Reuse the exact canonical shell commands, rebuilding and reinstalling SSL
     # and both servers; no retained build tree, SSL installation or final executable.
     commands=extract_steps((ROOT/".github/workflows/demoncore-native.yml").read_text())
-    env={**os.environ,"GITHUB_ENV":str(temp/"benchmark-env"),
+    env={**os.environ,"CACHE_BENCHMARK":"false","GITHUB_ENV":str(temp/"benchmark-env"),
          "DEMONCORE_OPENSSL":str(temp/"demoncore-openssl"),
          "LD_LIBRARY_PATH":str(temp/"demoncore-openssl/lib")}
     begin=time.monotonic()
@@ -105,11 +125,13 @@ def compare():
     warm={"elapsed_seconds":round(time.monotonic()-begin,3),"stats":stats(),
           "source_identity_sha256":identity(),"binaries":binary_hashes((logs/"binaries.log").read_text()),"steps_seconds":durations}
     if cold["source_identity_sha256"]!=warm["source_identity_sha256"]:raise ValueError("Source identity changed")
-    data={"controller":record["controller"],"scope":"engineering only; not independent audit",
+    cold_matched=sum(cold["steps_seconds"].values());warm_matched=sum(warm["steps_seconds"].values())
+    data={"matched_cold_seconds":round(cold_matched,3),"matched_warm_seconds":round(warm_matched,3),
+          "matched_speedup":round(cold_matched/warm_matched,3),"controller":record["controller"],"scope":"engineering only; not independent audit",
           "cold":cold,"warm":warm,"binary_hashes_equal":cold["binaries"]==warm["binaries"],
-          "note":"Cold includes source checkout, exact patch/test verification and CMake; warm repeats OpenSSL, configure, compile, install and binary checks only. Compare full observed elapsed with that asymmetry, not a pure cache speedup."}
+          "note":"Matched stages compare OpenSSL, configure, compile and install/binary checks only. Cold total additionally includes source fetch and native tests; no claim that elapsed totals alone measure cache speedup."}
     (logs/"cache-benchmark.json").write_text(json.dumps(data,indent=2))
     print(json.dumps(data,indent=2),flush=True)
 
 if __name__=="__main__":
-    {"admit":admit,"start":start,"compare":compare}[sys.argv[1]]()
+    {"admit":admit,"start":start,"compare":compare,"tick":lambda:tick(*sys.argv[2:])}[sys.argv[1]]()

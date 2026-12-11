@@ -45,6 +45,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     env:
+      CACHE_BENCHMARK: ${{ inputs.benchmark_cache }}
       CORE_SHA: 4cf91b4806e285ab14d3053de13282783addf01f
       BOTS_SHA: ab4f4b182a27a2720d23e7ae89fae5ede53a9296
     steps:
@@ -111,6 +112,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if test "$CACHE_BENCHMARK" = true; then python3 "$GITHUB_WORKSPACE/dispatcher/cache_benchmark.py" tick 0 start; fi
           exec > >(tee "$GITHUB_WORKSPACE/logs/openssl.log") 2>&1
           version=3.5.10
           prefix="$RUNNER_TEMP/demoncore-openssl"
@@ -134,6 +136,7 @@ jobs:
           "$prefix/bin/openssl" list -kdf-algorithms | grep -i ARGON2ID
           "$prefix/bin/openssl" kdf -keylen 32 -kdfopt pass:ci-test -kdfopt salt:ci-test-salt -kdfopt iter:3 -kdfopt lanes:1 -kdfopt threads:1 -kdfopt memcost:65536 ARGON2ID
           printf 'DEMONCORE_OPENSSL=%s\nLD_LIBRARY_PATH=%s/lib\n' "$prefix" "$prefix" >> "$GITHUB_ENV"
+          if test "$CACHE_BENCHMARK" = true; then python3 "$GITHUB_WORKSPACE/dispatcher/cache_benchmark.py" tick 0 end; fi
       - name: Fetch exact public revisions
         shell: bash
         run: |
@@ -192,6 +195,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if test "$CACHE_BENCHMARK" = true; then python3 "$GITHUB_WORKSPACE/dispatcher/cache_benchmark.py" tick 1 start; fi
           launcher=()
           if test "${DEMONCORE_FAST_CACHE:-0}" = 1; then
             launcher+=(-DCMAKE_C_COMPILER_LAUNCHER=/usr/bin/ccache -DCMAKE_CXX_COMPILER_LAUNCHER=/usr/bin/ccache)
@@ -212,16 +216,20 @@ jobs:
           grep -F 'mod_playerbots_loader.cpp' build/build.ninja > /dev/null
           grep -Fx "OPENSSL_INCLUDE_DIR:PATH=$DEMONCORE_OPENSSL/include" build/CMakeCache.txt
           grep -E "^OPENSSL_(SSL|CRYPTO)_LIBRARY:[^=]+=$DEMONCORE_OPENSSL/lib/lib(ssl|crypto)\\.so$" build/CMakeCache.txt
+          if test "$CACHE_BENCHMARK" = true; then python3 "$GITHUB_WORKSPACE/dispatcher/cache_benchmark.py" tick 1 end; fi
       - name: Compile both servers
         shell: bash
         run: |
           set -euo pipefail
+          if test "$CACHE_BENCHMARK" = true; then python3 "$GITHUB_WORKSPACE/dispatcher/cache_benchmark.py" tick 2 start; fi
           cmake --build build --parallel 3 2>&1 | tee logs/compile.log
           python3 native/verify_native_build.py build build logs
+          if test "$CACHE_BENCHMARK" = true; then python3 "$GITHUB_WORKSPACE/dispatcher/cache_benchmark.py" tick 2 end; fi
       - name: Install and verify binaries
         shell: bash
         run: |
           set -euo pipefail
+          if test "$CACHE_BENCHMARK" = true; then python3 "$GITHUB_WORKSPACE/dispatcher/cache_benchmark.py" tick 3 start; fi
           cmake --install build 2>&1 | tee logs/install.log
           for binary in worldserver bnetserver; do
             path=$(find install -type f -name "$binary" -print -quit)
@@ -235,6 +243,7 @@ jobs:
           if grep -q 'not found' logs/binaries.log; then exit 1; fi
           find install -name 'playerbots.conf.dist' -print | tee logs/module-config.log
           test -s logs/module-config.log
+          if test "$CACHE_BENCHMARK" = true; then python3 "$GITHUB_WORKSPACE/dispatcher/cache_benchmark.py" tick 3 end; fi
       - name: Compare cold and warm cache with clean build and install trees
         if: inputs.benchmark_cache == true
         shell: bash

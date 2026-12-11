@@ -14,6 +14,11 @@ class CacheBenchmarkTests(unittest.TestCase):
         self.assertIn("--version",steps[b.NAMES[3]])
         self.assertIn("sha256sum --check",steps[b.NAMES[0]])
         with self.assertRaises(ValueError):b.extract_steps(text.replace("Compile both servers","unknown step"))
+    def test_matched_stage_timings(self):
+        record={"steps":{n:{"start":10.0,"end":12.5} for n in b.NAMES}}
+        self.assertEqual(sum(b.matched_steps(record).values()),10.0)
+        record["steps"][b.NAMES[0]]["end"]=9
+        with self.assertRaises(ValueError):b.matched_steps(record)
     def test_only_main_manual_fast_benchmark(self):
         env={"GITHUB_REPOSITORY":b.cache.REPO,"GITHUB_REF":"refs/heads/main","GITHUB_EVENT_NAME":"workflow_dispatch","GITHUB_RUN_ATTEMPT":"1","FAST_REQUEST":"true"}
         with patch.dict(os.environ,env,clear=True):b.admit()
