@@ -1,0 +1,31 @@
+name: Native DK Ossuary removal regression
+on:
+  pull_request:
+    paths:
+      - 'ports/classes/dk-ossuary-removal/**'
+      - '.github/workflows/class-dk-ossuary-removal.yml'
+permissions:
+  contents: read
+concurrency:
+  group: demoncore-dk-ossuary-removal-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Fetch pinned sources and verify removal callback
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/ossuary"
+          mkdir -p "$root"
+          base='https://raw.githubusercontent.com/DemonCore-Legion/DemonCore/4cf91b4806e285ab14d3053de13282783addf01f'
+          curl --fail --location --output "$root/spell_dk.cpp" "$base/src/server/scripts/Spells/spell_dk.cpp"
+          curl --fail --location --output "$root/SpellAuras.cpp" "$base/src/server/game/Spells/Auras/SpellAuras.cpp"
+          curl --fail --location --output "$root/SpellAuraEffects.cpp" "$base/src/server/game/Spells/Auras/SpellAuraEffects.cpp"
+          python3 ports/classes/dk-ossuary-removal/test_removal.py "$root"
