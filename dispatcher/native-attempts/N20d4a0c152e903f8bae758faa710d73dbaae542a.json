@@ -1,1 +1,77 @@
-{"agent": "Sentinel", "base": "9e27fd1b5bda2617276276196d738de49695d089", "canonical_proof": {"artifact": 16499364139, "binary_log_sha256": "5bf1dcd8078e539d06cfe51075f0cf17c1d2be994bb2688d52167e6b2ce3c990", "build_evidence": {"actual_compile_lines": ["[554/1881] Building CXX object src/server/game/CMakeFiles/game.dir/Spells/SpellInfo.cpp.o", "[1838/1881] Building CXX object src/server/scripts/CMakeFiles/scripts.dir/__/__/__/modules/mod-playerbots/src/PlayerbotMgr.cpp.o", "[1881/1881] Linking CXX executable src/server/worldserver/worldserver", "[1878/1881] Linking CXX executable src/server/bnetserver/bnetserver"], "fixture_tests_are_not_runtime_tests": true, "native_header_dependencies": ["DemonCoreEffectIndexFence.h"]}, "sha256": "7fba59d846b07073a9fe13a521212740458d677fc6e6217d50836f46251eb41c", "smoke_log_sha256": "3b9ee35939f076550d126cab6c641c8e791c7fcdbf3fe848ddd1d5c932f70f89", "source_identity": {"a201": "ec536db5b700e0ba7f754a1ea3386a861dd1429d", "bots": "ab4f4b182a27a2720d23e7ae89fae5ede53a9296", "controller_sha": "2a61292a683f3f746b5d0c97229e13cec75e194a", "core": "4cf91b4806e285ab14d3053de13282783addf01f", "held_candidates_not_applied": true, "manifest_sha256": "03fdb25cd0bf8306eba9c4cf90de5e5047ef4ba21c4965ede5d33943705a4557", "source_files": [{"after": "ca8eb9cf00b8d72de3ada93a4286a485a7a44ec3", "before": "376146e30e321493d4e8b2575d41ec248c9492fd", "id": "N002", "path": "src/server/game/Spells/SpellInfo.cpp", "repo": "core", "sha256": "92465dc2c5749b7a411ea5ad58be859cc321e6048e5468e697756df14bfa05a2"}]}}, "canonical_proof_sha256": "535d9fe097b7d6b6e8a6cad15f9eb29fa2cf5ede1aa5ffb2fcc6bd0406f0723e", "day": "2026-12-11", "diff_sha256": "a6a1e112fa7aa08f8850407ef9c3a4a4e78d1e9cedd687cb9928e33a41f39bc8", "head": "163e1e97fa5b61becbacee19619e852ec7c88c4d", "kind": "native_review", "pr": 25, "quota_at_reservation": {"monthly": 0.0, "rolling": 0.0, "weekly": 0.0}, "recovery_of": 48744903600, "reserved_at": "2026-12-11T09:03:01.897847+00:00", "review_plan": {"coverage_chars": 48578, "diff_sha256": "a6a1e112fa7aa08f8850407ef9c3a4a4e78d1e9cedd687cb9928e33a41f39bc8", "lengths": [47441, 13335], "mode": "multipart", "part_sha256": ["ee177dab75c97d8dbb2af18a5ec3a4c88b74dbaa764c082130866e5782078b56", "f05fdd05dc85a4b1bd4c77405eae47f61bc5e2659940393a4a290f1163c89671"], "prompt_sha256": ["1c8c79de1d261e53f4ee9513e5df751a31fc07fe1aaed2a97e6c2dc1b1391ba5", "745704ed5f539751b9da1f39096895b698122a84025c4c0f0c36594025be5cdf"], "units": 3, "version": 1}, "run": "48750239387", "state": "reserved"}
+{
+  "agent": "Sentinel",
+  "base": "9e27fd1b5bda2617276276196d738de49695d089",
+  "canonical_proof": {
+    "artifact": 16499364139,
+    "binary_log_sha256": "5bf1dcd8078e539d06cfe51075f0cf17c1d2be994bb2688d52167e6b2ce3c990",
+    "build_evidence": {
+      "actual_compile_lines": [
+        "[554/1881] Building CXX object src/server/game/CMakeFiles/game.dir/Spells/SpellInfo.cpp.o",
+        "[1838/1881] Building CXX object src/server/scripts/CMakeFiles/scripts.dir/__/__/__/modules/mod-playerbots/src/PlayerbotMgr.cpp.o",
+        "[1881/1881] Linking CXX executable src/server/worldserver/worldserver",
+        "[1878/1881] Linking CXX executable src/server/bnetserver/bnetserver"
+      ],
+      "fixture_tests_are_not_runtime_tests": true,
+      "native_header_dependencies": [
+        "DemonCoreEffectIndexFence.h"
+      ]
+    },
+    "sha256": "7fba59d846b07073a9fe13a521212740458d677fc6e6217d50836f46251eb41c",
+    "smoke_log_sha256": "3b9ee35939f076550d126cab6c641c8e791c7fcdbf3fe848ddd1d5c932f70f89",
+    "source_identity": {
+      "a201": "ec536db5b700e0ba7f754a1ea3386a861dd1429d",
+      "bots": "ab4f4b182a27a2720d23e7ae89fae5ede53a9296",
+      "controller_sha": "2a61292a683f3f746b5d0c97229e13cec75e194a",
+      "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+      "held_candidates_not_applied": true,
+      "manifest_sha256": "03fdb25cd0bf8306eba9c4cf90de5e5047ef4ba21c4965ede5d33943705a4557",
+      "source_files": [
+        {
+          "after": "ca8eb9cf00b8d72de3ada93a4286a485a7a44ec3",
+          "before": "376146e30e321493d4e8b2575d41ec248c9492fd",
+          "id": "N002",
+          "path": "src/server/game/Spells/SpellInfo.cpp",
+          "repo": "core",
+          "sha256": "92465dc2c5749b7a411ea5ad58be859cc321e6048e5468e697756df14bfa05a2"
+        }
+      ]
+    }
+  },
+  "canonical_proof_sha256": "535d9fe097b7d6b6e8a6cad15f9eb29fa2cf5ede1aa5ffb2fcc6bd0406f0723e",
+  "day": "2026-12-11",
+  "diff_sha256": "a6a1e112fa7aa08f8850407ef9c3a4a4e78d1e9cedd687cb9928e33a41f39bc8",
+  "head": "163e1e97fa5b61becbacee19619e852ec7c88c4d",
+  "kind": "native_review",
+  "pr": 25,
+  "quota_at_reservation": {
+    "monthly": 0.0,
+    "rolling": 0.0,
+    "weekly": 0.0
+  },
+  "recovery_of": 48744903600,
+  "reserved_at": "2026-12-11T09:03:01.897847+00:00",
+  "review_plan": {
+    "coverage_chars": 48578,
+    "diff_sha256": "a6a1e112fa7aa08f8850407ef9c3a4a4e78d1e9cedd687cb9928e33a41f39bc8",
+    "lengths": [
+      47441,
+      13335
+    ],
+    "mode": "multipart",
+    "part_sha256": [
+      "ee177dab75c97d8dbb2af18a5ec3a4c88b74dbaa764c082130866e5782078b56",
+      "f05fdd05dc85a4b1bd4c77405eae47f61bc5e2659940393a4a290f1163c89671"
+    ],
+    "prompt_sha256": [
+      "1c8c79de1d261e53f4ee9513e5df751a31fc07fe1aaed2a97e6c2dc1b1391ba5",
+      "745704ed5f539751b9da1f39096895b698122a84025c4c0f0c36594025be5cdf"
+    ],
+    "units": 3,
+    "version": 1
+  },
+  "run": "48750239387",
+  "state": "stopped",
+  "review": "success",
+  "approved": false,
+  "merge": "skipped"
+}
