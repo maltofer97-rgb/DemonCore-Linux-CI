@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "client_build": 26972,
+  "patches": [
+    {
+      "class": "druid",
+      "script": "spell_arti_dru_full_moon",
+      "spell_ids": [
+        202771
+      ],
+      "path": "src/server/scripts/Spells/spell_druid.cpp",
+      "blob": "3791606a167191f7af69b84f6f54ffe85e71851e",
+      "edits": [
+        {
+          "old": "    void HandleOnHit(SpellEffIndex /*effIndex*/)\n    {\n        if (GetHitUnit() != GetExplTargetUnit())\n        {\n            uint8 count = GetSpell()->GetTargetCount() - 1;\n            int32 damage = GetHitDamage();\n            if (count)\n                damage /= count;\n\n            SetHitDamage(damage);\n        }\n    }",
+          "new": "    void HandleOnHit(SpellEffIndex /*effIndex*/)\n    {\n        if (GetHitUnit() != GetExplTargetUnit())\n        {\n            const auto targetCount = GetSpell()->GetTargetCount();\n            int32 damage = GetHitDamage();\n            if (targetCount > 1)\n                damage = int32(int64(damage) / int64(targetCount - 1));\n\n            SetHitDamage(damage);\n        }\n    }"
+        }
+      ]
+    },
+    {
+      "class": "monk",
+      "script": "spell_monk_sotw",
+      "spell_ids": [
+        222029,
+        205414
+      ],
+      "path": "src/server/scripts/Spells/spell_monk.cpp",
+      "blob": "f9e492684413c63ba69523a0319d4a6dfa2e628f",
+      "edits": [
+        {
+          "old": "    void HandleOnHit(SpellEffIndex /*effIndex*/)\n    {\n        if (Player* plr = GetCaster()->ToPlayer())\n        {\n            // The linked parent spell grants Thunderfist's initial stack. The\n            // main-hand damage spell grants one additional stack per enemy hit.\n            // Restrict this to one of the two Windlord damage spells so dual\n            // wield does not award two stacks for the same target.\n            if (GetSpellInfo()->Id == 222029 && plr->HasAura(238131))\n                plr->CastSpell(plr, 242387, true);\n\n            if (plr->GetSelectedUnit() != GetHitUnit())\n            {\n                uint8 count = GetSpell()->GetTargetCount();\n                int32 damage = GetHitDamage();\n                if (count)\n                    damage /= count;\n\n                SetHitDamage(damage);\n            }\n        }\n    }",
+          "new": "    void HandleOnHit(SpellEffIndex /*effIndex*/)\n    {\n        if (Player* plr = GetCaster()->ToPlayer())\n        {\n            // The linked parent spell grants Thunderfist's initial stack. The\n            // main-hand damage spell grants one additional stack per enemy hit.\n            // Restrict this to one of the two Windlord damage spells so dual\n            // wield does not award two stacks for the same target.\n            if (GetSpellInfo()->Id == 222029 && plr->HasAura(238131))\n                plr->CastSpell(plr, 242387, true);\n\n            if (plr->GetSelectedUnit() != GetHitUnit())\n            {\n                const auto count = GetSpell()->GetTargetCount();\n                int32 damage = GetHitDamage();\n                if (count)\n                    damage = int32(int64(damage) / int64(count));\n\n                SetHitDamage(damage);\n            }\n        }\n    }"
+        }
+      ]
+    }
+  ]
+}
