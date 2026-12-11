@@ -1,0 +1,10 @@
+{
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "client_build": 26972,
+  "path": "src/server/scripts/Spells/spell_druid.cpp",
+  "blob": "3791606a167191f7af69b84f6f54ffe85e71851e",
+  "distance_path": "src/server/game/Entities/Object/Object.cpp",
+  "distance_blob": "d2f8d4fb5c499a0592e66cefcf2e1ee1b5de546c",
+  "old": "if(_player->GetDistance(7964.063f, -2491.099f, 487.83f) > 100.0f)",
+  "new": "if (_player->GetMapId() != 1 || _player->GetDistance(7964.063f, -2491.099f, 487.83f) > 100.0f)"
+}
