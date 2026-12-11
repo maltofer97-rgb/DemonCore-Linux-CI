@@ -30,7 +30,16 @@
       ],
       "reported_base": "9c7be46535f5ad83f90677a6468e2aaf0e12936c",
       "evidence_revision": true,
-      "canonical_scope": "N002_only"
+      "canonical_scope": "N002_only",
+      "local_recovery": {
+        "run": 48744903600,
+        "job": 149846974065,
+        "workflow_id": 448845334,
+        "workflow_head": "cfb63c5a8097870414da1baac45659796219db31",
+        "state_blob": "0cdae24ebc149bc2bac03866a1496d2adbcb4264",
+        "diff_sha256": "a6a1e112fa7aa08f8850407ef9c3a4a4e78d1e9cedd687cb9928e33a41f39bc8",
+        "reason": "Verified local Invalid request before quota or HTTP inference; reconstruct original prompt and require length >48000. One separate attempt only; original state remains immutable."
+      }
     },
     {
       "pr": 27,

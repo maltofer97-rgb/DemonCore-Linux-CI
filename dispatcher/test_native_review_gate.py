@@ -112,7 +112,7 @@ class NativeGateTests(unittest.TestCase):
             root=pathlib.Path(d);ctx=("a"*40,"fixture diff")
             values={w:0 for w in budget.WINDOWS}
             proof={"artifact":123,"sha256":"b"*64,"source_identity":{"core":"c"*40}}
-            with patch.dict(gate.os.environ,{"GITHUB_RUN_ID":"42"}), patch.object(gate.budget,"from_env",return_value=values), patch.object(gate,"exact_context",return_value=ctx), patch.object(gate,"canonical_evidence",return_value=proof) as verify, patch.object(gate,"output") as output:
+            with patch.dict(gate.os.environ,{"GITHUB_RUN_ID":"42"}), patch.object(gate.budget,"from_env",return_value=values), patch.object(gate,"exact_context",return_value=ctx), patch.object(gate,"canonical_evidence",return_value=proof) as verify, patch.object(gate,"recovery_verified",return_value=True), patch.object(gate,"legacy_prompt",return_value="fixture prompt"), patch.object(gate,"output") as output:
                 gate.reserve(root,self.t)
                 output.assert_called_once_with("reserved","true")
                 verify.assert_called_once_with(self.t)
@@ -127,6 +127,54 @@ class NativeGateTests(unittest.TestCase):
     def test_proof_bound(self):
         with self.assertRaises(ValueError):gate.proof_digest(None)
         with self.assertRaises(ValueError):gate.proof_digest({"too_large":"x"*24000})
+    def test_complete_multipart_and_rejection_cannot_be_overridden(self):
+        diff="diff --git a/a b/a\n"+"x"*28000+"\ndiff --git a/b b/b\n"+"y"*28000
+        target={**self.t,"files":["a","b"]}
+        a={"diff_sha256":gate.sha_text(diff),"canonical_proof":{"artifact":123}}
+        with patch.object(gate,"legacy_prompt",side_effect=lambda t,d,a:"evidence\n"+d):
+            prompts,plan=gate.make_plan(target,diff,a)
+        self.assertEqual(plan["mode"],"multipart")
+        self.assertEqual(plan["units"],3)
+        self.assertEqual(plan["coverage_chars"],len(diff))
+        self.assertTrue(all(len(p)<=gate.MAX_PROMPT for p in prompts))
+        self.assertIn("x"*28000,prompts[0]);self.assertIn("y"*28000,prompts[1])
+        with patch.object(gate,"legacy_prompt",return_value="x"*49000):
+            with self.assertRaises(ValueError):gate.make_plan(target,"not a diff",{"diff_sha256":gate.sha_text("not a diff")})
+        answers=[json.dumps({"verdict":v,"reason":"fixture"}) for v in ("APPROVE","REJECT","APPROVE")]
+        with patch.object(gate,"final_prompt",wraps=gate.final_prompt) as final:
+            result=gate.run_reviews(target,a,prompts,plan,lambda _:answers.pop(0))
+            self.assertEqual(result["verdict"],"REJECT")
+            self.assertEqual(len(result["parts"]),2)
+            final.assert_called_once()
+    def test_single_review_stays_single(self):
+        diff="fixture"
+        with patch.object(gate,"legacy_prompt",return_value="small"):
+            prompts,plan=gate.make_plan(self.t,diff,{"diff_sha256":gate.sha_text(diff)})
+        self.assertEqual(plan["units"],1)
+        self.assertEqual(plan["mode"],"single")
+        self.assertEqual(gate.run_reviews(self.t,{"diff_sha256":gate.sha_text(diff)},prompts,plan,lambda _: '{"verdict":"APPROVE","reason":"ok"}')["verdict"],"APPROVE")
+    def test_recovery_is_separate_and_once_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d)
+            self.assertNotEqual(gate.original_path(root,self.t),gate.reservation_path(root,self.t))
+            self.assertFalse(gate.recovery_verified(root,self.t,"fixture"))
+            path=gate.reservation_path(root,self.t);path.parent.mkdir(parents=True)
+            path.write_text("{}")
+            with patch.object(gate,"targets",return_value=[self.t]),patch.object(gate,"exact_context",side_effect=AssertionError("already reserved")):
+                self.assertIsNone(gate.select(root))
+    def test_multipart_reserves_every_unit_before_model(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d)
+            diff="diff --git a/a b/a\n"+"x"*28000+"\ndiff --git a/b b/b\n"+"y"*28000
+            target={**self.t,"files":["a","b"]}
+            values={w:0 for w in budget.WINDOWS};ctx=("a"*40,diff)
+            with patch.dict(gate.os.environ,{"GITHUB_RUN_ID":"42"}),patch.object(gate.budget,"from_env",return_value=values),patch.object(gate,"exact_context",return_value=ctx),patch.object(gate,"canonical_evidence",return_value={"artifact":123}),patch.object(gate,"recovery_verified",return_value=True),patch.object(gate,"legacy_prompt",side_effect=lambda t,d,a:"evidence\n"+d),patch.object(gate,"output"):
+                gate.reserve(root,target)
+                self.assertEqual(budget.counts(root)["Sentinel"],3)
+                a=gate.load_record(root,target,ctx)
+                self.assertEqual(a["review_plan"]["units"],3)
+                gate.extra_unit_path(root,target,1).unlink()
+                with self.assertRaisesRegex(ValueError,"Missing review pacing unit"):gate.load_record(root,target,ctx)
     def test_exact_success(self):
         t=self.t;k="build"
         r={"id":t[k+"_run"],"workflow_id":t[k+"_workflow"],"head_sha":t["head"],"head_branch":t["branch"],
