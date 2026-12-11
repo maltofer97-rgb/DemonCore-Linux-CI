@@ -17,7 +17,7 @@ def check_sources(core):
         if declaration not in h:raise ValueError("Native declaration missing")
     defs=(core/e["shared_defines"]["path"]).read_text()
     enum=defs.split("enum SpellEffIndex",1)[1].split("MAX_SPELL_EFFECTS",1)[0]
-    if [int(v) for v in re.findall(r"EFFECT_[0-9]+\\s*=\\s*([0-9]+)",enum)]!=list(range(32)):
+    if [int(v) for v in re.findall(r"EFFECT_[0-9]+\s*=\s*([0-9]+)",enum)]!=list(range(32)):
         raise ValueError("Unexpected effect indices")
     a=e["a201"]
     header=(ROOT/a["path"]).read_bytes()
