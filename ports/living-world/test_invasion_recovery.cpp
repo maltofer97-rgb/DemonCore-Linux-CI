@@ -1,7 +1,55 @@
 #include "InvasionRecovery.h"
 #include <cassert>
+#include <array>
+#include <limits>
 using namespace demoncore::living;
+namespace {
+struct FakeField {
+    bool null=true;
+    std::uint64_t number=0;
+    std::string value;
+    bool IsNull()const{return null;}
+    std::uint32_t GetUInt32()const{return static_cast<std::uint32_t>(number);}
+    std::uint64_t GetUInt64()const{return number;}
+    std::string GetString()const{return value;}
+};
+void readGuards(){
+    std::array<FakeField,13> f{};
+    RecoveryRow r{};
+    RecoverySnapshot s;
+    assert(decodeRecoveryRow(f.data(),r)&&s.load({r}));
+    for(unsigned i=1;i<13;++i){
+        f[i].null=false;
+        assert(!decodeRecoveryRow(f.data(),r));
+        f[i].null=true;
+    }
+    const std::uint64_t fields[]={7,100,2,3,4,3,42,1,99,0,0,3,1000};
+    for(unsigned i=0;i<13;++i) f[i]={false,fields[i],""};
+    f[10].value="present";
+    assert(decodeRecoveryRow(f.data(),r)&&s.load({r})&&r.npcId==42&&r.attemptId==1000);
+    for(unsigned i=1;i<12;++i){
+        f[i].null=true;
+        assert(!decodeRecoveryRow(f.data(),r));
+        f[i].null=false;
+    }
+    f[12].null=true; assert(decodeRecoveryRow(f.data(),r)&&s.load({r})&&!r.attemptId);
+    f[12]={false,0,""};assert(!decodeRecoveryRow(f.data(),r));
+    f[12].null=true;
+    f[6].number=0;assert(!decodeRecoveryRow(f.data(),r));f[6].number=42;
+    f[0].number=0;assert(!decodeRecoveryRow(f.data(),r));f[0].number=7;
+    f[10].value="unknown";assert(!decodeRecoveryRow(f.data(),r));f[10].value="present";
+    for(unsigned i=6;i<13;++i)f[i].null=true;
+    assert(decodeRecoveryRow(f.data(),r)&&s.load({r})&&!r.npcId);
+    for(unsigned i=7;i<13;++i){
+        f[i].null=false;assert(!decodeRecoveryRow(f.data(),r));f[i].null=true;
+    }
+    RecoveryReadBudget b;
+    assert(!b.expired(29999)&&b.expired(1)&&b.expired(0));
+    b.reset();assert(!b.expired(0)&&b.expired(std::numeric_limits<std::uint32_t>::max()));
+}
+}
 int main(){
+    readGuards();
     RecoveryRow r{{7,100,2,3},4,3,42,3,0,1,99,0,false};
     RecoverySnapshot s;
     Reconciler a;
