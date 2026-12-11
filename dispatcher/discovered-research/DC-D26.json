@@ -1,0 +1,1 @@
+{"id": "DC-D26", "kind": "native", "license_hint": "NOASSERTION", "sources": [{"first": 916, "last": 960, "path": "src/server/game/Globals/QuestData.cpp", "ref": "4cf91b4806e285ab14d3053de13282783addf01f", "repo": "DemonCore-Legion/DemonCore", "sha": "e3b70833795f68f556d42cb57f0f30cb6f491be2"}], "topic": "living-world", "version": 1}
