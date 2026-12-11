@@ -3,7 +3,7 @@ name: Legion native invasion recovery compile
 on:
   workflow_dispatch:
   push:
-    branches: [integration/invasion-recovery]
+    branches: [integration/invasion-recovery, fix/living-world-recovery-read-guard]
     paths:
       - '.github/workflows/living-world-linux.yml'
       - 'ports/living-world/**'
@@ -12,8 +12,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: demoncore-invasion-native
-  cancel-in-progress: true
+  group: ${{ github.ref == 'refs/heads/fix/living-world-recovery-read-guard' && 'demoncore-invasion-native-pr45' || 'demoncore-invasion-native' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/fix/living-world-recovery-read-guard' }}
 
 jobs:
   build:
@@ -103,6 +103,15 @@ jobs:
           git -C core diff -- src/server/scripts/Draenor/zone_spires_of_arak.cpp | tee logs/linux-compat.patch
       - name: Install pinned Living World overlay
         run: python3 ports/living-world/install_overlay.py core
+      - name: Record exact recovery source identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD > logs/controller-sha.txt
+          for f in AsyncEventStore.h InvasionRecovery.h; do
+            cmp "ports/living-world/$f" "core/modules/mod-living-world/src/$f"
+            sha256sum "ports/living-world/$f" "core/modules/mod-living-world/src/$f"
+          done > logs/recovery-source-identity.txt
       - name: Configure Linux Release with Playerbots and Living World
         shell: bash
         run: |

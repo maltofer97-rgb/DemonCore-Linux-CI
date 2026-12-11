@@ -1,13 +1,13 @@
 name: Living World invasion restart tests
 on:
   push:
-    branches: ['integration/invasion-recovery']
+    branches: ['integration/invasion-recovery', 'fix/living-world-recovery-read-guard']
     paths: ['ports/living-world/**', '.github/workflows/living-world-sql.yml']
 permissions:
   contents: read
 concurrency:
   group: living-world-sql-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/fix/living-world-recovery-read-guard' }}
 jobs:
   sql:
     runs-on: ubuntu-24.04
