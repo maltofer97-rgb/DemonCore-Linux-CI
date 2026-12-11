@@ -1,0 +1,11 @@
+{
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "client_build": 26972,
+  "path": "src/server/scripts/Spells/spell_warrior.cpp",
+  "blob": "07661ea838359e6ccbe847033989634347f6894b",
+  "old": "    void Absorb(AuraEffect* aurEff, DamageInfo& dmgInfo, float& absorbAmount)\n    {    \n        if (absorbAmount < dmgInfo.GetDamage())\n            absorbAmount = aurEff->GetAmount();\n        else\n            absorbAmount = CalculatePct(dmgInfo.GetDamage(), GetSpellInfo()->Effects[EFFECT_1]->BasePoints);\n    }",
+  "new": "    void Absorb(AuraEffect* /*aurEff*/, DamageInfo& dmgInfo, float& absorbAmount)\n    {\n        // The remaining shield and the per-hit percentage are independent caps.\n        absorbAmount = std::min(absorbAmount, float(CalculatePct(dmgInfo.GetDamage(),\n            GetSpellInfo()->Effects[EFFECT_1]->BasePoints)));\n    }",
+  "dependency": {
+    "Unit.cpp": "c554d3db82aec369312b7de7e70121dc08e850c1"
+  }
+}
