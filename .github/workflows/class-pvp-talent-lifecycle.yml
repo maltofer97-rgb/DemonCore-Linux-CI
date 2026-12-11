@@ -1,0 +1,22 @@
+name: Native PvP talent lifecycle regression
+on:
+  pull_request:
+    paths:
+      - 'ports/classes/pvp-talent-lifecycle/**'
+      - '.github/workflows/class-pvp-talent-lifecycle.yml'
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - name: Fetch pinned Player.cpp and test exact method
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --max-time 60 --output "$RUNNER_TEMP/Player.cpp" 'https://raw.githubusercontent.com/DemonCore-Legion/DemonCore/4cf91b4806e285ab14d3053de13282783addf01f/src/server/game/Entities/Player/Player.cpp'
+          python3 ports/classes/pvp-talent-lifecycle/test_lifecycle.py "$RUNNER_TEMP/Player.cpp"
