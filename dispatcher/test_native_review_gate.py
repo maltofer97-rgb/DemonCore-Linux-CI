@@ -44,6 +44,12 @@ class NativeGateTests(unittest.TestCase):
         self.assertFalse(check("A\tports/core/Unknown.h"))
         self.assertFalse(check(status+"\t"+path,overlap=(path,)))
         self.assertFalse(check("",ancestor="c"*40))
+    def test_git_ancestry_jobs_fetch_full_history(self):
+        workflow=(gate.ROOT/".github/workflows/native-review-gate.yml").read_text()
+        for job in ("select","reserve","review","merge"):
+            section=workflow.split("\n  "+job+":\n",1)[1]
+            first=section.split("      - uses: actions/checkout@",1)[1]
+            self.assertIn("fetch-depth: 0",first.split("      - uses: actions/checkout@",1)[0])
     def test_exact_success(self):
         t=self.t;k="build"
         r={"id":t[k+"_run"],"workflow_id":t[k+"_workflow"],"head_sha":t["head"],"head_branch":t["branch"],
