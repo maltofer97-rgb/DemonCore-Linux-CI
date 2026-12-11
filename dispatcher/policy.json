@@ -19,7 +19,7 @@
     {
       "name": "Phantom",
       "model": "deepseek-v4.1-flash",
-      "share": 35,
+      "share": 25,
       "role": "Playerbots"
     },
     {
@@ -33,10 +33,18 @@
       "model": "minimax-m3",
       "share": 15,
       "role": "Independent audit"
+    },
+    {
+      "name": "Arcanist",
+      "model": "mimo-v2.6-flash",
+      "share": 15,
+      "role": "Native classes and spell handlers"
     }
   ],
   "draft_pr_only": true,
   "merge_requires_owner": true,
   "quota_failure": "stop",
-  "auto_merge_fresh_reviewed_headers": true
+  "auto_merge_fresh_reviewed_headers": true,
+  "native_first": true,
+  "native_author_mode": "reviewed_exact_anchor_patches"
 }
