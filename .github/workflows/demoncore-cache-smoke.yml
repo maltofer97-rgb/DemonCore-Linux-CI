@@ -1,0 +1,27 @@
+name: DemonCore compiler cache smoke
+on:
+  pull_request:
+    paths:
+      - 'dispatcher/cache_build.py'
+      - 'dispatcher/test_cache_build.py'
+      - 'dispatcher/cache/**'
+      - '.github/workflows/demoncore-cache-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - name: Install standard compiler cache
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ccache gcc g++
+          ccache --version
+      - name: Validate staged canonical workflow and actual C and C++ cache behavior
+        run: |
+          python3 -m unittest discover -s dispatcher -p test_cache_build.py -v
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck= -pyflakes= dispatcher/cache/canonical-native.yml
