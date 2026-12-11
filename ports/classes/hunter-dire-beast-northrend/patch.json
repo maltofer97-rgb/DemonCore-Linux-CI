@@ -1,0 +1,8 @@
+{
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "client_build": 26972,
+  "path": "src/server/scripts/Spells/spell_hunter.cpp",
+  "blob": "80ed88067b67de0d3616b6eb468d7a305ce3a296",
+  "old": "                                    case 10: // Northrend\n",
+  "new": "                                    case 10: // Legacy route retained\n                                    case 571: // Northrend\n"
+}
