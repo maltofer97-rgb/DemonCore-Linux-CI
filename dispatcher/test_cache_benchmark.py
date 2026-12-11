@@ -1,0 +1,33 @@
+import os
+import pathlib
+import tempfile
+import unittest
+from unittest.mock import patch
+import cache_benchmark as b
+class CacheBenchmarkTests(unittest.TestCase):
+    def test_fixed_steps(self):
+        text=(b.ROOT/"dispatcher/cache/benchmark-native.yml").read_text()
+        steps=b.extract_steps(text)
+        self.assertEqual(set(steps),set(b.NAMES))
+        self.assertIn("cmake --build build --parallel 3",steps[b.NAMES[2]])
+        self.assertIn("verify_native_build.py build build logs",steps[b.NAMES[2]])
+        self.assertIn("--version",steps[b.NAMES[3]])
+        self.assertIn("sha256sum --check",steps[b.NAMES[0]])
+        with self.assertRaises(ValueError):b.extract_steps(text.replace("Compile both servers","unknown step"))
+    def test_only_main_manual_fast_benchmark(self):
+        env={"GITHUB_REPOSITORY":b.cache.REPO,"GITHUB_REF":"refs/heads/main","GITHUB_EVENT_NAME":"workflow_dispatch","GITHUB_RUN_ATTEMPT":"1","FAST_REQUEST":"true"}
+        with patch.dict(os.environ,env,clear=True):b.admit()
+        for change in ({"FAST_REQUEST":"false"},{"AGENT_REQUEST":"true"},{"GITHUB_EVENT_NAME":"pull_request"}):
+            with patch.dict(os.environ,{**env,**change},clear=True):
+                with self.assertRaises(ValueError):b.admit()
+    def test_cleanup_rejects_symlink_and_wrong_path(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d);(root/"build").symlink_to(root/"other")
+            with self.assertRaises(ValueError):b.safe_remove(root/"build",root,"build")
+            with self.assertRaises(ValueError):b.safe_remove(root/"other",root,"build")
+    def test_benchmark_never_restores_or_saves_remote(self):
+        text=(b.ROOT/"dispatcher/cache/benchmark-native.yml").read_text()
+        self.assertIn("steps.cache_setup.outcome == 'success' && inputs.benchmark_cache != true",text)
+        self.assertIn("if: inputs.benchmark_cache != true && steps.cache_setup.outcome",text)
+        self.assertIn("python3 dispatcher/cache_benchmark.py compare",text)
+        self.assertIn("benchmark_cache:",text)
