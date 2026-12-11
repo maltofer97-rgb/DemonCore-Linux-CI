@@ -121,4 +121,5 @@ int main(){
     print("Combined coordinate result blob:",verify.blob(result))
     print("Combined coordinate result SHA256:",verify.sha(result))
     print("PASS exact coordinate guards: 65515 invalid ordinary coordinates, 21 valid normal slots, 18 valid PvP slots at both prestige states, malformed uint32 PvP boundaries, prior preflight parity, direct composition and rollback")
+    return result
 if __name__=="__main__":main(*(pathlib.Path(x) for x in sys.argv[1:]))
