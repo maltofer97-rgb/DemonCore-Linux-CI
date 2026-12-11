@@ -3,11 +3,11 @@
   "targets": [
     {
       "pr": 25,
-      "head": "a7e035c932292272246e63ab1261488dfc7ded1a",
-      "origin": "a4f7cf6399d319779c1b3c23880ca5e194af6159",
+      "head": "6d48a006d77739f7d40634aae39ec12250eed14f",
+      "origin": "792f9a71cfeb0791118152f5e439588d1b3f8b91",
       "branch": "integration/native-server-first",
-      "build_run": 48624541476,
-      "regression_run": 48624540993,
+      "build_run": 48725482669,
+      "regression_run": 48725482646,
       "build_workflow": 448833123,
       "regression_workflow": 448054409,
       "files": [
@@ -16,20 +16,25 @@
         "dispatcher/develop.py",
         "dispatcher/policy.json",
         "native/README.md",
+        "native/ROLLBACK.md",
         "native/apply_native.py",
+        "native/evidence.json",
         "native/patches.json",
         "native/tasks.json",
-        "native/test_native.py"
-      ]
+        "native/test_native.py",
+        "native/verify_native_build.py"
+      ],
+      "reported_base": "a4f7cf6399d319779c1b3c23880ca5e194af6159",
+      "evidence_revision": true
     },
     {
       "pr": 27,
       "kind": "infrastructure",
       "depends_on": 25,
-      "head": "2e73db4b11a417850d1903da0f05b884c5ca1efe",
-      "origin": "0f4aa97183dd66a587713763fe49e94063bdb350",
+      "head": "c0feb972e426af3cf5e166ce0308be58ee972b39",
+      "origin": "792f9a71cfeb0791118152f5e439588d1b3f8b91",
       "branch": "feature/native-agent-lane",
-      "regression_run": 48627827318,
+      "regression_run": 48725628920,
       "regression_workflow": 448054409,
       "files": [
         ".github/workflows/native-agent-build.yml",
@@ -40,7 +45,26 @@
         "dispatcher/native_agent_lane.py",
         "dispatcher/native_agent_tests.py",
         "dispatcher/test_native_agent_lane.py"
-      ]
+      ],
+      "reported_base": "0f4aa97183dd66a587713763fe49e94063bdb350"
+    }
+  ],
+  "superseded": [
+    {
+      "pr": 25,
+      "head": "a7e035c932292272246e63ab1261488dfc7ded1a",
+      "build_run": 48624541476,
+      "regression_run": 48624540993,
+      "review_run": 48713986640,
+      "review_artifact": 16487118216,
+      "verdict": "REJECT",
+      "state_path": "dispatcher/native-attempts/Na7e035c932292272246e63ab1261488dfc7ded1a.json"
+    },
+    {
+      "pr": 27,
+      "head": "2e73db4b11a417850d1903da0f05b884c5ca1efe",
+      "regression_run": 48627827318,
+      "status": "superseded_before_review"
     }
   ]
 }
