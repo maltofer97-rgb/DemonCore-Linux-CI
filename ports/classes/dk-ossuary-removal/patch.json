@@ -1,0 +1,12 @@
+{
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "client_build": 26972,
+  "path": "src/server/scripts/Spells/spell_dk.cpp",
+  "blob": "aedf2dbb3fbbb7f85bc892c4111aace7bb7dc888",
+  "old": "            void Register() override\n            {\n                DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_dk_bone_shield_AuraScript::CalculateAmount, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB);\n                OnEffectAbsorb += AuraEffectAbsorbFn(spell_dk_bone_shield_AuraScript::Absorb, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB);\n                OnEffectApply += AuraEffectApplyFn(spell_dk_bone_shield_AuraScript::OnStackChange, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB, AURA_EFFECT_HANDLE_REAL_OR_REAPPLY_MASK);",
+  "new": "            void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)\n            {\n                if (Unit* target = GetTarget())\n                    target->RemoveAurasDueToSpell(219788);\n            }\n\n            void Register() override\n            {\n                DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_dk_bone_shield_AuraScript::CalculateAmount, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB);\n                OnEffectAbsorb += AuraEffectAbsorbFn(spell_dk_bone_shield_AuraScript::Absorb, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB);\n                OnEffectApply += AuraEffectApplyFn(spell_dk_bone_shield_AuraScript::OnStackChange, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB, AURA_EFFECT_HANDLE_REAL_OR_REAPPLY_MASK);\n                OnEffectRemove += AuraEffectRemoveFn(spell_dk_bone_shield_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_SCHOOL_ABSORB, AURA_EFFECT_HANDLE_REAL);",
+  "dependencies": {
+    "SpellAuras.cpp": "ff3ffa6c4b13646c755235280f3ce42b7f3fb911",
+    "SpellAuraEffects.cpp": "d3bf84341ad628d90342c69a92224e104422e360"
+  }
+}

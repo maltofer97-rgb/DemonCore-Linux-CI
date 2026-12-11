@@ -1,0 +1,9 @@
+# Blood DK Ossuary — Bone Shield removal (Legion 26972)
+
+Ossuary 219786 grants the conditional Death Strike cost modifier 219788 while at least five Bone Shield charges remain. See https://www.wowhead.com/ptr/spell=219788/ossuary (cost modifier only) and historical Legion guide https://en.guiaswow.com/game-guide/death-knight-blood-7-3-5.html .
+
+Pinned Bone Shield 195181 script updates the conditional modifier only on application/reapplication. A full removal, including expiry with five or more stacks, bypasses the stack update. Native Aura::ModStackAmount removes the aura directly at zero and SpellAuraEffects invokes removal hooks. Register a real removal callback to remove 219788, matching the existing below-threshold cleanup. Preserve the talent, max RP, stack threshold and all Bone Shield absorb behavior.
+
+Fixture verifies source blobs and registration, compiles the exact apply and removal callbacks with mocks, checks 44 combinations and reapplication. It models dispatch, not a full native runtime. Sentinel must independently verify 26972 binding, other data-driven linked removal, exact modifier duration, native TU compilation and live expiry/reapply/playerbot tests before activation. No merge.
+
+Blood T21 2P signed amount is -3000 in published spell detail https://www.wowhead.com/ptr/spell=251876/item-death-knight-t21-blood-2p-bonus ; Player::ModifySpellCooldown adds delta, so do not reverse sign on this evidence. Blood Tap positive charge-timer delta is also correct in principle (Blizzard 7.1.5 notes https://worldofwarcraft.blizzard.com/en-us/news/20457825). Tombstone energize formula and ordering, Blood Mirror target identity, Glacial Advance overlapping casts, Necrotic Strike wound conversion, T19/T20 data-driven bindings and T21 repeat procs held pending exact evidence.
