@@ -1,0 +1,8 @@
+{
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "client_build": 26972,
+  "path": "src/server/scripts/Spells/spell_mage.cpp",
+  "blob": "7e3cd9086c91dbd3ec6eeecf4d34064bffc6d887",
+  "old": "            switch (charges->GetStackAmount())\n            {\n                case 1:\n                    caster->CastSpell(caster, SPELL_MAGE_ARCANE_MISSILES_VISUAL_ONE, true);\n                    break;\n                case 2:\n                    caster->RemoveAurasDueToSpell(SPELL_MAGE_ARCANE_MISSILES_VISUAL_ONE);\n                    caster->CastSpell(caster, SPELL_MAGE_ARCANE_MISSILES_VISUAL_TWO, true);\n                    break;\n                case 3:\n                    caster->RemoveAurasDueToSpell(SPELL_MAGE_ARCANE_MISSILES_VISUAL_TWO);\n                    caster->CastSpell(caster, SPELL_MAGE_ARCANE_MISSILES_VISUAL_THREE, true);\n                    break;\n            }",
+  "new": "            uint32 visual = 0;\n            switch (charges->GetStackAmount())\n            {\n                case 1: visual = SPELL_MAGE_ARCANE_MISSILES_VISUAL_ONE; break;\n                case 2: visual = SPELL_MAGE_ARCANE_MISSILES_VISUAL_TWO; break;\n                case 3: visual = SPELL_MAGE_ARCANE_MISSILES_VISUAL_THREE; break;\n                default: return;\n            }\n\n            // Reconcile the display with the current stack, including reapply.\n            for (uint32 spellId : { SPELL_MAGE_ARCANE_MISSILES_VISUAL_ONE,\n                SPELL_MAGE_ARCANE_MISSILES_VISUAL_TWO, SPELL_MAGE_ARCANE_MISSILES_VISUAL_THREE })\n                if (spellId != visual)\n                    caster->RemoveAurasDueToSpell(spellId);\n\n            caster->CastSpell(caster, visual, true);"
+}
