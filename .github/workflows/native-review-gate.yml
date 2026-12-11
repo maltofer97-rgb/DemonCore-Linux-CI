@@ -1,0 +1,194 @@
+name: DemonCore independent native review
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/native-review-gate.yml'
+      - 'dispatcher/native_review_gate.py'
+      - 'dispatcher/native-review-targets.json'
+  workflow_run:
+    workflows: ["DemonCore native source integration"]
+    types: [completed]
+  schedule:
+    - cron: '31 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: demoncore-go
+  cancel-in-progress: false
+jobs:
+  select:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && vars.GO_EXTRA_USAGE_DISABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      pr: ${{ steps.pick.outputs.pr }}
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: dispatcher-state
+          path: state
+          persist-credentials: false
+      - name: Find exact successful native candidate
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE_DIR: ${{ github.workspace }}/state
+        run: python3 dispatcher/native_review_gate.py select
+  quota:
+    needs: select
+    if: needs.select.outputs.pr != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      snapshot: ${{ steps.meter.outputs.snapshot }}
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - id: meter
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: python3 dispatcher/develop.py quota_snapshot
+  reserve:
+    needs: [select, quota]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: read
+    outputs:
+      reserved: ${{ steps.claim.outputs.reserved }}
+      state_sha: ${{ steps.claim.outputs.state_sha }}
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: dispatcher-state
+          path: state
+      - id: claim
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NATIVE_PR: ${{ needs.select.outputs.pr }}
+          STATE_DIR: ${{ github.workspace }}/state
+          GO_BUDGET_SNAPSHOT: ${{ needs.quota.outputs.snapshot }}
+        run: |
+          set -euo pipefail
+          python3 dispatcher/native_review_gate.py reserve
+          git -C state config user.name "DemonCore dispatcher"
+          git -C state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if test -d state/dispatcher/native-attempts; then git -C state add -- dispatcher/native-attempts; fi
+          if ! git -C state diff --cached --quiet; then
+            git -C state commit -m "Reserve independent native review"
+            git -C state push origin HEAD:dispatcher-state
+          fi
+          echo "state_sha=$(git -C state rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  review:
+    needs: [select, reserve]
+    if: needs.reserve.outputs.reserved == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    outputs:
+      approved: ${{ steps.review.outputs.approved }}
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: ${{ needs.reserve.outputs.state_sha }}
+          path: state
+          persist-credentials: false
+      - name: Independent Sentinel review of exact native diff
+        id: review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          NATIVE_PR: ${{ needs.select.outputs.pr }}
+          STATE_DIR: ${{ github.workspace }}/state
+        run: python3 dispatcher/native_review_gate.py review
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-review
+          path: ${{ runner.temp }}/native-review.json
+          retention-days: 7
+          if-no-files-found: error
+  merge:
+    needs: [select, reserve, review]
+    if: needs.review.outputs.approved == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+    outputs:
+      merged: ${{ steps.merge.outputs.merged }}
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: ${{ needs.reserve.outputs.state_sha }}
+          path: state
+          persist-credentials: false
+      - name: Merge only independently approved exact head
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NATIVE_PR: ${{ needs.select.outputs.pr }}
+          STATE_DIR: ${{ github.workspace }}/state
+        run: python3 dispatcher/native_review_gate.py merge
+  record:
+    needs: [select, reserve, review, merge]
+    if: always() && needs.reserve.result == 'success' && needs.reserve.outputs.reserved == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: dispatcher-state
+      - name: Persist outcome, never retry uncertain inference
+        env:
+          REVIEW_RESULT: ${{ needs.review.result }}
+          APPROVED: ${{ needs.review.outputs.approved }}
+          MERGE_RESULT: ${{ needs.merge.result }}
+          MERGED: ${{ needs.merge.outputs.merged }}
+        run: |
+          python3 - <<'PY'
+          import json,os,pathlib
+          matches=[]
+          for p in pathlib.Path("dispatcher/native-attempts").glob("N*.json"):
+              a=json.loads(p.read_text())
+              if a.get("run")==os.environ["GITHUB_RUN_ID"]:matches.append((p,a))
+          if len(matches)!=1:raise ValueError("Expected one native reservation")
+          p,a=matches[0]
+          a.update(review=os.environ["REVIEW_RESULT"],approved=os.environ["APPROVED"]=="true",merge=os.environ["MERGE_RESULT"])
+          a["state"]="merged" if os.environ["MERGED"]=="true" else "stopped"
+          p.write_text(json.dumps(a,indent=2))
+          PY
+          git config user.name "DemonCore dispatcher"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- dispatcher/native-attempts
+          git commit -m "Record native review and merge outcome"
+          git push origin HEAD:dispatcher-state

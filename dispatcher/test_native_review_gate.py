@@ -1,0 +1,97 @@
+import copy
+import datetime as dt
+import json
+import pathlib
+import tempfile
+import unittest
+from unittest.mock import patch
+import native_review_gate as gate
+import adaptive_budget as budget
+
+class NativeGateTests(unittest.TestCase):
+    def setUp(self):
+        self.t=gate.targets()[0]
+        self.p={"state":"open","draft":True,"head":{"sha":self.t["head"],"ref":self.t["branch"],"repo":{"full_name":gate.REPO}},
+                "base":{"ref":"main","repo":{"full_name":gate.REPO}},"changed_files":len(self.t["files"]),"user":{"login":"maltofer97-rgb"}}
+    def test_pr_identity(self):
+        self.assertTrue(gate.pr_matches(self.p,self.t))
+        for key,value in (("state","closed"),("draft",False),("changed_files",len(self.t["files"])+1),("user",{"login":"unknown"})):
+            p=copy.deepcopy(self.p);p[key]=value
+            self.assertFalse(gate.pr_matches(p,self.t))
+        p=copy.deepcopy(self.p);p["head"]["sha"]="0"*40
+        self.assertFalse(gate.pr_matches(p,self.t))
+    def test_observed_base(self):
+        a="a"*40;b="b"*40;c="c"*40
+        self.assertTrue(gate.base_observed(b,a,a,b))
+        self.assertTrue(gate.base_observed(b,b,a,b))
+        self.assertFalse(gate.base_observed(b,c,a,b))
+        self.assertFalse(gate.base_observed(b,a,a,c))
+    def test_infrastructure_dependency(self):
+        second=gate.targets()[1]
+        self.assertEqual(second["depends_on"],25)
+        self.assertEqual(gate.required_kinds(second),("regression",))
+        self.assertEqual(gate.required_kinds(self.t),("build","regression"))
+    def test_pinned_night_drift(self):
+        origin="a"*40;main="b"*40
+        path="ports/playerbots/TargetFence.h"
+        status,blob=gate.PINNED_DRIFT[path]
+        def check(rows,actual=blob,ancestor=origin,overlap=()):
+            with patch.object(gate,"command",side_effect=[ancestor,rows]+([actual] if rows and path in rows and not overlap and rows.startswith(status+"\t") else [])):
+                return gate.drift_ok(origin,main,set(),overlap)
+        self.assertTrue(check(status+"\t"+path))
+        self.assertFalse(check(status+"\t"+path,"0"*40))
+        self.assertFalse(check("M\t"+path))
+        self.assertFalse(check("A\tports/core/Unknown.h"))
+        self.assertFalse(check(status+"\t"+path,overlap=(path,)))
+        self.assertFalse(check("",ancestor="c"*40))
+    def test_git_ancestry_jobs_fetch_full_history(self):
+        workflow=(gate.ROOT/".github/workflows/native-review-gate.yml").read_text()
+        for job in ("select","reserve","review","merge"):
+            section=workflow.split("\n  "+job+":\n",1)[1]
+            first=section.split("      - uses: actions/checkout@",1)[1]
+            self.assertIn("fetch-depth: 0",first.split("      - uses: actions/checkout@",1)[0])
+    def test_denial_is_fail_closed(self):
+        with patch("builtins.print") as log:
+            self.assertIsNone(gate.denied(self.t,"fixture denial"))
+            log.assert_called_once()
+    def test_mergeability_metadata_only_poll(self):
+        unknown={**self.p,"mergeable":None,"mergeable_state":"unknown"}
+        ready={**self.p,"mergeable":True,"mergeable_state":"clean"}
+        dirty={**self.p,"mergeable":False,"mergeable_state":"dirty"}
+        with patch.object(gate,"api",side_effect=[unknown,ready]) as api, patch.object(gate.time,"sleep") as sleep:
+            self.assertEqual(gate.inspect_pr(self.t),ready)
+            self.assertEqual(api.call_count,2);sleep.assert_called_once_with(3)
+        with patch.object(gate,"api",return_value=dirty) as api, patch.object(gate.time,"sleep"):
+            self.assertIsNone(gate.inspect_pr(self.t));api.assert_called_once()
+        with patch.object(gate,"api",return_value=unknown) as api, patch.object(gate.time,"sleep"):
+            self.assertIsNone(gate.inspect_pr(self.t));self.assertEqual(api.call_count,5)
+        wrong=copy.deepcopy(ready);wrong["head"]["sha"]="0"*40
+        with patch.object(gate,"api",side_effect=[unknown,wrong]), patch.object(gate.time,"sleep"):
+            self.assertIsNone(gate.inspect_pr(self.t))
+    def test_explicit_reported_base(self):
+        a,b,c="a"*40,"b"*40,"c"*40
+        self.assertTrue(gate.base_observed(c,a,b,c,a))
+        self.assertFalse(gate.base_observed(c,a,b,c))
+    def test_actual_build_steps_required(self):
+        names=("Apply exact native fixes and run native regression tests","Compile both servers","Install and verify binaries","Retain diagnostics")
+        job={"name":"build","conclusion":"success","steps":[{"name":n,"conclusion":"success"} for n in names]}
+        self.assertTrue(gate.build_steps_ok([job]))
+        self.assertFalse(gate.build_steps_ok([{**job,"steps":job["steps"][:-1]}]))
+        self.assertFalse(gate.build_steps_ok([job,job]))
+        self.assertFalse(gate.build_steps_ok([{**job,"conclusion":"failure"}]))
+    def test_exact_success(self):
+        t=self.t;k="build"
+        r={"id":t[k+"_run"],"workflow_id":t[k+"_workflow"],"head_sha":t["head"],"head_branch":t["branch"],
+           "repository":{"full_name":gate.REPO},"head_repository":{"full_name":gate.REPO},
+           "event":"pull_request","run_attempt":1,"status":"completed","conclusion":"success"}
+        self.assertTrue(gate.run_matches(r,t,k))
+        for key,value in (("conclusion","failure"),("status","in_progress"),("run_attempt",2),("workflow_id",1),("head_sha","0"*40),("event","push")):
+            self.assertFalse(gate.run_matches({**r,key:value},t,k))
+    def test_shared_budget(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d);p=gate.reservation_path(root,self.t);p.parent.mkdir(parents=True)
+            now=dt.datetime(2026,12,10,tzinfo=dt.timezone.utc)
+            p.write_text(json.dumps({"agent":"Sentinel",**budget.stamp({"rolling":0,"weekly":0,"monthly":0},now)}))
+            self.assertEqual(budget.counts(root,now=now)["Sentinel"],1)
+            with patch.object(gate,"targets",return_value=[self.t]), patch.object(gate,"exact_context",side_effect=AssertionError("reserved task must not be reviewed again")):
+                self.assertIsNone(gate.select(root))

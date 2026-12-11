@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "targets": [
+    {
+      "pr": 25,
+      "head": "a7e035c932292272246e63ab1261488dfc7ded1a",
+      "origin": "a4f7cf6399d319779c1b3c23880ca5e194af6159",
+      "branch": "integration/native-server-first",
+      "build_run": 48624541476,
+      "regression_run": 48624540993,
+      "build_workflow": 448833123,
+      "regression_workflow": 448054409,
+      "files": [
+        ".github/workflows/demoncore-native.yml",
+        "dispatcher/audit.py",
+        "dispatcher/develop.py",
+        "dispatcher/policy.json",
+        "native/README.md",
+        "native/apply_native.py",
+        "native/patches.json",
+        "native/tasks.json",
+        "native/test_native.py"
+      ]
+    },
+    {
+      "pr": 27,
+      "kind": "infrastructure",
+      "depends_on": 25,
+      "head": "2e73db4b11a417850d1903da0f05b884c5ca1efe",
+      "origin": "0f4aa97183dd66a587713763fe49e94063bdb350",
+      "branch": "feature/native-agent-lane",
+      "regression_run": 48627827318,
+      "regression_workflow": 448054409,
+      "files": [
+        ".github/workflows/native-agent-build.yml",
+        ".github/workflows/native-agent-lane.yml",
+        "dispatcher/NATIVE-AGENT-LANE.md",
+        "dispatcher/adaptive_budget.py",
+        "dispatcher/native-author-contracts.json",
+        "dispatcher/native_agent_lane.py",
+        "dispatcher/native_agent_tests.py",
+        "dispatcher/test_native_agent_lane.py"
+      ]
+    }
+  ]
+}
