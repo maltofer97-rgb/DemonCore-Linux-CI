@@ -17,6 +17,9 @@ def transform(raw, row):
         if not old or old == new or raw.count(old) != 1:
             raise ValueError("Native anchor mismatch: " + row["id"])
         raw = raw.replace(old, new, 1)
+    if "after_blob" in row or "after_sha256" in row:
+        if blob(raw) != row.get("after_blob") or hashlib.sha256(raw).hexdigest() != row.get("after_sha256"):
+            raise ValueError("Resulting native identity mismatch: " + row["id"])
     return raw
 
 def apply(core):

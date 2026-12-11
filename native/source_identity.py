@@ -26,12 +26,22 @@ def main(core,out):
                      "before":blob(old),"after":blob(new),"sha256":hashlib.sha256(new).hexdigest()})
     # A previously rejected replacement may not silently enter the assembled tree.
     deferred=json.loads((ROOT/"native/deferred-patches.json").read_text())
-    if deferred.get("not_applied") is not True:raise ValueError("Invalid deferred catalog")
+    if deferred.get("version")!=2 or deferred.get("not_applied") is not True or any(deferred.get(k)!=manifest[k] for k in ("core","bots")):
+        raise ValueError("Invalid deferred catalog")
+    active={(r["repo"],r["path"]):r["id"] for r in manifest["patches"]}
+    held_ids={r["id"] for r in deferred["patches"]}
+    if held_ids & {r["id"] for r in manifest["patches"]}:raise ValueError("Rejected ID reactivated")
     for row in deferred["patches"]:
-        raw=(roots[row["repo"]]/row["path"]).read_bytes()
-        for edit in row["edits"]:
-            if raw.count(edit["old"].encode())!=1 or edit["new"].encode() in raw:
-                raise ValueError("Deferred candidate changed: "+row["id"])
+        if "edits" in row or not row.get("anchors"):raise ValueError("Rejected replacements must stay historical")
+        root=roots[row["repo"]]
+        original=subprocess.check_output(["git","-C",str(root),"show","HEAD:"+row["path"]])
+        raw=(root/row["path"]).read_bytes()
+        if blob(original)!=row["blob"]:raise ValueError("Held original blob changed")
+        if (row["repo"],row["path"]) not in active and raw!=original:
+            raise ValueError("Held source changed outside an approved active contract")
+        for anchor in row["anchors"]:
+            if original.count(anchor.encode())!=1 or raw.count(anchor.encode())!=1:
+                raise ValueError("Held original anchor changed: "+row["id"])
     result={"controller_sha":git(ROOT,"rev-parse","HEAD"),"core":manifest["core"],"bots":manifest["bots"],
             "manifest_sha256":hashlib.sha256(manifest_path.read_bytes()).hexdigest(),"source_files":rows,
             "a201":blob((core/"src/server/game/Spells/DemonCoreEffectIndexFence.h").read_bytes()),
