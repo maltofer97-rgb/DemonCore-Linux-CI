@@ -1,0 +1,11 @@
+{
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "client_build": 26972,
+  "path": "src/server/scripts/Spells/spell_priest.cpp",
+  "blob": "25ed2cef9ee0f3087754c3e171b6a858006098d4",
+  "old": "                            if(Unit* member = ObjectAccessor::GetUnit(*caster, (*ihit)->targetGUID))\n                                if(Aura* aura = member->GetAura(194384))\n                                    aura->SetDuration(aura->GetDuration() + duration);\n                            ++count;",
+  "new": "                            if (Unit* member = ObjectAccessor::GetUnit(*caster, (*ihit)->targetGUID))\n                                if (Aura* aura = member->GetAura(194384, caster->GetGUID()))\n                                {\n                                    aura->SetDuration(aura->GetDuration() + duration);\n                                    ++count;\n                                }",
+  "dependency": {
+    "Unit.cpp": "c554d3db82aec369312b7de7e70121dc08e850c1"
+  }
+}
