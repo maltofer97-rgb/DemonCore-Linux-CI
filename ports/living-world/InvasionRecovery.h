@@ -73,7 +73,8 @@ public:
     bool load(const std::vector<RecoveryRow>& rows) {
         clear();
         if (rows.empty() || rows.size()>RecoveryLimit) return false;
-        std::map<std::pair<std::uint32_t,std::uint64_t>,InvasionKey> events;
+        struct EventShape { InvasionKey key; std::uint32_t stageCount; bool hasNpc; };
+        std::map<std::pair<std::uint32_t,std::uint64_t>,EventShape> events;
         std::set<std::tuple<std::uint32_t,std::uint64_t,std::uint32_t,std::uint32_t>> slots;
         std::set<std::uint64_t> ids;
         for (const auto& r:rows) {
@@ -83,8 +84,16 @@ public:
                 continue;
             }
             if (!k.stage || k.stage>r.stageCount || r.stageCount>64 || !k.revision || r.markerRevision!=k.revision) return false;
-            auto pair=events.emplace(std::make_pair(k.event,k.due),k);
-            if (!pair.second && pair.first->second.key()!=k.key()) return false;
+            const bool hasNpc=r.npcId!=0;
+            auto pair=events.emplace(std::make_pair(k.event,k.due),EventShape{k,r.stageCount,hasNpc});
+            if (!pair.second) {
+                const auto& prior=pair.first->second;
+                // The exact LEFT JOIN yields either one empty NPC row or
+                // one or more distinct NPC rows, never both. Event metadata
+                // is from the same parent row and must agree throughout.
+                if (prior.key.key()!=k.key() || prior.stageCount!=r.stageCount ||
+                    !prior.hasNpc || !hasNpc) return false;
+            }
             if (!r.npcId) {
                 if (r.npcRevision || r.attemptId || r.slot || r.entry || r.map || r.retired) return false;
                 continue;

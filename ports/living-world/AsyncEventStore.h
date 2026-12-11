@@ -30,12 +30,16 @@ public:
             query_.emplace(CharacterDatabase.AsyncQuery(RecoverySelect).WithCallback([this](QueryResult result) {
                 std::vector<RecoveryRow> rows;
                 if (!result || !result->GetRowCount() || result->GetRowCount()>RecoveryLimit || result->GetFieldCount()!=13) { fail();return; }
+                const auto expected=result->GetRowCount();
                 do {
+                    // Enforce the advertised limit while traversing, even if
+                    // a malformed result exposes more rows than its metadata.
+                    if (rows.size()>=expected) { fail();return; }
                     RecoveryRow r{};
                     if (!decodeRecoveryRow(result->Fetch(),r)) { fail();return; }
                     rows.push_back(r);
                 } while(result->NextRow());
-                if (rows.size()!=result->GetRowCount() || !snapshot_.load(rows)) fail();
+                if (rows.size()!=expected || !snapshot_.load(rows)) fail();
             }));
         } else {
             return; // native content remains authoritative; fixture state is preseeded
