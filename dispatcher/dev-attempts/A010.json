@@ -1,1 +1,17 @@
-{"id": "A010", "state": "reserved", "run": "48711635487", "agent": "Titan", "reserved_at": "2026-12-11T04:14:29.342869+00:00", "day": "2026-12-11", "quota_at_reservation": {"rolling": 0.0, "weekly": 0.0, "monthly": 0.0}}
+{
+  "id": "A010",
+  "state": "draft_published",
+  "run": "48711635487",
+  "agent": "Titan",
+  "reserved_at": "2026-12-11T04:14:29.342869+00:00",
+  "day": "2026-12-11",
+  "quota_at_reservation": {
+    "rolling": 0.0,
+    "weekly": 0.0,
+    "monthly": 0.0
+  },
+  "propose": "success",
+  "test": "success",
+  "review": "success",
+  "publish": "success"
+}
