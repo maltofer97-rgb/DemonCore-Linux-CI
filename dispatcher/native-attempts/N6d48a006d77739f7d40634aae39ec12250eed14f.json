@@ -1,1 +1,20 @@
-{"agent": "Sentinel", "base": "9c7be46535f5ad83f90677a6468e2aaf0e12936c", "day": "2026-12-11", "diff_sha256": "1f393fd89febc5c631471fb9e91c70be2cce8c3f3cc5a63ee9c2240925b38129", "head": "6d48a006d77739f7d40634aae39ec12250eed14f", "kind": "native_review", "pr": 25, "quota_at_reservation": {"monthly": 0.0, "rolling": 0.0, "weekly": 0.0}, "reserved_at": "2026-12-11T07:19:38.147166+00:00", "run": "48735309316", "state": "reserved"}
+{
+  "agent": "Sentinel",
+  "base": "9c7be46535f5ad83f90677a6468e2aaf0e12936c",
+  "day": "2026-12-11",
+  "diff_sha256": "1f393fd89febc5c631471fb9e91c70be2cce8c3f3cc5a63ee9c2240925b38129",
+  "head": "6d48a006d77739f7d40634aae39ec12250eed14f",
+  "kind": "native_review",
+  "pr": 25,
+  "quota_at_reservation": {
+    "monthly": 0.0,
+    "rolling": 0.0,
+    "weekly": 0.0
+  },
+  "reserved_at": "2026-12-11T07:19:38.147166+00:00",
+  "run": "48735309316",
+  "state": "stopped",
+  "review": "success",
+  "approved": false,
+  "merge": "skipped"
+}
