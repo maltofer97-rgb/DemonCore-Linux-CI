@@ -1,0 +1,1 @@
+{"added": ["DC-D22", "DC-D23"], "allowance": 2, "api_meters": {"core": {"remaining": 56, "reset": 1797005303}, "search": {"remaining": 9, "reset": 1797004055}}, "calls": 5, "failures": 0, "next_at": 1797004055, "pending": 1, "reason": "complete", "run": "48817328349", "started": 1797003995, "state": "recorded", "static_pending": 9, "target": 3, "verified_72h": 10, "version": 3}

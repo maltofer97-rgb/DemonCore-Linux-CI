@@ -1,0 +1,1 @@
+{"id": "DC-D22", "kind": "native", "license_hint": "NOASSERTION", "sources": [{"first": 2917, "last": 2961, "path": "src/server/game/World/World.cpp", "ref": "4cf91b4806e285ab14d3053de13282783addf01f", "repo": "DemonCore-Legion/DemonCore", "sha": "61c1efc5f922f9deed17016c6a1ff4464e9291d3"}], "topic": "core", "version": 1}
