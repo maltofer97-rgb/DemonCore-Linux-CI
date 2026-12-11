@@ -1,0 +1,1 @@
+{"added": ["DC-D28", "DC-D29"], "allowance": 2, "api_meters": {"core": {"remaining": 57, "reset": 1797033314}, "search": {"remaining": 9, "reset": 1797031286}}, "calls": 4, "failures": 0, "next_at": 1797031285, "pending": 4, "reason": "complete", "run": "48896935176", "started": 1797031225, "state": "recorded", "static_pending": 8, "target": 6, "verified_72h": 14, "version": 3}
