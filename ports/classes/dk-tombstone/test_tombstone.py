@@ -56,6 +56,7 @@ struct Unit {
     void ModSpellChargeCooldown(int id,int d){assert(id==221699);chargeDelta+=d;}
     void ModifySpellCooldown(int id,int d){assert(id==49028);cooldownDelta+=d;}
 };
+using Player=Unit;
 struct Manager {SpellInfo info;SpellInfo* GetSpellInfo(int id){assert(id==221699);return &info;}};
 Manager mgr;Manager* sSpellMgr=&mgr;
 struct Base {
