@@ -1,0 +1,9 @@
+# Native class candidate — Restoration Shaman Spirit Link (98020)
+
+Pinned Legion core 4cf91b4806e285ab14d3053de13282783addf01f; build 26972 target. Native script spell_sha_spirit_link is bound to 98020 in the previously inspected public baseline (CI 48569018579; dispatcher/ARCANIST-CLASS-DATA-FOLLOWUP.md). No SQL binding added or modified. The source blob is 354cd3636d5076608767f9b546791e22ad13e284.
+
+In Spell.cpp (blob fc90449c65aea1dd301f156353827b477c4e55e5), AddUnitTarget stores a target GUID, DoAllEffectOnTarget explicitly allows unresolved units (around 2582), and CallScriptAfterCastHandlers runs after handle_immediate (around 4658). ObjectAccessor.cpp (blob 0bd0b4b8afc25023f8739ab0ff64a1974a78a0a0) resolves against the caster's current map. Thus the original sum/divisor use different sets when a stored target is missing. Fixture reproduces the mathematical defect with the original extracted function, not an actual live cast.
+
+Proposed narrow fix records only GUIDs that contributed to the sum, divides by their count, and re-resolves those GUIDs for mutation; no stored Unit pointers or newly appearing targets. All-resolved behavior, float arithmetic and rounding are unchanged. If a member disappears after sampling, the write is skipped; atomic live-health conservation across concurrent mutations is not promised. No new miss/death/phase or balance semantics assumed. Those require exact DB2 data and actual casts.
+
+Patch is staged only: it is not in the live canonical native manifest, does not alter #25 or #27, and must not be activated until full native TU compile, independent Sentinel, exact 26972 data and player/bot runtime checks as appropriate. No automatic integration or merge. Lightweight CI fetches pinned source, verifies exact blob, reconstructs the patch in memory and compiles old/new actual functions with a fake accessor under UBSan. No model calls, no Playerbots objects shared.

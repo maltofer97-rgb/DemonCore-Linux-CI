@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "client_build": 26972,
+  "spell_id": 98020,
+  "script": "spell_sha_spirit_link",
+  "path": "src/server/scripts/Spells/spell_shaman.cpp",
+  "blob": "354cd3636d5076608767f9b546791e22ad13e284",
+  "edits": [
+    {
+      "old": "            void HandleAfterCast()\n            {\n                if (Unit* caster = GetCaster())\n                {\n                    std::vector<TargetInfoPtr>* memberList = GetSpell()->GetUniqueTargetInfo();\n                    if(memberList->empty())\n                        return;\n\n                    float totalRaidHealthPct = 0;\n                    for (std::vector<TargetInfoPtr>::iterator ihit = memberList->begin(); ihit != memberList->end(); ++ihit)\n                    {\n                        if(Unit* member = ObjectAccessor::GetUnit(*caster, (*ihit)->targetGUID))\n                            totalRaidHealthPct += member->GetHealthPct();\n                    }\n                    totalRaidHealthPct /= memberList->size() * 100.0f;\n                    for (std::vector<TargetInfoPtr>::iterator ihit = memberList->begin(); ihit != memberList->end(); ++ihit)\n                    {\n                        if(Unit* member = ObjectAccessor::GetUnit(*caster, (*ihit)->targetGUID))\n                            member->SetHealth(uint32(totalRaidHealthPct * member->GetMaxHealth()));\n                    }\n                }\n            }",
+      "new": "            void HandleAfterCast()\n            {\n                if (Unit* caster = GetCaster())\n                {\n                    std::vector<TargetInfoPtr>* memberList = GetSpell()->GetUniqueTargetInfo();\n                    if (memberList->empty())\n                        return;\n\n                    float totalRaidHealthPct = 0;\n                    std::vector<ObjectGuid> resolvedMembers;\n                    resolvedMembers.reserve(memberList->size());\n                    for (auto const& hit : *memberList)\n                    {\n                        if (!hit)\n                            continue;\n                        if (Unit* member = ObjectAccessor::GetUnit(*caster, hit->targetGUID))\n                        {\n                            totalRaidHealthPct += member->GetHealthPct();\n                            resolvedMembers.push_back(hit->targetGUID);\n                        }\n                    }\n                    if (resolvedMembers.empty())\n                        return;\n\n                    totalRaidHealthPct /= resolvedMembers.size() * 100.0f;\n                    for (auto const& guid : resolvedMembers)\n                        if (Unit* member = ObjectAccessor::GetUnit(*caster, guid))\n                            member->SetHealth(uint32(totalRaidHealthPct * member->GetMaxHealth()));\n                }\n            }"
+    }
+  ]
+}

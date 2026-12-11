@@ -1,0 +1,22 @@
+name: Native class Spirit Link regression
+on:
+  pull_request:
+    paths:
+      - 'ports/classes/spirit-link/**'
+      - '.github/workflows/class-spirit-link.yml'
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - name: Fetch pinned native source and run exact-function UBSan fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --max-time 60 --output "$RUNNER_TEMP/spell_shaman.cpp" 'https://raw.githubusercontent.com/DemonCore-Legion/DemonCore/4cf91b4806e285ab14d3053de13282783addf01f/src/server/scripts/Spells/spell_shaman.cpp'
+          python3 ports/classes/spirit-link/test_spirit_link.py "$RUNNER_TEMP/spell_shaman.cpp"
