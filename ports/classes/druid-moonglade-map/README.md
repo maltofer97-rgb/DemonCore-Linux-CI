@@ -1,0 +1,5 @@
+# Druid Teleport: Moonglade (18960)
+
+Pinned native source 4cf91b4806e285ab14d3053de13282783addf01f, blob 3791606a167191f7af69b84f6f54ffe85e71851e. The current handler chooses the outbound versus return branch by distance alone; the coordinate-distance implementation in Object.cpp (blob d2f8d4fb5c499a0592e66cefcf2e1ee1b5de546c) does not compare map identity. The candidate makes map identity part of that choice while retaining the existing distance threshold, destination, orientation and recall handling.
+
+The fixture uses the exact native method with a mock player. Tests cover same-map distance boundary parity, outbound selection on other maps, non-player handling and exact rollback. No game client or live realm was used. This is a staged candidate, not an activated patch. Independent Sentinel review must verify actual 26972 script binding, map and recall semantics, native translation-unit compilation, and real player/bot casts. No change to Dreamwalk, recall persistence, spell balance or other teleport spells. No merge authorized.
