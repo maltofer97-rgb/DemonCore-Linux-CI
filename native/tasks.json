@@ -37,7 +37,7 @@
       "agent": "Sentinel",
       "path": "native/patches.json",
       "status": "independent_review_required",
-      "acceptance": "Review exact source diff, licenses, missing-row semantics, bit shifts, parser parity, complete native CI and rollback."
+      "acceptance": "Review N002 exact source and fixture parity; verify complete canonical build, exclusions, evidence, licensing boundaries and rollback. XP and bot parser are held metadata only; no live gameplay or redistribution claims."
     }
   ]
 }

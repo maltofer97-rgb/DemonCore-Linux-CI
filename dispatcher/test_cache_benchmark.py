@@ -13,6 +13,8 @@ class CacheBenchmarkTests(unittest.TestCase):
         self.assertIn("verify_native_build.py build build logs",steps[b.NAMES[2]])
         self.assertIn("--version",steps[b.NAMES[3]])
         self.assertIn("sha256sum --check",steps[b.NAMES[0]])
+        self.assertIn("python3 -m py_compile native/test_native.py",text)
+        self.assertIn("python3 native/test_native.py core 2>&1 | tee logs/native-fixture.log",text)
         with self.assertRaises(ValueError):b.extract_steps(text.replace("Compile both servers","unknown step"))
     def test_matched_stage_timings(self):
         record={"steps":{n:{"start":10.0,"end":12.5} for n in b.NAMES}}

@@ -181,7 +181,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 native/apply_native.py core
-          python3 native/test_native.py core
+          python3 -m py_compile native/test_native.py
+          python3 native/test_native.py core 2>&1 | tee logs/native-fixture.log
           if test "$NATIVE_AGENT" = true; then python3 dispatcher/native_agent_tests.py core; fi
           python3 native/verify_native_build.py sources core
           python3 native/source_identity.py core logs/source-identity.json

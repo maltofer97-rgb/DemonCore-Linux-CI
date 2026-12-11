@@ -46,7 +46,7 @@ class CacheTests(unittest.TestCase):
         old=(ROOT/".github/workflows/demoncore-native.yml").read_text()
         new=(ROOT/"dispatcher/cache/canonical-native.yml").read_text()
         wrapper=(ROOT/"dispatcher/cache/linux.yml").read_text()
-        for token in ("python3 native/apply_native.py core","python3 native/test_native.py core","python3 native/verify_native_build.py sources core","python3 native/source_identity.py core","python3 native/verify_native_build.py build build logs","timeout 30 \"$path\" --version","timeout 30 \"$path\" --help","cmake --install build","ldd \"$path\"","Retain diagnostics","cancel-in-progress: false","809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"):
+        for token in ("python3 native/apply_native.py core","python3 -m py_compile native/test_native.py","python3 native/test_native.py core 2>&1 | tee logs/native-fixture.log","python3 native/verify_native_build.py sources core","python3 native/source_identity.py core","python3 native/verify_native_build.py build build logs","timeout 30 \"$path\" --version","timeout 30 \"$path\" --help","cmake --install build","ldd \"$path\"","Retain diagnostics","cancel-in-progress: false","809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"):
             self.assertIn(token,old);self.assertIn(token,new)
         self.assertIn("inputs.native_agent != true",new)
         self.assertIn("github.event_name == 'workflow_dispatch'",new)
