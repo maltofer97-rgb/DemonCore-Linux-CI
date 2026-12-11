@@ -7,7 +7,7 @@ import re
 import sys
 import adaptive_budget as budget
 from develop import MODELS,model
-from native_review_gate import ROOT,REPO,api,command,output
+from native_review_gate import ROOT,REPO,api,command,output,build_steps_ok
 
 MANIFEST="native/patches.json"
 CATALOG="dispatcher/native-author-contracts.json"
@@ -77,6 +77,7 @@ def inspect_build(a):
         or x.get("head_repository",{}).get("full_name")!=REPO):raise ValueError("Untrusted native build")
     if x["status"]!="completed":return None
     if x["conclusion"]!="success":raise ValueError("Native build failed; stop for diagnosis, no retry")
+    if not build_steps_ok(api("actions/runs/"+str(x["id"])+"/jobs?per_page=100")["jobs"]):raise ValueError("Actual native build evidence incomplete")
     return x["id"]
 def pr_matches(p,a,draft=True):
     return (p.get("state")=="open" and p.get("draft") is draft and p["user"]["id"]==41898282
@@ -109,7 +110,7 @@ def pick(state):
         p=record_path(state,"author",tid)
         if p.exists():
             a=read(p)
-            if a.get("state")=="dispatch_failed":raise ValueError("Published candidate dispatch failed; reconcile")
+            if a.get("state") in ("reserved","dispatch_failed","publication_uncertain"):raise ValueError("Uncertain native publication; reconcile before another task")
             if a.get("state")=="published" and not record_path(state,"review",tid).exists():
                 # One pending native build at a time; do not generate a competing base.
                 return ("review",tid) if review_context(state,t) else None

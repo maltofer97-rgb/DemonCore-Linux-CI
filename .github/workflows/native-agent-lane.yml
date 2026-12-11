@@ -193,6 +193,7 @@ jobs:
               if not re.fullmatch(r"[1-9][0-9]*",os.environ["PR"]) or not re.fullmatch(r"[0-9a-f]{40}",os.environ["HEAD"]):raise ValueError("Invalid candidate")
               a.update(pr=int(os.environ["PR"]),head=os.environ["HEAD"])
               a["state"]="published" if os.environ["PUBLISHED"]=="true" else "dispatch_failed"
+          elif mode=="author" and os.environ["INFER_RESULT"]=="success" and os.environ["FINISH_RESULT"]!="success":a["state"]="publication_uncertain"
           elif os.environ["MERGED"]=="true":a["state"]="merged"
           else:a["state"]="rejected" if os.environ["REJECTED"]=="true" else "stopped"
           p.write_text(json.dumps(a,indent=2))

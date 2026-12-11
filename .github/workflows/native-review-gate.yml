@@ -1,5 +1,11 @@
 name: DemonCore independent native review
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/native-review-gate.yml'
+      - 'dispatcher/native_review_gate.py'
+      - 'dispatcher/native-review-targets.json'
   workflow_run:
     workflows: ["DemonCore native source integration"]
     types: [completed]
@@ -24,6 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
@@ -65,6 +72,7 @@ jobs:
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
@@ -101,6 +109,7 @@ jobs:
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
@@ -134,6 +143,8 @@ jobs:
       merged: ${{ steps.merge.outputs.merged }}
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          fetch-depth: 0
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
           ref: ${{ needs.reserve.outputs.state_sha }}
