@@ -3,38 +3,43 @@
   "targets": [
     {
       "pr": 25,
-      "head": "6d48a006d77739f7d40634aae39ec12250eed14f",
-      "origin": "792f9a71cfeb0791118152f5e439588d1b3f8b91",
+      "head": "163e1e97fa5b61becbacee19619e852ec7c88c4d",
+      "origin": "9c7be46535f5ad83f90677a6468e2aaf0e12936c",
       "branch": "integration/native-server-first",
-      "build_run": 48725482669,
-      "regression_run": 48725482646,
+      "build_run": 48738228837,
+      "regression_run": 48738228944,
       "build_workflow": 448833123,
       "regression_workflow": 448054409,
       "files": [
         ".github/workflows/demoncore-native.yml",
+        ".github/workflows/linux.yml",
         "dispatcher/audit.py",
         "dispatcher/develop.py",
         "dispatcher/policy.json",
+        "dispatcher/test_canonical_native_build.py",
         "native/README.md",
         "native/ROLLBACK.md",
         "native/apply_native.py",
+        "native/deferred-patches.json",
         "native/evidence.json",
         "native/patches.json",
+        "native/source_identity.py",
         "native/tasks.json",
         "native/test_native.py",
         "native/verify_native_build.py"
       ],
-      "reported_base": "a4f7cf6399d319779c1b3c23880ca5e194af6159",
-      "evidence_revision": true
+      "reported_base": "9c7be46535f5ad83f90677a6468e2aaf0e12936c",
+      "evidence_revision": true,
+      "canonical_scope": "N002_only"
     },
     {
       "pr": 27,
       "kind": "infrastructure",
       "depends_on": 25,
-      "head": "c0feb972e426af3cf5e166ce0308be58ee972b39",
-      "origin": "792f9a71cfeb0791118152f5e439588d1b3f8b91",
+      "head": "f459b7d80324d0d91b09f4f7f0754b553169f992",
+      "origin": "163e1e97fa5b61becbacee19619e852ec7c88c4d",
       "branch": "feature/native-agent-lane",
-      "regression_run": 48725628920,
+      "regression_run": 48738456241,
       "regression_workflow": 448054409,
       "files": [
         ".github/workflows/native-agent-build.yml",
@@ -46,7 +51,11 @@
         "dispatcher/native_agent_tests.py",
         "dispatcher/test_native_agent_lane.py"
       ],
-      "reported_base": "0f4aa97183dd66a587713763fe49e94063bdb350"
+      "reported_base": "9c7be46535f5ad83f90677a6468e2aaf0e12936c",
+      "build_run": 48738456237,
+      "build_workflow": 448833123,
+      "combined_build": true,
+      "stacked_files": 24
     }
   ],
   "superseded": [
@@ -64,6 +73,22 @@
       "pr": 27,
       "head": "2e73db4b11a417850d1903da0f05b884c5ca1efe",
       "regression_run": 48627827318,
+      "status": "superseded_before_review"
+    },
+    {
+      "pr": 25,
+      "head": "6d48a006d77739f7d40634aae39ec12250eed14f",
+      "build_run": 48725482669,
+      "regression_run": 48725482646,
+      "review_run": 48735309316,
+      "review_artifact": 16495724406,
+      "verdict": "REJECT",
+      "state_path": "dispatcher/native-attempts/N6d48a006d77739f7d40634aae39ec12250eed14f.json"
+    },
+    {
+      "pr": 27,
+      "head": "c0feb972e426af3cf5e166ce0308be58ee972b39",
+      "regression_run": 48725628920,
       "status": "superseded_before_review"
     }
   ]

@@ -29,7 +29,7 @@ class NativeGateTests(unittest.TestCase):
     def test_infrastructure_dependency(self):
         second=gate.targets()[1]
         self.assertEqual(second["depends_on"],25)
-        self.assertEqual(gate.required_kinds(second),("regression",))
+        self.assertEqual(gate.required_kinds(second),("build","regression"))
         self.assertEqual(gate.required_kinds(self.t),("build","regression"))
     def test_pinned_night_drift(self):
         origin="a"*40;main="b"*40
@@ -79,6 +79,10 @@ class NativeGateTests(unittest.TestCase):
         self.assertFalse(gate.build_steps_ok([{**job,"steps":job["steps"][:-1]}]))
         self.assertFalse(gate.build_steps_ok([job,job]))
         self.assertFalse(gate.build_steps_ok([{**job,"conclusion":"failure"}]))
+        nested={**job,"name":"build / build","steps":job["steps"]+[{"name":"Verify exact candidate before build","conclusion":"success"}]}
+        self.assertTrue(gate.build_steps_ok([nested],agent=True))
+        self.assertFalse(gate.build_steps_ok([job],agent=True))
+        self.assertFalse(gate.build_steps_ok([{**nested,"steps":job["steps"]}],agent=True))
     def test_revised_head_not_rejected_head(self):
         cfg=json.loads((gate.ROOT/"dispatcher/native-review-targets.json").read_text())
         old=next(x for x in cfg["superseded"] if x["pr"]==25)
@@ -86,7 +90,9 @@ class NativeGateTests(unittest.TestCase):
         self.assertNotEqual(old["head"],self.t["head"])
         self.assertNotEqual(old["build_run"],self.t["build_run"])
         self.assertTrue(self.t["evidence_revision"])
-        self.assertEqual(self.t["origin"],gate.targets()[1]["origin"])
+        self.assertEqual(self.t["head"],gate.targets()[1]["origin"])
+        self.assertEqual(self.t["canonical_scope"],"N002_only")
+        self.assertEqual(len([x for x in cfg["superseded"] if x.get("pr")==25 and x.get("verdict")=="REJECT"]),2)
     def test_exact_success(self):
         t=self.t;k="build"
         r={"id":t[k+"_run"],"workflow_id":t[k+"_workflow"],"head_sha":t["head"],"head_branch":t["branch"],
