@@ -98,6 +98,35 @@ class NativeGateTests(unittest.TestCase):
         self.assertIn("inactive",gate.review_scope(self.t))
         self.assertIn("Combined exact-head",gate.review_scope(gate.targets()[1]))
         self.assertIn("No candidate full build yet",gate.review_scope({"kind":"infrastructure"}))
+    def test_artifact_failure_cannot_reserve_inference(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d)
+            values={w:0 for w in budget.WINDOWS}
+            with patch.object(gate.budget,"from_env",return_value=values), patch.object(gate,"exact_context",return_value=("a"*40,"fixture diff")), patch.object(gate,"canonical_evidence",side_effect=ValueError("bad artifact")), patch.object(gate,"output") as output:
+                with self.assertRaisesRegex(ValueError,"bad artifact"):
+                    gate.reserve(root,self.t)
+                self.assertFalse(gate.reservation_path(root,self.t).exists())
+                output.assert_not_called()
+    def test_verified_proof_persisted_and_bound_to_reservation(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d);ctx=("a"*40,"fixture diff")
+            values={w:0 for w in budget.WINDOWS}
+            proof={"artifact":123,"sha256":"b"*64,"source_identity":{"core":"c"*40}}
+            with patch.dict(gate.os.environ,{"GITHUB_RUN_ID":"42"}), patch.object(gate.budget,"from_env",return_value=values), patch.object(gate,"exact_context",return_value=ctx), patch.object(gate,"canonical_evidence",return_value=proof) as verify, patch.object(gate,"output") as output:
+                gate.reserve(root,self.t)
+                output.assert_called_once_with("reserved","true")
+                verify.assert_called_once_with(self.t)
+                a=gate.load_record(root,self.t,ctx)
+                self.assertEqual(a["canonical_proof"],proof)
+                self.assertEqual(a["canonical_proof_sha256"],gate.proof_digest(proof))
+                path=gate.reservation_path(root,self.t)
+                a["canonical_proof"]["artifact"]=456
+                path.write_text(json.dumps(a))
+                with self.assertRaisesRegex(ValueError,"Reserved build evidence changed"):
+                    gate.load_record(root,self.t,ctx)
+    def test_proof_bound(self):
+        with self.assertRaises(ValueError):gate.proof_digest(None)
+        with self.assertRaises(ValueError):gate.proof_digest({"too_large":"x"*24000})
     def test_exact_success(self):
         t=self.t;k="build"
         r={"id":t[k+"_run"],"workflow_id":t[k+"_workflow"],"head_sha":t["head"],"head_branch":t["branch"],
