@@ -1,0 +1,1 @@
+{"added": ["DC-D25"], "allowance": 1, "api_meters": {"core": {"remaining": 59, "reset": 1797021329}, "search": {"remaining": 10, "reset": 1797017789}}, "calls": 2, "failures": 0, "next_at": 1797017789, "pending": 3, "reason": "complete", "run": "48859754171", "started": 1797017729, "state": "recorded", "static_pending": 8, "target": 4, "verified_72h": 12, "version": 3}
