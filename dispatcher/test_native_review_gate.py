@@ -15,7 +15,7 @@ class NativeGateTests(unittest.TestCase):
                 "base":{"ref":"main","repo":{"full_name":gate.REPO}},"changed_files":len(self.t["files"]),"user":{"login":"maltofer97-rgb"}}
     def test_pr_identity(self):
         self.assertTrue(gate.pr_matches(self.p,self.t))
-        for key,value in (("state","closed"),("draft",False),("changed_files",10),("user",{"login":"unknown"})):
+        for key,value in (("state","closed"),("draft",False),("changed_files",len(self.t["files"])+1),("user",{"login":"unknown"})):
             p=copy.deepcopy(self.p);p[key]=value
             self.assertFalse(gate.pr_matches(p,self.t))
         p=copy.deepcopy(self.p);p["head"]["sha"]="0"*40
@@ -68,6 +68,17 @@ class NativeGateTests(unittest.TestCase):
         wrong=copy.deepcopy(ready);wrong["head"]["sha"]="0"*40
         with patch.object(gate,"api",side_effect=[unknown,wrong]), patch.object(gate.time,"sleep"):
             self.assertIsNone(gate.inspect_pr(self.t))
+    def test_explicit_reported_base(self):
+        a,b,c="a"*40,"b"*40,"c"*40
+        self.assertTrue(gate.base_observed(c,a,b,c,a))
+        self.assertFalse(gate.base_observed(c,a,b,c))
+    def test_actual_build_steps_required(self):
+        names=("Apply exact native fixes and run native regression tests","Compile both servers","Install and verify binaries","Retain diagnostics")
+        job={"name":"build","conclusion":"success","steps":[{"name":n,"conclusion":"success"} for n in names]}
+        self.assertTrue(gate.build_steps_ok([job]))
+        self.assertFalse(gate.build_steps_ok([{**job,"steps":job["steps"][:-1]}]))
+        self.assertFalse(gate.build_steps_ok([job,job]))
+        self.assertFalse(gate.build_steps_ok([{**job,"conclusion":"failure"}]))
     def test_exact_success(self):
         t=self.t;k="build"
         r={"id":t[k+"_run"],"workflow_id":t[k+"_workflow"],"head_sha":t["head"],"head_branch":t["branch"],

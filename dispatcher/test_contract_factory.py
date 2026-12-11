@@ -38,7 +38,8 @@ class FactoryTests(unittest.TestCase):
             q=planner.plan({"DC-D14"},{},set(),[],cat=cat)
             self.assertEqual(next(row["state"] for row in q["tasks"] if row["id"]=="A201"),"waiting_sentinel")
             row=next(row for row in triage.dynamic_tasks(q["triage"],{}) if row["evidence"].get("contract")=="A201")
-            tid=triage.reserve(state,[row],123)
+            now=dt.datetime.now(dt.timezone.utc)
+            tid=triage.reserve(state,[row],123,now=now)
             out=state/"artifact"
             with patch("develop.model",return_value=json.dumps({"decision":"APPROVE","contract":"A201","reason":"Fixture supports an isolated bound check"})) as model:
                 with self.assertRaises(ValueError):triage.execute(state,tid,123,out,generated_context="changed")
@@ -62,11 +63,11 @@ class FactoryTests(unittest.TestCase):
             self.assertEqual(next(row["state"] for row in planner.plan({"DC-D14"},{},set(),[],approved,cat=cat)["tasks"] if row["id"]=="A201"),"ready")
             with self.assertRaises((ValueError,KeyError)):develop.generated_task(state,"A202","124")
             a=state/"dispatcher/dev-attempts";a.mkdir()
-            (a/"A201.json").write_text(json.dumps({"id":"A201","state":"reserved","run":"124","contract_sha256":triage.contract_digest(t),"day":"2026-12-10"}))
+            (a/"A201.json").write_text(json.dumps({"id":"A201","state":"reserved","run":"124","contract_sha256":triage.contract_digest(t),"day":now.date().isoformat()}))
             self.assertEqual(develop.generated_task(state,"A201","124"),t)
             with self.assertRaises(ValueError):develop.generated_task(state,"A201","125")
             import adaptive_budget as budget
-            alloc=budget.allocation(state,{w:0 for w in budget.WINDOWS},cat)
+            alloc=budget.allocation(state,{w:0 for w in budget.WINDOWS},cat,now=now)
             self.assertEqual(alloc["role_units"]["Arcanist"],1)
             self.assertEqual(alloc["role_units"]["Sentinel"],2)
             self.assertTrue(budget.permits(alloc,"development"))
