@@ -1,0 +1,8 @@
+{
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "client_build": 26972,
+  "path": "src/server/scripts/Spells/spell_rogue.cpp",
+  "blob": "7ddb6fa85481beea6f1cf867a0d90e02d61db20d",
+  "old": "{\n                if (Unit* caster = GetCaster())\n                    if (Unit* target = GetTarget())\n                        if (target->isMoving() && target->HasAura(3409, caster->GetGUID()))\n                            GetAura()->RefreshDuration();\n            }",
+  "new": "{\n                if (GetCaster())\n                    if (Unit* target = GetTarget())\n                        if (target->isMoving())\n                            GetAura()->RefreshDuration();\n            }"
+}
