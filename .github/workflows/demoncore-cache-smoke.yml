@@ -5,6 +5,8 @@ on:
       - 'dispatcher/cache_build.py'
       - 'dispatcher/test_cache_build.py'
       - 'dispatcher/cache_benchmark.py'
+      - 'dispatcher/cache_profiles.py'
+      - 'dispatcher/test_cache_profiles.py'
       - 'dispatcher/test_cache_benchmark.py'
       - 'dispatcher/cache/**'
       - '.github/workflows/demoncore-cache-smoke.yml'
@@ -29,4 +31,15 @@ jobs:
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck= -pyflakes= dispatcher/cache/canonical-native.yml
           if test -f dispatcher/cache/benchmark-native.yml; then
             go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck= -pyflakes= dispatcher/cache/benchmark-native.yml
+          fi
+          if test -f dispatcher/cache/profiles-native.yml; then
+            # Lint staged caller and callee in an isolated synthetic repository.
+            # Do not replace the live canonical workflow even in the smoke checkout.
+            scratch=$(mktemp -d)
+            trap 'rm -rf -- "$scratch"' EXIT
+            git -C "$scratch" init -q
+            mkdir -p "$scratch/.github/workflows"
+            cp dispatcher/cache/profiles-native.yml "$scratch/.github/workflows/demoncore-native.yml"
+            cp dispatcher/cache/profiles-linux.yml "$scratch/.github/workflows/linux.yml"
+            (cd "$scratch" && go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck= -pyflakes= .github/workflows/demoncore-native.yml .github/workflows/linux.yml)
           fi

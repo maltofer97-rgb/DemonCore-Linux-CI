@@ -1,0 +1,32 @@
+name: DemonCore Linux build
+on:
+  workflow_dispatch:
+    inputs:
+      fast_cache:
+        description: Optional cached engineering build
+        type: boolean
+        default: false
+      benchmark_cache:
+        description: Compare PCH on/off cold and warm local cache (requires fast_cache)
+        type: boolean
+        default: false
+      disable_pch:
+        description: Disable PCH only in fast engineering mode
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/linux.yml'
+      - '.github/workflows/demoncore-native.yml'
+      - 'native/**'
+      - 'ports/classes/EffectIndexFence.h'
+permissions:
+  contents: read
+jobs:
+  build:
+    uses: ./.github/workflows/demoncore-native.yml
+    with:
+      fast_cache: ${{ github.event_name == 'workflow_dispatch' && inputs.fast_cache == true }}
+      benchmark_cache: ${{ github.event_name == 'workflow_dispatch' && inputs.benchmark_cache == true }}
+      disable_pch: ${{ github.event_name == 'workflow_dispatch' && inputs.disable_pch == true }}
