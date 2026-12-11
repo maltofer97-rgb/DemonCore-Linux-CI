@@ -1,0 +1,4 @@
+# Rollback and operational boundary
+No production deployment, database migration or binary distribution is performed by this PR. To discard a failed candidate, remove only the disposable CI checkout/build/install directories; upstream commits and production data remain untouched. Revert the exact merge commit in the CI repository via a separately tested PR if a merged candidate later proves defective. Rebuild the previous approved pinned manifest and verify binaries; do not reuse modified checkout or install directory. No live realm runtime or DB2 data validation is claimed. N004 requires separate native contract, tests and review. Release packaging and Playerbots redistribution remain blocked pending rights clearance.
+
+Canonical Linux wrapper uses same build workflow. Revert exact controller merge and rebuild previous approved source identity. N001/N003 inactive; do not re-enable by generic author task.

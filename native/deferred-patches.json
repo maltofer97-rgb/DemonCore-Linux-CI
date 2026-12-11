@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "bots": "ab4f4b182a27a2720d23e7ae89fae5ede53a9296",
+  "not_applied": true,
+  "blocked_by_review": 48735309316,
+  "patches": [
+    {
+      "id": "N001",
+      "agent": "Atlas",
+      "repo": "core",
+      "path": "src/server/game/Miscellaneous/Formulas.h",
+      "blob": "7b32f375e241569b15c21f320296c6057b309130",
+      "edits": [
+        {
+          "old": "            GtXpEntry const* xpMob = sXpGameTable.GetRow(mob_level);\n\n            if (mob_level >= pl_level)",
+          "new": "            GtXpEntry const* xpMob = sXpGameTable.GetRow(mob_level);\n\n            if (xpPlayer == nullptr || xpMob == nullptr)\n                return 0;\n\n            if (mob_level >= pl_level)"
+        }
+      ]
+    },
+    {
+      "id": "N003",
+      "agent": "Phantom",
+      "repo": "bots",
+      "path": "src/PlayerbotMgr.cpp",
+      "blob": "776d2d56c7d6f6c1b00fdfc215f1756bebead847",
+      "edits": [
+        {
+          "old": "#include <set>\n",
+          "new": "#include <set>\n#include <limits>\n"
+        },
+        {
+          "old": "        std::string number;\n        for (char c : list + \",\")\n        {\n            if (c >= '0' && c <= '9')\n                number += c;\n            else if (!number.empty())\n            {\n                _avoidAoe.whitelist.insert(uint32(std::stoul(number)));\n                number.clear();\n            }\n        }",
+          "new": "        uint32 number = 0;\n        bool hasDigits = false;\n        bool overflow = false;\n        for (char c : list + \",\")\n        {\n            if (c >= '0' && c <= '9')\n            {\n                hasDigits = true;\n                uint32 const digit = uint32(c - '0');\n                if (!overflow && number <= (std::numeric_limits<uint32>::max() - digit) / 10)\n                    number = number * 10 + digit;\n                else\n                    overflow = true;\n            }\n            else if (hasDigits)\n            {\n                if (!overflow)\n                    _avoidAoe.whitelist.insert(number);\n                number = 0;\n                hasDigits = false;\n                overflow = false;\n            }\n        }"
+        }
+      ]
+    }
+  ]
+}
