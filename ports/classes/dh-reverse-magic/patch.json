@@ -1,0 +1,13 @@
+{
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "client_build": 26972,
+  "path": "src/server/scripts/Spells/spell_dh.cpp",
+  "blob": "d76214e073803434367afd27672e86775bc0ff5e",
+  "old": "                uint32 dispelMask = (1 << DISPEL_MAGIC) | (1 << DISPEL_POISON);",
+  "new": "                uint32 dispelMask = (1 << DISPEL_MAGIC);",
+  "dependencies": {
+    "Unit.cpp": "c554d3db82aec369312b7de7e70121dc08e850c1",
+    "SpellInfo.cpp": "376146e30e321493d4e8b2575d41ec248c9492fd",
+    "SharedDefines.h": "f6455dfaeca260bab18c610226f847b2777d7a9e"
+  }
+}
