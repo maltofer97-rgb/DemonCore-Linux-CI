@@ -13,6 +13,29 @@ struct FakeField {
     std::uint64_t GetUInt64()const{return number;}
     std::string GetString()const{return value;}
 };
+void snapshotConsistency(){
+    RecoveryRow r{{7,100,2,3},4,3,42,3,0,1,99,0,false};
+    RecoveryRow other=r;other.npcId=43;other.slot=2;
+    RecoveryRow empty=r;empty.npcId=0;empty.npcRevision=0;empty.slot=0;empty.entry=0;
+    RecoverySnapshot s;
+    Reconciler planner;
+    std::vector<RecoveryWork> work;
+    assert(s.load({r,other})&&s.ready());
+    assert(planner.plan(s,{},true,work)&&work.size()==2);
+    other.stageCount=5;
+    assert(!s.load({r,other})&&!s.ready()&&s.rows().empty());
+    assert(!planner.plan(s,{},true,work)&&work.empty()&&!planner.beginSpawn(42));
+    other.stageCount=4;
+    assert(!s.load({r,empty})&&!s.ready());
+    assert(!s.load({empty,r})&&!s.ready());
+    assert(!s.load({empty,empty})&&!s.ready());
+    assert(s.load({empty})&&s.ready());
+    assert(planner.plan(s,{},true,work)&&work.empty());
+    // An empty stage for a different event/occurrence is not a conflict.
+    empty.invasion.due=200;
+    assert(s.load({r,other,empty})&&s.ready());
+    assert(planner.plan(s,{},true,work)&&work.size()==2);
+}
 void readGuards(){
     std::array<FakeField,13> f{};
     RecoveryRow r{};
@@ -50,6 +73,7 @@ void readGuards(){
 }
 int main(){
     readGuards();
+    snapshotConsistency();
     RecoveryRow r{{7,100,2,3},4,3,42,3,0,1,99,0,false};
     RecoverySnapshot s;
     Reconciler a;
