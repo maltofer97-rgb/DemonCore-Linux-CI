@@ -1,0 +1,34 @@
+{
+  "batch": "089183aca59a314ee03e4b76",
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "bots": "ab4f4b182a27a2720d23e7ae89fae5ede53a9296",
+  "results": [
+    {
+      "id": "DC-D24",
+      "agent": "Atlas",
+      "status": "review_required",
+      "quota_before": {
+        "rolling": 0.0,
+        "weekly": 0.0,
+        "monthly": 0.0
+      },
+      "quota_after": {
+        "rolling": 0.0,
+        "weekly": 0.0,
+        "monthly": 0.0
+      },
+      "billing_source": "go-plus",
+      "cost": 0,
+      "report_sha256": "590f1a573cdbacb4e627d50194af16d0875049af3fcfdd2b0caf331df8018bfe",
+      "source_context_sha256": "1a02604d553ff8d785f69103e3062f02a2ba147ca2f9ea887bd07accd77a7c3c",
+      "sources": [
+        [
+          "DemonCore-Legion/DemonCore",
+          "src/server/game/Globals/QuestData.cpp",
+          "e3b70833795f68f556d42cb57f0f30cb6f491be2"
+        ]
+      ]
+    }
+  ],
+  "complete": true
+}
