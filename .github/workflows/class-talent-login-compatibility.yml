@@ -1,0 +1,36 @@
+name: Native talent and login compatibility
+on:
+  pull_request:
+    paths:
+      - 'ports/classes/talent-login-combined/**'
+      - '.github/workflows/class-talent-login-compatibility.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Replay exact combined source and four fixtures
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          mkdir -p logs
+          git rev-parse HEAD > logs/controller-sha.txt
+          curl --fail --location --max-time 60 --output "$RUNNER_TEMP/Player.cpp" 'https://raw.githubusercontent.com/DemonCore-Legion/DemonCore/4cf91b4806e285ab14d3053de13282783addf01f/src/server/game/Entities/Player/Player.cpp'
+          python3 ports/classes/talent-login-combined/verify.py "$RUNNER_TEMP/Player.cpp" logs | tee logs/fixtures.log
+      - name: Retain text diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: talent-login-source-identity
+          path: logs/
+          if-no-files-found: warn
+          retention-days: 3

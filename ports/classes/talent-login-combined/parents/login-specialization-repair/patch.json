@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "client_build": 26972,
+  "path": "src/server/game/Entities/Player/Player.cpp",
+  "blob": "3d9256ab9d44b58502ca1881fe91f729aa93a311",
+  "edits": [
+    {
+      "old": "    SetPrimarySpecialization(fields[f_specialization].GetUInt32());\n    SetLootSpecID(fields[f_lootspecialization].GetUInt32());\n    SetActiveTalentGroup(fields[f_activespec].GetUInt8());\n    ChrSpecializationEntry const* primarySpec = sChrSpecializationStore.LookupEntry(GetPrimarySpecialization());\n    if (!primarySpec || primarySpec->ClassID != getClass() || GetActiveTalentGroup() >= MAX_SPECIALIZATIONS)\n        ResetTalentSpecialization();\n\n    if (ChrSpecializationEntry const* spec = sDB2Manager.GetChrSpecializationByIndex(getClass(), GetActiveTalentGroup()))\n        SetUInt32Value(PLAYER_FIELD_CURRENT_SPEC_ID, spec->ID);",
+      "new": "    const uint32 savedPrimary = fields[f_specialization].GetUInt32();\n    const uint8 savedGroup = fields[f_activespec].GetUInt8();\n    auto validSpec = [this](ChrSpecializationEntry const* spec)\n    {\n        return spec && spec->ClassID == getClass() && spec->OrderIndex < MAX_SPECIALIZATIONS &&\n            sDB2Manager.GetChrSpecializationByIndex(getClass(), spec->OrderIndex) == spec;\n    };\n\n    ChrSpecializationEntry const* primarySpec = sChrSpecializationStore.LookupEntry(savedPrimary);\n    ChrSpecializationEntry const* activeSpec = savedGroup < MAX_SPECIALIZATIONS ?\n        sDB2Manager.GetChrSpecializationByIndex(getClass(), savedGroup) : nullptr;\n    if (!validSpec(primarySpec))\n        primarySpec = nullptr;\n    if (!validSpec(activeSpec))\n        activeSpec = nullptr;\n\n    const bool repair = !primarySpec || !activeSpec;\n    if (repair)\n    {\n        // ResetTalentSpecialization only resets the stored group below level 10.\n        // Establish valid indices before any reset or talent/DB2 array access.\n        if (getLevel() < 10 || (!primarySpec && !activeSpec))\n        {\n            ChrSpecializationEntry const* defaultSpec = sDB2Manager.GetDefaultChrSpecializationForClass(getClass());\n            if (!validSpec(defaultSpec))\n                return false;\n            primarySpec = activeSpec = defaultSpec;\n        }\n        else\n        {\n            if (!activeSpec)\n                activeSpec = primarySpec;\n            if (!primarySpec)\n                primarySpec = activeSpec;\n        }\n    }\n\n    SetPrimarySpecialization(primarySpec->ID);\n    SetLootSpecID(fields[f_lootspecialization].GetUInt32());\n    SetActiveTalentGroup(activeSpec->OrderIndex);\n    SetUInt32Value(PLAYER_FIELD_CURRENT_SPEC_ID, activeSpec->ID);\n    if (repair)\n        ResetTalentSpecialization();"
+    }
+  ]
+}
