@@ -237,11 +237,15 @@ class DeterministicEvidenceTests(unittest.TestCase):
         expected={"src/a.cpp":(old,new)}
         patch_bytes=("diff --git a/src/a.cpp b/src/a.cpp\nindex "+old[:7]+".."+new[:7]+
                      " 100644\n--- a/src/a.cpp\n+++ b/src/a.cpp\n@@ -1 +1 @@\n-old\n+new\n").encode()
-        self.assertEqual(gate.verify_patch_index(patch_bytes,expected),patch_bytes.decode())
-        self.assertEqual(gate.verify_patch_index(b"",{}),"")
+        originals={"src/a.cpp":self.raw}
+        self.assertEqual(gate.verify_patch_index(patch_bytes,expected,originals),patch_bytes.decode())
+        self.assertEqual(gate.verify_patch_index(b"",{},{}),"")
         for raw,scope in ((b"",expected),(patch_bytes,{}),(patch_bytes*2,expected),
-                          (patch_bytes.replace(new[:7].encode(),b"1234567"),expected)):
-            with self.assertRaises(ValueError):gate.verify_patch_index(raw,scope)
+                          (patch_bytes.replace(new[:7].encode(),b"1234567"),expected),
+                          (patch_bytes.replace(b"+new\n",b"+evil\n"),expected),
+                          (patch_bytes.replace(b"-old\n",b"-bad\n"),expected),
+                          (patch_bytes.replace(b"@@ -1 +1",b"@@ -1,2 +1"),expected)):
+            with self.assertRaises(ValueError):gate.verify_patch_index(raw,scope,originals)
     def test_cli_smoke_requires_both_binaries(self):
         binaries=b"".join(("install/bin/"+name+": ELF fixture\n"+"a"*64+"  install/bin/"+name+"\n").encode()
                           for name in ("worldserver","bnetserver"))
