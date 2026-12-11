@@ -42,6 +42,31 @@ inline AssaultObservation observeAssaults(const std::vector<NativeAssaultRow>& r
     }
     return current;
 }
+// A native mutation is a hint, not proof of commit or completion. Invalidate
+// the last observation immediately; only a later, non-discarded read may
+// publish another persisted wrapper. World-thread owned.
+class NativeAssaultReadFence {
+public:
+    void reset(){pending_=false;discard_=false;}
+    void begin(){pending_=true;discard_=false;}
+    void invalidate(){if(pending_)discard_=true;}
+    bool finish(){
+        const bool valid=pending_&&!discard_;
+        reset();return valid;
+    }
+private:
+    bool pending_=false,discard_=false;
+};
+// Reject incomplete result sets rather than treating a truncated result as
+// a single active wrapper or an authoritative empty observation.
+inline AssaultObservation observeAssaultSnapshot(const std::vector<NativeAssaultRow>& rows,
+    std::uint64_t reportedRows,bool emptySentinel,std::uint64_t now){
+    if (!reportedRows||reportedRows>AssaultAnchors.size())return {};
+    if (emptySentinel) {
+        if(reportedRows!=1||!rows.empty())return {};
+    } else if(rows.size()!=reportedRows)return {};
+    return observeAssaults(rows,now);
+}
 class NativeAssaultObservation {
 public:
     bool accept(AssaultObservation next){

@@ -25,3 +25,5 @@ jobs:
           "$RUNNER_TEMP/scheduler-test"
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all ports/living-world/test_invasion_recovery.cpp -o "$RUNNER_TEMP/recovery-test"
           "$RUNNER_TEMP/recovery-test"
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all ports/living-world/test_native_assault_observation.cpp -o "$RUNNER_TEMP/native-assault-observation"
+          "$RUNNER_TEMP/native-assault-observation"

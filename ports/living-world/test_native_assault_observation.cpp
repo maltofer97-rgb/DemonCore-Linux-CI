@@ -26,12 +26,32 @@ int main(int argc,char** argv){
     assert(observeAssaults({az},0).state==S::Unknown);
     auto next=hm;next.start=201;next.reset=300;
     assert(observeAssaults({az,next},250).quest==45840);
+    assert(observeAssaultSnapshot({},1,true,150).state==S::NoCurrentPersistedWrapper);
+    assert(observeAssaultSnapshot({},0,true,150).state==S::Unknown);
+    assert(observeAssaultSnapshot({},1,false,150).state==S::Unknown);
+    assert(observeAssaultSnapshot({az},2,false,150).state==S::Unknown);
+    assert(observeAssaultSnapshot({az},1,true,150).state==S::Unknown);
+    assert(observeAssaultSnapshot({},2,true,150).state==S::Unknown);
+    assert(observeAssaultSnapshot({az},5,false,150).state==S::Unknown);
+    assert(observeAssaultSnapshot({az},1,false,150)==a);
+    NativeAssaultReadFence fence;
+    assert(!fence.finish());
+    fence.invalidate();fence.begin();assert(fence.finish()&&!fence.finish());
+    fence.begin();fence.invalidate();fence.invalidate();assert(!fence.finish());
+    fence.begin();assert(fence.finish()); // a fresh read can restore telemetry
+    fence.begin();fence.reset();assert(!fence.finish()); // stopped process cannot publish
     NativeAssaultObservation obs;
     assert(obs.accept(a)&&!obs.accept(a));
+    // A native hint invalidates already-published telemetry; stale in-flight
+    // completion may not restore it even if it would otherwise be valid.
+    fence.begin();fence.invalidate();
     assert(obs.accept({})&&!obs.accept({}));
+    if(fence.finish())obs.accept(a);
+    assert(obs.last().state==S::Unknown);
+    fence.begin();assert(fence.finish());
     assert(obs.accept(a));
     obs.reset(); // new process re-observes existing native occurrence, no action replay
     assert(obs.accept(a)&&!obs.accept(a));
     assert(obs.last()==a);
-    std::cout<<"PASS native assault observation: exact identity, expiry, conflict, unknown, dedup and restart\n";
+    std::cout<<"PASS native assault observation: exact identity, expiry, conflict, unknown, dedup, restart, stale read invalidation and incomplete snapshot rejection\n";
 }
