@@ -1,0 +1,39 @@
+{
+  "batch": "4dcb9d00aa29e54084767811",
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "bots": "ab4f4b182a27a2720d23e7ae89fae5ede53a9296",
+  "results": [
+    {
+      "id": "DC-D21",
+      "agent": "Arcanist",
+      "status": "review_required",
+      "quota_before": {
+        "rolling": 0.0,
+        "weekly": 0.0,
+        "monthly": 0.0
+      },
+      "quota_after": {
+        "rolling": 0.0,
+        "weekly": 0.0,
+        "monthly": 0.0
+      },
+      "billing_source": "go-plus",
+      "cost": 0,
+      "report_sha256": "caf66b67489c5524c803a15e5f221ebe53630a7e968222b70892951f9b41f173",
+      "source_context_sha256": "45f9c7ce787bab9eabc381da6c7cf31d8819912ad4595177b84fc72f48156445",
+      "sources": [
+        [
+          "DemonCore-Legion/DemonCore",
+          "src/server/scripts/Spells/spell_rogue.cpp",
+          "7ddb6fa85481beea6f1cf867a0d90e02d61db20d"
+        ],
+        [
+          "wowdev/WoWDBDefs",
+          "README.md",
+          "d2fc60751c19221c0eb90342c5d8d57952984e46"
+        ]
+      ]
+    }
+  ],
+  "complete": true
+}
