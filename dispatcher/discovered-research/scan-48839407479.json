@@ -1,0 +1,1 @@
+{"added": ["DC-D24"], "allowance": 1, "api_meters": {"core": {"remaining": 56, "reset": 1797014016}, "search": {"remaining": 10, "reset": 1797011081}}, "calls": 3, "failures": 0, "next_at": 1797011081, "pending": 3, "reason": "complete", "run": "48839407479", "started": 1797011021, "state": "recorded", "static_pending": 8, "target": 4, "verified_72h": 11, "version": 3}
