@@ -1,0 +1,16 @@
+{
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "client_build": 26972,
+  "path": "src/server/scripts/Spells/spell_warrior.cpp",
+  "blob": "07661ea838359e6ccbe847033989634347f6894b",
+  "edits": [
+    {
+      "old": "SPELL_WARRIOR_ARMS_SPECIALIZATION          = 137048,",
+      "new": "SPELL_WARRIOR_PROTECTION_SPECIALIZATION    = 137048,"
+    },
+    {
+      "old": "if (GetSpellInfo()->Id == SPELL_WARRIOR_RAVAGER_ARMS &&\n            GetCaster()->HasAura(SPELL_WARRIOR_ARMS_SPECIALIZATION))",
+      "new": "if (GetSpellInfo()->Id == SPELL_WARRIOR_RAVAGER_PROTECTION &&\n            GetCaster()->HasAura(SPELL_WARRIOR_PROTECTION_SPECIALIZATION))"
+    }
+  ]
+}
