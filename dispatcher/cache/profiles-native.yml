@@ -1,0 +1,267 @@
+name: DemonCore native source integration
+
+on:
+  workflow_call:
+    inputs:
+      native_agent:
+        type: boolean
+        required: false
+        default: false
+      fast_cache:
+        type: boolean
+        required: false
+        default: false
+      benchmark_cache:
+        type: boolean
+        required: false
+        default: false
+      disable_pch:
+        type: boolean
+        required: false
+        default: false
+  workflow_dispatch:
+    inputs:
+      fast_cache:
+        description: Optional fast engineering build (not independent audit evidence)
+        type: boolean
+        default: false
+      benchmark_cache:
+        description: Compare PCH on/off with cold/warm strict local cache (requires fast_cache)
+        type: boolean
+        default: false
+      disable_pch:
+        description: Disable PCH only in non-audit fast engineering mode
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - 'native/**'
+      - 'ports/classes/EffectIndexFence.h'
+      - '.github/workflows/demoncore-native.yml'
+      - '.github/workflows/linux.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demoncore-native-build${{ inputs.fast_cache == true && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.native_agent != true && '-fast' || '' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      CACHE_BENCHMARK: ${{ inputs.benchmark_cache }}
+      FAST_REQUEST: ${{ inputs.fast_cache }}
+      AGENT_REQUEST: ${{ inputs.native_agent }}
+      DISABLE_PCH_REQUEST: ${{ inputs.disable_pch }}
+      CORE_SHA: 4cf91b4806e285ab14d3053de13282783addf01f
+      BOTS_SHA: ab4f4b182a27a2720d23e7ae89fae5ede53a9296
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify exact candidate before build
+        if: inputs.native_agent == true
+        run: python3 dispatcher/native_agent_lane.py verify_build
+      - name: Install dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/logs"
+          exec > >(tee "$GITHUB_WORKSPACE/logs/dependencies.log") 2>&1
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build git ca-certificates pkg-config \
+            libboost-all-dev libssl-dev libmysqlclient-dev mysql-client curl perl \
+            zlib1g-dev libbz2-dev libreadline-dev libncurses-dev libicu-dev
+          gcc --version
+          cmake --version
+          mysql_config --version
+          openssl version
+          dpkg-query -W 'libboost*' 'libssl-dev' 'libmysqlclient-dev'
+          df -h "$GITHUB_WORKSPACE"
+          free -h
+      - name: Validate engineering mode admission
+        if: inputs.fast_cache == true || inputs.benchmark_cache == true || inputs.disable_pch == true
+        run: python3 dispatcher/cache_profiles.py admit
+      - name: Prepare isolated local caches and bounded parallelism
+        if: inputs.fast_cache == true
+        id: cache_setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends ccache
+          python3 dispatcher/cache_profiles.py prepare
+      - name: Start PCH comparison
+        if: inputs.benchmark_cache == true
+        run: python3 dispatcher/cache_profiles.py start
+      - name: Build isolated OpenSSL 3.5 LTS
+        shell: bash
+        run: |
+          set -euo pipefail
+          if test "${DEMONCORE_FAST_CACHE:-0}" = 1; then
+            export CCACHE_DIR="$DEMONCORE_SSL_CACHE" CCACHE_CONFIGPATH="$DEMONCORE_SSL_CONFIG"
+            python3 "$GITHUB_WORKSPACE/dispatcher/cache_profiles.py" check
+          fi
+          if test "$CACHE_BENCHMARK" = true; then python3 "$GITHUB_WORKSPACE/dispatcher/cache_profiles.py" tick 0 start; fi
+          exec > >(tee "$GITHUB_WORKSPACE/logs/openssl.log") 2>&1
+          version=3.5.10
+          prefix="$RUNNER_TEMP/demoncore-openssl"
+          archive="$RUNNER_TEMP/openssl-$version.tar.gz"
+          if test "${DEMONCORE_FAST_CACHE:-0}" = 1; then
+            archive="$RUNNER_TEMP/demoncore-local-profiles/downloads/openssl-$version.tar.gz"
+          fi
+          if ! test -f "$archive" || ! printf '%s  %s\n' 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03 "$archive" | sha256sum --check; then
+            rm -f -- "$archive"
+            curl --fail --location --retry 3 --output "$archive" "https://github.com/openssl/openssl/releases/download/openssl-$version/openssl-$version.tar.gz"
+          fi
+          printf '%s  %s\n' 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03 "$archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/openssl-$version"
+          if test "${DEMONCORE_FAST_CACHE:-0}" = 1; then export CC="/usr/bin/ccache gcc"; fi
+          ./Configure linux-x86_64 shared --prefix="$prefix" --openssldir="$prefix/ssl" --libdir=lib
+          make -j"${DEMONCORE_JOBS:-3}"
+          make install_sw
+          export LD_LIBRARY_PATH="$prefix/lib"
+          "$prefix/bin/openssl" version -a
+          "$prefix/bin/openssl" list -kdf-algorithms | grep -i ARGON2ID
+          "$prefix/bin/openssl" kdf -keylen 32 -kdfopt pass:ci-test -kdfopt salt:ci-test-salt -kdfopt iter:3 -kdfopt lanes:1 -kdfopt threads:1 -kdfopt memcost:65536 ARGON2ID
+          printf 'DEMONCORE_OPENSSL=%s\nLD_LIBRARY_PATH=%s/lib\n' "$prefix" "$prefix" >> "$GITHUB_ENV"
+          if test "$CACHE_BENCHMARK" = true; then python3 "$GITHUB_WORKSPACE/dispatcher/cache_profiles.py" tick 0 end; fi
+      - name: Fetch exact public revisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          exec > >(tee "$GITHUB_WORKSPACE/logs/source.log") 2>&1
+          fetch_revision() {
+            local url="$1" sha="$2" dir="$3"
+            test ! -e "$dir"
+            mkdir -p "$dir"
+            git -C "$dir" init -q
+            git -C "$dir" remote add origin "$url"
+            git -C "$dir" fetch --depth=1 origin "$sha"
+            git -C "$dir" checkout --detach FETCH_HEAD
+            test "$(git -C "$dir" rev-parse HEAD)" = "$sha"
+            git -C "$dir" submodule update --init --recursive --depth=1
+          }
+          fetch_revision https://github.com/DemonCore-Legion/DemonCore.git "$CORE_SHA" core
+          fetch_revision https://github.com/DemonCore-Legion/DemonCore-Playerbots.git "$BOTS_SHA" core/modules/mod-playerbots
+          test -f core/modules/mod-playerbots/src/mod_playerbots_loader.cpp
+          printf 'DemonCore=%s\nPlayerbots=%s\n' "$CORE_SHA" "$BOTS_SHA" > logs/revisions.txt
+          git -C core status --short
+      - name: Apply pinned Linux compatibility fix
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C core rev-parse HEAD)" = "$CORE_SHA"
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("core/src/server/scripts/Draenor/zone_spires_of_arak.cpp")
+          old = b"pkt.SourceRotation = { 0.0f, 0.0f, 0.0f };"
+          new = b"pkt.SourceRotation = Position(0.0f, 0.0f, 0.0f);"
+          data = p.read_bytes()
+          assert data.count(old) == 1, "Unexpected upstream source"
+          p.write_bytes(data.replace(old, new))
+          PY
+          git -C core diff --check
+          git -C core diff -- src/server/scripts/Draenor/zone_spires_of_arak.cpp | tee logs/linux-compat.patch
+      - name: Apply exact native fixes and run native regression tests
+        env:
+          NATIVE_AGENT: ${{ inputs.native_agent }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 native/apply_native.py core
+          python3 -m py_compile native/test_native.py
+          python3 native/test_native.py core 2>&1 | tee logs/native-fixture.log
+          if test "$NATIVE_AGENT" = true; then python3 dispatcher/native_agent_tests.py core; fi
+          python3 native/verify_native_build.py sources core
+          python3 native/source_identity.py core logs/source-identity.json
+          git -C core diff --check
+          git -C core/modules/mod-playerbots diff --check
+          git -C core diff -- src/server > logs/native-core.patch
+          git -C core hash-object src/server/game/Spells/DemonCoreEffectIndexFence.h > logs/a201-installed-blob.txt
+          cp core/LICENSE logs/core-LICENSE.txt
+          git -C core/modules/mod-playerbots diff > logs/native-playerbots.patch
+      - name: Configure Linux Release with Playerbots
+        shell: bash
+        run: |
+          set -euo pipefail
+          if test "$CACHE_BENCHMARK" = true; then python3 "$GITHUB_WORKSPACE/dispatcher/cache_profiles.py" tick 1 start; fi
+          launcher=()
+          if test "${DEMONCORE_FAST_CACHE:-0}" = 1; then
+            python3 dispatcher/cache_profiles.py check
+            launcher+=(-DCMAKE_C_COMPILER_LAUNCHER=/usr/bin/ccache -DCMAKE_CXX_COMPILER_LAUNCHER=/usr/bin/ccache)
+            launcher+=(-DUSE_COREPCH="$DEMONCORE_PCH" -DUSE_SCRIPTPCH="$DEMONCORE_PCH")
+          fi
+          cmake -S core -B build -G Ninja "${launcher[@]}" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DSERVERS=ON -DTOOLS=OFF -DMODULES=ON \
+            -DSCRIPTS=static -DSCRIPTS_MOD_PLAYERBOTS=static \
+            -DOPENSSL_ROOT_DIR="$DEMONCORE_OPENSSL" \
+            -DOPENSSL_INCLUDE_DIR="$DEMONCORE_OPENSSL/include" \
+            -DOPENSSL_SSL_LIBRARY="$DEMONCORE_OPENSSL/lib/libssl.so" \
+            -DOPENSSL_CRYPTO_LIBRARY="$DEMONCORE_OPENSSL/lib/libcrypto.so" \
+            -DCMAKE_INSTALL_RPATH="$DEMONCORE_OPENSSL/lib" \
+            -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/install" \
+            2>&1 | tee logs/configure.log
+          grep -E 'SCRIPTS_MOD_PLAYERBOTS|MYSQL_|Boost_DIR|OPENSSL_' build/CMakeCache.txt > logs/cmake-selected.txt
+          grep -Fx 'SCRIPTS_MOD_PLAYERBOTS:STRING=static' build/CMakeCache.txt
+          grep -F 'mod_playerbots_loader.cpp' build/build.ninja > /dev/null
+          grep -Fx "OPENSSL_INCLUDE_DIR:PATH=$DEMONCORE_OPENSSL/include" build/CMakeCache.txt
+          grep -E "^OPENSSL_(SSL|CRYPTO)_LIBRARY:[^=]+=$DEMONCORE_OPENSSL/lib/lib(ssl|crypto)\\.so$" build/CMakeCache.txt
+          if test "$CACHE_BENCHMARK" = true; then python3 "$GITHUB_WORKSPACE/dispatcher/cache_profiles.py" tick 1 end; fi
+      - name: Compile both servers
+        shell: bash
+        run: |
+          set -euo pipefail
+          if test "$CACHE_BENCHMARK" = true; then python3 "$GITHUB_WORKSPACE/dispatcher/cache_profiles.py" tick 2 start; fi
+          if test "${DEMONCORE_FAST_CACHE:-0}" = 1; then
+            python3 dispatcher/cache_profiles.py check
+            /usr/bin/time -v -o logs/compile-resource.log cmake --build build --parallel "$DEMONCORE_JOBS" 2>&1 | tee logs/compile.log
+          else
+            cmake --build build --parallel 3 2>&1 | tee logs/compile.log
+          fi
+          python3 native/verify_native_build.py build build logs
+          if test "$CACHE_BENCHMARK" = true; then python3 "$GITHUB_WORKSPACE/dispatcher/cache_profiles.py" tick 2 end; fi
+      - name: Install and verify binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          if test "$CACHE_BENCHMARK" = true; then python3 "$GITHUB_WORKSPACE/dispatcher/cache_profiles.py" tick 3 start; fi
+          cmake --install build 2>&1 | tee logs/install.log
+          for binary in worldserver bnetserver; do
+            path=$(find install -type f -name "$binary" -print -quit)
+            test -n "$path" && test -x "$path"
+            file "$path" | tee -a logs/binaries.log
+            sha256sum "$path" | tee -a logs/binaries.log
+            timeout 30 "$path" --version | tee -a logs/binary-smoke.log
+            timeout 30 "$path" --help >> logs/binary-smoke.log
+            ldd "$path" | tee -a logs/binaries.log
+          done
+          if grep -q 'not found' logs/binaries.log; then exit 1; fi
+          find install -name 'playerbots.conf.dist' -print | tee logs/module-config.log
+          test -s logs/module-config.log
+          if test "$CACHE_BENCHMARK" = true; then python3 "$GITHUB_WORKSPACE/dispatcher/cache_profiles.py" tick 3 end; fi
+      - name: Compare PCH on and off with clean cold and warm builds
+        if: inputs.benchmark_cache == true
+        shell: bash
+        run: python3 dispatcher/cache_profiles.py compare
+      - name: Record local cache statistics without uploading objects
+        if: steps.cache_setup.outcome == 'success'
+        run: python3 dispatcher/cache_profiles.py summary
+      - name: Retain diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: demoncore-native-diagnostics
+          path: |
+            logs/
+            build/CMakeCache.txt
+            build/CMakeFiles/CMakeConfigureLog.yaml
+          if-no-files-found: warn
+          retention-days: 3
+          compression-level: 6

@@ -114,15 +114,9 @@ def tree_size(root):
     return total
 
 def remote_gate(saving=False):
-    allowed=False
-    try:
-        if trusted_fast(os.environ):
-            root,_=cache_paths(pathlib.Path(os.environ["RUNNER_TEMP"]))
-            size=tree_size(root) if saving else 0
-            allowed=admitted(gh(""),gh("/actions/cache/storage-limit"),gh("/actions/cache/usage"),size)
-    except (OSError,ValueError,TypeError,KeyError,subprocess.SubprocessError):
-        print("Remote cache unavailable; local-only fallback",flush=True)
-    output("allowed","true" if allowed else "false")
+    # Playerbots redistribution clearance remains unresolved. Never send
+    # source-derived objects to public GitHub cache, regardless of quota.
+    output("allowed","false")
 
 def validate_restore():
     root,conf=cache_paths(pathlib.Path(os.environ["RUNNER_TEMP"]))
