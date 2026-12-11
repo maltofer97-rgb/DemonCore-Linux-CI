@@ -145,16 +145,30 @@ def get_target():
     n=os.environ["NATIVE_PR"]
     if not re.fullmatch(r"[1-9][0-9]*",n):raise ValueError("Invalid PR")
     return next(t for t in targets() if str(t["pr"])==n)
+def proof_required(t):
+    return bool(t.get("canonical_scope") or t.get("combined_build"))
+
+def proof_digest(proof):
+    raw=json.dumps(proof,sort_keys=True,separators=(",",":"),ensure_ascii=True).encode()
+    if not isinstance(proof,dict) or not 0<len(raw)<=24000:
+        raise ValueError("Invalid bounded native evidence")
+    return hashlib.sha256(raw).hexdigest()
+
 def reserve(state,t):
     values=budget.from_env()
     if not budget.permits(budget.allocation(state,values,{}),"triage"):return denied(t,"shared Go pacing capacity unavailable")
     ctx=exact_context(t)
     if not ctx:return
     main,diff=ctx
+    # Verify and retain canonical diagnostics before creating a non-retriable model reservation.
+    # A missing or malformed artifact is a preflight failure, not an attempted inference.
+    proof=canonical_evidence(t) if proof_required(t) else None
+    if proof_required(t):proof_sha=proof_digest(proof)
     p=reservation_path(state,t);p.parent.mkdir(parents=True,exist_ok=True)
     record={"agent":"Sentinel","kind":"native_review","pr":t["pr"],"head":t["head"],
             "base":main,"diff_sha256":hashlib.sha256(diff.encode()).hexdigest(),
             "run":os.environ["GITHUB_RUN_ID"],"state":"reserved",**budget.stamp(values)}
+    if proof_required(t):record.update(canonical_proof=proof,canonical_proof_sha256=proof_sha)
     with p.open("x") as f:json.dump(record,f,sort_keys=True)
     output("reserved","true")
 def load_record(state,t,ctx):
@@ -163,6 +177,8 @@ def load_record(state,t,ctx):
     if (a["run"]!=os.environ["GITHUB_RUN_ID"] or a["head"]!=t["head"] or a["base"]!=main
         or a["diff_sha256"]!=hashlib.sha256(diff.encode()).hexdigest() or a["state"]!="reserved"):
         raise ValueError("Reservation changed")
+    if proof_required(t) and proof_digest(a.get("canonical_proof"))!=a.get("canonical_proof_sha256"):
+        raise ValueError("Reserved build evidence changed")
     return a
 def canonical_evidence(t):
     # Read only bounded named diagnostics as data; never extract or run artifact content.
@@ -237,9 +253,8 @@ def review(state,t):
                  "full translation-unit compile/link with Ninja header-dependency verification, install/binary verification, diagnostics. "
                  "The prior rejection is recorded in the revised candidate; distinguish intentional invalid-input changes from valid-input parity. "
                  "No claim of live runtime validation; no binary redistribution authorized. Evaluate the revised exact head independently.")
-    if t.get("canonical_scope") or t.get("combined_build"):
-        proof=canonical_evidence(t)
-        prompt+="\nVerified canonical diagnostic artifact (data only; CLI smoke is not gameplay):\n"+json.dumps(proof,sort_keys=True)
+    if proof_required(t):
+        prompt+="\nVerified canonical diagnostic artifact retained by trusted reservation (data only; CLI smoke is not gameplay):\n"+json.dumps(a["canonical_proof"],sort_keys=True)
     raw=model("minimax-m3",prompt,structured=True)
     v=json.loads(raw)
     if set(v)!={"verdict","reason"} or v["verdict"] not in ("APPROVE","REJECT") or not isinstance(v["reason"],str) or not 1<=len(v["reason"])<=3000:raise ValueError("Invalid review")
