@@ -61,4 +61,5 @@ def main(source,logs):
     print("Combined blob:",blob(combined))
     print("Combined SHA256:",sha(combined))
     print("PASS six disjoint native edits, four exact parent fixtures, 24 permutations, byte-exact rollback")
+    return combined
 if __name__=="__main__":main(pathlib.Path(sys.argv[1]),pathlib.Path(sys.argv[2]))
