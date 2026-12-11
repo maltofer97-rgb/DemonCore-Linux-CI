@@ -11,10 +11,13 @@ namespace demoncore::living {
 class AsyncEventStore {
 public:
     void start(bool enabled,bool recover=false) { stop(); enabled_=enabled; recoveryPending_=enabled&&recover; }
-    void stop() { enabled_=false; query_.reset(); elapsed_=0; recoveryPending_=false; snapshot_.clear(); }
+    void stop() { enabled_=false; query_.reset(); elapsed_=0; recoveryPending_=false; readBudget_.reset(); snapshot_.clear(); }
     void update(std::uint32_t diff,std::uint64_t /*now*/) {
         if (!enabled_) return;
         if (query_) {
+            // A stuck recovery read must not leave the owner waiting forever.
+            // Do not invoke a late callback or retry after uncertainty.
+            if (readBudget_.expired(diff)) { fail(); return; }
             if (query_->InvokeIfReady()) query_.reset();
             return;
         }
@@ -23,28 +26,16 @@ public:
         elapsed_=0;
         if (recoveryPending_) {
             recoveryPending_=false;
+            readBudget_.reset();
             query_.emplace(CharacterDatabase.AsyncQuery(RecoverySelect).WithCallback([this](QueryResult result) {
                 std::vector<RecoveryRow> rows;
-                if (!result || result->GetRowCount()>RecoveryLimit || result->GetFieldCount()!=13) { enabled_=false;return; }
+                if (!result || !result->GetRowCount() || result->GetRowCount()>RecoveryLimit || result->GetFieldCount()!=13) { fail();return; }
                 do {
-                    auto f=result->Fetch();
                     RecoveryRow r{};
-                    if (!f[0].IsNull()) {
-                        if (f[1].IsNull() || f[2].IsNull() || f[3].IsNull() || f[4].IsNull() || f[5].IsNull()) { enabled_=false;return; }
-                        r.invasion={f[0].GetUInt32(),f[1].GetUInt64(),f[2].GetUInt32(),f[3].GetUInt64()};
-                        r.stageCount=f[4].GetUInt32();r.markerRevision=f[5].GetUInt64();
-                        if (!f[6].IsNull()) {
-                            for (unsigned i=7;i<12;++i) if(f[i].IsNull()){enabled_=false;return;}
-                            r.npcId=f[6].GetUInt64();r.slot=f[7].GetUInt32();r.entry=f[8].GetUInt32();r.map=f[9].GetUInt32();
-                            const auto desired=f[10].GetString();
-                            if(desired!="present"&&desired!="retired"){enabled_=false;return;}
-                            r.retired=desired=="retired";r.npcRevision=f[11].GetUInt64();
-                            if(!f[12].IsNull())r.attemptId=f[12].GetUInt64();
-                        }
-                    }
+                    if (!decodeRecoveryRow(result->Fetch(),r)) { fail();return; }
                     rows.push_back(r);
                 } while(result->NextRow());
-                if (!snapshot_.load(rows)) enabled_=false;
+                if (rows.size()!=result->GetRowCount() || !snapshot_.load(rows)) fail();
             }));
         } else {
             return; // native content remains authoritative; fixture state is preseeded
@@ -53,6 +44,8 @@ public:
     bool healthy() const { return enabled_; }
     const RecoverySnapshot& recovery() const { return snapshot_; }
 private:
+    void fail(){enabled_=false;recoveryPending_=false;snapshot_.clear();}
+    RecoveryReadBudget readBudget_;
     bool enabled_=false,recoveryPending_=false;
     RecoverySnapshot snapshot_;
     std::uint64_t elapsed_=0;

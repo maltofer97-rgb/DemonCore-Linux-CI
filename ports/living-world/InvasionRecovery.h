@@ -7,6 +7,7 @@
 #include <vector>
 #include <utility>
 #include <cstddef>
+#include <string>
 namespace demoncore::living {
 constexpr std::size_t RecoveryLimit=1024;
 struct InvasionKey {
@@ -22,6 +23,49 @@ struct RecoveryRow {
     std::uint64_t markerRevision=0,npcId=0,npcRevision=0,attemptId=0;
     std::uint32_t slot=0,entry=0,map=0;
     bool retired=false;
+};
+// Decode the exact LEFT JOIN shape; a partially populated NULL sentinel
+// must never authorize recovery. Use the native Field API (portable fake in tests).
+template<class Field>
+bool decodeRecoveryRow(Field* f, RecoveryRow& out) {
+    RecoveryRow r{};
+    if (f[0].IsNull()) {
+        for (unsigned i=1;i<13;++i) if (!f[i].IsNull()) return false;
+        out=r; return true;
+    }
+    for (unsigned i=1;i<6;++i) if (f[i].IsNull()) return false;
+    r.invasion={f[0].GetUInt32(),f[1].GetUInt64(),f[2].GetUInt32(),f[3].GetUInt64()};
+    if (!r.invasion.event) return false;
+    r.stageCount=f[4].GetUInt32(); r.markerRevision=f[5].GetUInt64();
+    if (f[6].IsNull()) {
+        for (unsigned i=7;i<13;++i) if (!f[i].IsNull()) return false;
+    } else {
+        for (unsigned i=7;i<12;++i) if (f[i].IsNull()) return false;
+        r.npcId=f[6].GetUInt64(); r.slot=f[7].GetUInt32();
+        r.entry=f[8].GetUInt32(); r.map=f[9].GetUInt32();
+        if (!r.npcId) return false;
+        const auto desired=f[10].GetString();
+        if (desired!="present" && desired!="retired") return false;
+        r.retired=desired=="retired"; r.npcRevision=f[11].GetUInt64();
+        if (!f[12].IsNull()) {
+            r.attemptId=f[12].GetUInt64();
+            if (!r.attemptId) return false;
+        }
+    }
+    out=r; return true;
+}
+// World-update elapsed time only; saturating arithmetic and no retry.
+class RecoveryReadBudget {
+public:
+    static constexpr std::uint32_t LimitMs=30000;
+    void reset(){elapsed_=0;}
+    bool expired(std::uint32_t diff){
+        if(diff>=LimitMs-elapsed_) elapsed_=LimitMs;
+        else elapsed_+=diff;
+        return elapsed_==LimitMs;
+    }
+private:
+    std::uint32_t elapsed_=0;
 };
 class RecoverySnapshot {
 public:
