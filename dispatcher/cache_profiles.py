@@ -188,10 +188,13 @@ def low_memory_streak(streak,available):
 
 def terminate(process):
     if process.poll() is not None:return
-    os.killpg(process.pid,signal.SIGTERM)
+    try:os.killpg(process.pid,signal.SIGTERM)
+    except ProcessLookupError:return
     try:process.wait(timeout=15)
     except subprocess.TimeoutExpired:
-        os.killpg(process.pid,signal.SIGKILL);process.wait(timeout=10)
+        try:os.killpg(process.pid,signal.SIGKILL)
+        except ProcessLookupError:pass
+        process.wait(timeout=10)
 
 def guarded_build(kind):
     check()
