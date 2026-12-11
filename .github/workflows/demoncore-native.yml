@@ -2,6 +2,11 @@ name: DemonCore native source integration
 
 on:
   workflow_call:
+    inputs:
+      native_agent:
+        type: boolean
+        required: false
+        default: false
   workflow_dispatch:
   pull_request:
     paths:
@@ -28,6 +33,10 @@ jobs:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Verify exact candidate before build
+        if: inputs.native_agent == true
+        run: python3 dispatcher/native_agent_lane.py verify_build
       - name: Install dependencies
         shell: bash
         run: |
@@ -104,11 +113,14 @@ jobs:
           git -C core diff --check
           git -C core diff -- src/server/scripts/Draenor/zone_spires_of_arak.cpp | tee logs/linux-compat.patch
       - name: Apply exact native fixes and run native regression tests
+        env:
+          NATIVE_AGENT: ${{ inputs.native_agent }}
         shell: bash
         run: |
           set -euo pipefail
           python3 native/apply_native.py core
           python3 native/test_native.py core
+          if test "$NATIVE_AGENT" = true; then python3 dispatcher/native_agent_tests.py core; fi
           python3 native/verify_native_build.py sources core
           python3 native/source_identity.py core logs/source-identity.json
           git -C core diff --check

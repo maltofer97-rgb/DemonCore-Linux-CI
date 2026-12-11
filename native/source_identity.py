@@ -24,6 +24,14 @@ def main(core,out):
         if transform(old,row)!=new:raise ValueError("Applied source mismatch")
         rows.append({"id":row["id"],"repo":row["repo"],"path":row["path"],
                      "before":blob(old),"after":blob(new),"sha256":hashlib.sha256(new).hexdigest()})
+    # A previously rejected replacement may not silently enter the assembled tree.
+    deferred=json.loads((ROOT/"native/deferred-patches.json").read_text())
+    if deferred.get("not_applied") is not True:raise ValueError("Invalid deferred catalog")
+    for row in deferred["patches"]:
+        raw=(roots[row["repo"]]/row["path"]).read_bytes()
+        for edit in row["edits"]:
+            if raw.count(edit["old"].encode())!=1 or edit["new"].encode() in raw:
+                raise ValueError("Deferred candidate changed: "+row["id"])
     result={"controller_sha":git(ROOT,"rev-parse","HEAD"),"core":manifest["core"],"bots":manifest["bots"],
             "manifest_sha256":hashlib.sha256(manifest_path.read_bytes()).hexdigest(),"source_files":rows,
             "a201":blob((core/"src/server/game/Spells/DemonCoreEffectIndexFence.h").read_bytes()),
