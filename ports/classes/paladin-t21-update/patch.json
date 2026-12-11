@@ -1,0 +1,8 @@
+{
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "client_build": 26972,
+  "path": "src/server/scripts/Spells/spell_paladin.cpp",
+  "blob": "e203708a756984d8ebb4e2942bf8bb2279e32e13",
+  "old": "    int32 update = 1000;\n\n    void OnUpdate(uint32 diff)\n    {\n        if (!update)\n            return;\n\n        update -= diff;\n\n        if (update <= 0)\n        {",
+  "new": "    uint32 update = 1000;\n\n    void OnUpdate(uint32 diff)\n    {\n        if (diff < update)\n        {\n            update -= diff;\n            return;\n        }\n\n        // Re-evaluate the set bonus every second, without a catch-up cast burst.\n        update = 1000;\n        {"
+}
