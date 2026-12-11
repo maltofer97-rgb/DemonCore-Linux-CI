@@ -1,0 +1,24 @@
+name: Native DB2 PvP unlock bounds
+on:
+  pull_request:
+    paths:
+      - 'ports/classes/pvp-unlock-db2-bounds/**'
+      - '.github/workflows/class-pvp-unlock-db2-bounds.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Fetch pinned DB2 source and run exact init fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --max-time 60 --output "$RUNNER_TEMP/DB2Stores.cpp" 'https://raw.githubusercontent.com/DemonCore-Legion/DemonCore/4cf91b4806e285ab14d3053de13282783addf01f/src/server/game/DataStores/DB2Stores.cpp'
+          curl --fail --location --max-time 60 --output "$RUNNER_TEMP/DBCEnums.h" 'https://raw.githubusercontent.com/DemonCore-Legion/DemonCore/4cf91b4806e285ab14d3053de13282783addf01f/src/server/game/DataStores/DBCEnums.h'
+          python3 ports/classes/pvp-unlock-db2-bounds/test_unlock.py "$RUNNER_TEMP/DB2Stores.cpp" "$RUNNER_TEMP/DBCEnums.h"

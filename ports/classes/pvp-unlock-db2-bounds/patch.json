@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "client_build": 26972,
+  "path": "src/server/game/DataStores/DB2Stores.cpp",
+  "blob": "2d576a8c5e96733566ab9889cc7031baeb906215",
+  "dbc_enums_blob": "2af71559ba37eb1b3f4dda90c77ec15eaa06bf8c",
+  "edits": [
+    {
+      "old": "    for (PvpTalentUnlockEntry const* talentUnlock : sPvpTalentUnlockStore)\n        _pvpTalentUnlock[talentUnlock->TierID][talentUnlock->ColumnIndex] = talentUnlock->HonorLevel;",
+      "new": "    // Validate the entire unlock table before populating it. A malformed\n    // coordinate must not corrupt adjacent DB2 stores or publish a partial table.\n    for (PvpTalentUnlockEntry const* talentUnlock : sPvpTalentUnlockStore)\n        ASSERT(talentUnlock->TierID < MAX_PVP_TALENT_TIERS && talentUnlock->ColumnIndex < MAX_TALENT_COLUMNS,\n            \"Invalid PvpTalentUnlock record %u: tier %u, column %u\", talentUnlock->ID, talentUnlock->TierID, talentUnlock->ColumnIndex);\n\n    for (PvpTalentUnlockEntry const* talentUnlock : sPvpTalentUnlockStore)\n        _pvpTalentUnlock[talentUnlock->TierID][talentUnlock->ColumnIndex] = talentUnlock->HonorLevel;"
+    }
+  ]
+}
