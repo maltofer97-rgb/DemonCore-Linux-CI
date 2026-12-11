@@ -93,6 +93,11 @@ class NativeGateTests(unittest.TestCase):
         self.assertEqual(self.t["head"],gate.targets()[1]["origin"])
         self.assertEqual(self.t["canonical_scope"],"N002_only")
         self.assertEqual(len([x for x in cfg["superseded"] if x.get("pr")==25 and x.get("verdict")=="REJECT"]),2)
+    def test_review_scope_is_callable_and_explicit(self):
+        self.assertIn("Only N002",gate.review_scope(self.t))
+        self.assertIn("inactive",gate.review_scope(self.t))
+        self.assertIn("Combined exact-head",gate.review_scope(gate.targets()[1]))
+        self.assertIn("No candidate full build yet",gate.review_scope({"kind":"infrastructure"}))
     def test_exact_success(self):
         t=self.t;k="build"
         r={"id":t[k+"_run"],"workflow_id":t[k+"_workflow"],"head_sha":t["head"],"head_branch":t["branch"],
