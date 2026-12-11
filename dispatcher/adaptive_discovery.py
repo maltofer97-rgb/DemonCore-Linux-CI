@@ -148,7 +148,7 @@ def replenish(state,excluded,allocation,static_pending,run,now=None,session=None
     rows=d.load(state)
     successes,pending,_=metrics(state,rows,now)
     target,allowance=admission(successes,len(pending),static_pending,allocation)
-    slots=[f"DC-D{i:02d}" for i in range(20,100) if d.ID.fullmatch(f"DC-D{i:02d}") and f"DC-D{i:02d}" not in rows]
+    slots=d.available_slots(rows)
     if not allowance or not slots:
         print("Discovery paused: queue/Go capacity",len(pending),target,flush=True)
         return []

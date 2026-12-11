@@ -268,5 +268,101 @@
     "path": "src/server/game/Spells/SpellInfo.cpp",
     "sha": "5946a2b483712aa224671bb73cf576e26bd08a05",
     "ref": "fab338ee9bb5327be58dc80980c6a1b5793a4575"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/game/Entities/Player/Player.cpp",
+    "sha": "3d9256ab9d44b58502ca1881fe91f729aa93a311",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "Chronoicle/Chronicles",
+    "path": "src/server/game/Entities/Player/Player.cpp",
+    "sha": "698ca6978a1b468e9cc4c8ea351ba3e2c034f1b4",
+    "ref": "8c4cf6f8573acd3c5da98c225827001d04d079c2"
+  },
+  {
+    "repo": "Chronoicle/Chronicles",
+    "path": "src/server/game/Globals/ObjectAccessor.cpp",
+    "sha": "7e0de5f608c3ea9b328c5c1eacf806a7666864c0",
+    "ref": "8c4cf6f8573acd3c5da98c225827001d04d079c2"
+  },
+  {
+    "repo": "Chronoicle/Chronicles",
+    "path": "src/server/game/PartyBot/QuestBot.cpp",
+    "sha": "6891e28d2db883f9758d776d90e8ff2278e14d09",
+    "ref": "8c4cf6f8573acd3c5da98c225827001d04d079c2"
+  },
+  {
+    "repo": "Chronoicle/Chronicles",
+    "path": "src/server/game/PartyBot/DungeonBotAI.cpp",
+    "sha": "dd2a338b562a8d1a1fc519103b9d4dd4a0a5000b",
+    "ref": "8c4cf6f8573acd3c5da98c225827001d04d079c2"
+  },
+  {
+    "repo": "Chronoicle/Chronicles",
+    "path": "src/server/game/PartyBot/DungeonRun.cpp",
+    "sha": "ae6b7e7f17d6bb7b6d9be3eb7bab2d65b2cfcd0a",
+    "ref": "8c4cf6f8573acd3c5da98c225827001d04d079c2"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore-Playerbots",
+    "path": "src/PlayerbotAI.cpp",
+    "sha": "6441b4338e7d247ca2b9d03aaf95318c0862715c",
+    "ref": "ab4f4b182a27a2720d23e7ae89fae5ede53a9296"
+  },
+  {
+    "repo": "Chronoicle/Chronicles",
+    "path": "sql/custom/fix_smartai_on_batch2.sql",
+    "sha": "c2a97de2dfa6030840e4a85d227374d1cd1a057b",
+    "ref": "8c4cf6f8573acd3c5da98c225827001d04d079c2"
+  },
+  {
+    "repo": "Chronoicle/Chronicles",
+    "path": "sql/custom/fix_spell_area_quest_end_status.sql",
+    "sha": "4457623463dedf75c494bcd9b9a8ee31dd54d21f",
+    "ref": "8c4cf6f8573acd3c5da98c225827001d04d079c2"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/game/AI/SmartScripts/SmartScriptMgr.h",
+    "sha": "44f00d2524224a206f6661ad1f1da19d5308516f",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "src/server/game/Spells/SpellMgr.cpp",
+    "sha": "c7cef13f3e0af8443a1742faa071220baa1c81fe",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "Chronoicle/Chronicles",
+    "path": "tools/quest_audit.py",
+    "sha": "711687c003286c5ae729ca04fc86ff4e0b313801",
+    "ref": "8c4cf6f8573acd3c5da98c225827001d04d079c2"
+  },
+  {
+    "repo": "Chronoicle/Chronicles",
+    "path": "LICENSE",
+    "sha": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
+    "ref": "8c4cf6f8573acd3c5da98c225827001d04d079c2"
+  },
+  {
+    "repo": "Chronoicle/Chronicles",
+    "path": "COPYING",
+    "sha": "d159169d1050894d3ea3b98e1c965c4058208fe1",
+    "ref": "8c4cf6f8573acd3c5da98c225827001d04d079c2"
+  },
+  {
+    "repo": "DemonCore-Legion/DemonCore",
+    "path": "LICENSE",
+    "sha": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
+    "ref": "4cf91b4806e285ab14d3053de13282783addf01f"
+  },
+  {
+    "repo": "Chronoicle/Chronicles",
+    "path": "tools/dungeonbot_report.py",
+    "sha": "537bb45520efc0bfbcd98a1cc724654ebde059d6",
+    "ref": "8c4cf6f8573acd3c5da98c225827001d04d079c2"
   }
 ]
