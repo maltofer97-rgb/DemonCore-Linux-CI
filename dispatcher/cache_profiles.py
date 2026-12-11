@@ -4,6 +4,7 @@ import os
 import pathlib
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -19,7 +20,7 @@ HEADROOM=2*GIB
 PER_JOB=3*GIB
 DISK_RESERVE=20*GIB
 NAMES=benchmark.NAMES
-LOGS=benchmark.LOGS+("compile-resource.log",)
+LOGS=benchmark.LOGS+("compile-resource.log","compile-memory.json","openssl-resource.log","openssl-memory.json")
 COUNTERS=("direct_cache_hit","preprocessed_cache_hit","cache_miss")
 CONFIG="""compiler_check = content
 direct_mode = false
@@ -48,13 +49,33 @@ def available_memory():
     if not m:raise ValueError("Cannot determine available memory")
     available=int(m[1])*1024
     # cgroup v2 may impose a tighter limit than the host.
-    cgroup=pathlib.Path("/sys/fs/cgroup")
-    maximum=cgroup/"memory.max";current=cgroup/"memory.current"
-    if maximum.exists() != current.exists():raise ValueError("Incomplete memory limit")
-    if maximum.exists():
-        limit=maximum.read_text().strip()
-        if limit!="max":available=min(available,max(0,int(limit)-int(current.read_text())))
+    for cgroup in cgroups():
+        maximum=cgroup/"memory.max";current=cgroup/"memory.current"
+        if maximum.exists() != current.exists():raise ValueError("Incomplete memory limit")
+        if maximum.exists():
+            limit=maximum.read_text().strip()
+            if limit!="max":available=min(available,max(0,int(limit)-int(current.read_text())))
     return available
+
+def cgroups():
+    # Include the process's actual cgroup v2 and visible ancestors.
+    base=pathlib.Path("/sys/fs/cgroup")
+    rows=[line[3:] for line in pathlib.Path("/proc/self/cgroup").read_text().splitlines() if line.startswith("0::")]
+    if len(rows)>1:raise ValueError("Ambiguous cgroup")
+    rel=pathlib.PurePosixPath(rows[0] if rows else "/")
+    if ".." in rel.parts:raise ValueError("Unexpected cgroup path")
+    path=base.joinpath(*rel.parts[1:])
+    if not path.is_dir():raise ValueError("Unavailable process cgroup")
+    return [path,*[parent for parent in path.parents if parent==base or base in parent.parents]]
+
+def available_cpu():
+    cpus=len(os.sched_getaffinity(0))
+    for group in cgroups():
+        limit=group/"cpu.max"
+        if limit.is_file():
+            quota,period=limit.read_text().split()
+            if quota!="max":cpus=min(cpus,max(1,int(quota)//int(period)))
+    return cpus
 
 def jobs_for(cpu,available):
     if type(cpu) is not int or cpu<1 or type(available) is not int or available<HEADROOM+PER_JOB:
@@ -129,7 +150,7 @@ def prepare():
     ssl,sc=create_cache(r/"openssl",SSL_LIMIT)
     mode="OFF" if os.environ.get("DISABLE_PCH_REQUEST")=="true" else "ON"
     srv,cc=create_cache(r/("server-"+mode.lower()),SERVER_LIMIT)
-    memory=available_memory();cpu=len(os.sched_getaffinity(0));jobs=jobs_for(cpu,memory)
+    memory=available_memory();cpu=available_cpu();jobs=jobs_for(cpu,memory)
     check_disk()
     with open(os.environ["GITHUB_ENV"],"a") as f:
         for k,v in {"DEMONCORE_FAST_CACHE":"1","DEMONCORE_JOBS":jobs,"DEMONCORE_PCH":mode,
@@ -144,7 +165,7 @@ def check():
     # Keep fixed concurrency for a fair comparison; stop if capacity falls,
     # never silently change jobs mid-benchmark or increase above four.
     jobs=int(os.environ["DEMONCORE_JOBS"])
-    if not 1<=jobs<=jobs_for(len(os.sched_getaffinity(0)),available_memory()):
+    if not 1<=jobs<=jobs_for(available_cpu(),available_memory()):
         raise ValueError("Memory headroom no longer sufficient for selected jobs")
     check_disk()
     for kind,limit in (("openssl",SSL_LIMIT),("server",SERVER_LIMIT)):
@@ -153,7 +174,59 @@ def check():
             raise ValueError("Local cache configuration changed")
         for key,expected in (("remote_storage",""),("remote_only","false"),("direct_mode","false"),("sloppiness",""),("compiler_check","content")):
             if run_cache(p,c,"--get-config",key).strip()!=expected:raise ValueError("Unexpected effective ccache setting "+key)
+    # Verify the actual compiler environment, not only the sanitized test subprocess.
+    allowed={"CCACHE_DIR","CCACHE_CONFIGPATH"}
+    if any(k.startswith("CCACHE_") and k not in allowed for k in os.environ):
+        raise ValueError("Unexpected compiler-cache environment override")
+    actual=(os.environ.get("CCACHE_DIR"),os.environ.get("CCACHE_CONFIGPATH"))
+    if actual not in [tuple(str(x) for x in pair(k)) for k in ("openssl","server")]:
+        raise ValueError("Unexpected compiler-cache path")
     # This is admission headroom, not a hard per-process memory cap.
+
+def low_memory_streak(streak,available):
+    return streak+1 if available<GIB else 0
+
+def terminate(process):
+    if process.poll() is not None:return
+    os.killpg(process.pid,signal.SIGTERM)
+    try:process.wait(timeout=15)
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid,signal.SIGKILL);process.wait(timeout=10)
+
+def guarded_build(kind):
+    check()
+    jobs=int(os.environ["DEMONCORE_JOBS"])
+    if kind=="server":
+        args=["cmake","--build","build","--parallel",str(jobs)];prefix="compile"
+    elif kind=="openssl":
+        args=["make","-j"+str(jobs)];prefix="openssl"
+    else:raise ValueError("Unexpected guarded build kind")
+    # Only the engineering compiler process group is affected. No CI cancellation,
+    # no unrelated processes and no automatic retry.
+    logs=ROOT/"logs"
+    process=subprocess.Popen(["/usr/bin/time","-v","-o",str(logs/(prefix+"-resource.log")),*args],
+                             start_new_session=True)
+    samples=0;minimum=None;streak=0;reason="completed"
+    try:
+        while process.poll() is None:
+            available=available_memory();samples+=1
+            minimum=available if minimum is None else min(minimum,available)
+            streak=low_memory_streak(streak,available)
+            if streak>=3:
+                reason="memory_floor";terminate(process)
+                raise RuntimeError("Engineering compiler stopped after sustained low memory")
+            time.sleep(2)
+        if process.returncode:
+            reason="compiler_failure"
+            raise subprocess.CalledProcessError(process.returncode,args)
+    except BaseException:
+        if reason=="completed":reason="monitor_failure"
+        terminate(process)
+        raise
+    finally:
+        (logs/(prefix+"-memory.json")).write_text(json.dumps({"samples":samples,
+            "min_available_bytes":minimum,"jobs":jobs,"stop_reason":reason,
+            "floor_bytes":GIB,"sample_interval_seconds":2,"consecutive_low_samples":3},indent=2))
 
 def stamp():
     return root()/"benchmark-state.json"
@@ -197,7 +270,9 @@ def record(stages,identity):
     logs=ROOT/"logs"
     return {"seconds":round(sum(v["seconds"] for v in stages.values()),3),"stages":stages,
             "source_identity":benchmark.verify_identity(identity),"binaries":benchmark.binary_hashes((logs/"binaries.log").read_text()),
-            "compiler_resources":(logs/"compile-resource.log").read_text()}
+            "compiler_resources":(logs/"compile-resource.log").read_text(),
+            "openssl_resources":(logs/"openssl-resource.log").read_text(),
+            "memory_samples":{k:json.loads((logs/(k+"-memory.json")).read_text()) for k in ("compile","openssl")}}
 
 def save_logs(label):
     logs=ROOT/"logs";dest=logs/("profile-"+label);dest.mkdir(exist_ok=False)
@@ -252,18 +327,22 @@ def compare():
     if set(data["counters"])!=set(NAMES):raise ValueError("Incomplete first-pass counters")
     stages={n:{"seconds":times[n],**delta(data["counters"][n]["start"],data["counters"][n]["end"])} for n in NAMES}
     results={"pch_on_cold":record(stages,identity)}
-    save_logs("pch-on-cold")
+    def progress():
+        (ROOT/"logs/cache-profile-partial.json").write_text(json.dumps({"complete":False,"jobs":data["jobs"],"profiles":results},indent=2))
+    save_logs("pch-on-cold");progress()
     commands=benchmark.extract_steps((ROOT/".github/workflows/demoncore-native.yml").read_text())
-    results["pch_on_warm"]=repeat("pch-on-warm",commands,identity)
+    results["pch_on_warm"]=repeat("pch-on-warm",commands,identity);progress()
     switch_off()
-    results["pch_off_cold"]=repeat("pch-off-cold",commands,identity)
-    results["pch_off_warm"]=repeat("pch-off-warm",commands,identity)
-    report={"scope":"engineering only; no independent approval","jobs":data["jobs"],"profiles":results,
+    results["pch_off_cold"]=repeat("pch-off-cold",commands,identity);progress()
+    results["pch_off_warm"]=repeat("pch-off-warm",commands,identity);progress()
+    report={"complete":True,"scope":"engineering only; no independent approval","jobs":data["jobs"],"profiles":results,
             "pch_on_speedup":round(results["pch_on_cold"]["seconds"]/results["pch_on_warm"]["seconds"],3),
             "pch_off_speedup":round(results["pch_off_cold"]["seconds"]/results["pch_off_warm"]["seconds"],3),
             "warm_binary_hashes_equal":{m:results[m+"_cold"]["binaries"]==results[m+"_warm"]["binaries"] for m in ("pch_on","pch_off")},
             "note":"Matched stages only; no live realm, no redistribution; RSS is process-family maximum, not aggregate hard cap."}
-    (ROOT/"logs/cache-profile-report.json").write_text(json.dumps(report,indent=2));print(json.dumps(report,indent=2))
+    (ROOT/"logs/cache-profile-report.json").write_text(json.dumps(report,indent=2))
+    (ROOT/"logs/cache-profile-partial.json").unlink()
+    print(json.dumps(report,indent=2))
 
 def summary():
     # A comparison switches its subprocess to OFF; the next workflow step
@@ -274,4 +353,4 @@ def summary():
     (ROOT/"logs/cache-local-summary.json").write_text(json.dumps(report,indent=2));print(json.dumps(report,indent=2))
 
 if __name__=="__main__":
-    {"admit":admit,"prepare":prepare,"check":check,"start":start,"tick":lambda:tick(*sys.argv[2:]),"compare":compare,"summary":summary}[sys.argv[1]]()
+    {"admit":admit,"prepare":prepare,"check":check,"start":start,"tick":lambda:tick(*sys.argv[2:]),"compare":compare,"summary":summary,"guarded":lambda:guarded_build(sys.argv[2])}[sys.argv[1]]()

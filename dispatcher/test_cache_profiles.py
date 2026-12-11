@@ -1,5 +1,7 @@
 import os
 import pathlib
+import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -49,3 +51,45 @@ class CacheProfilesTests(unittest.TestCase):
         self.assertIn('uses: ./.github/workflows/demoncore-native.yml',wrapper)
         self.assertNotIn("demoncore-local-profiles\n",text)
         self.assertEqual(set(p.benchmark.extract_steps(text)),set(p.NAMES))
+
+    def test_sustained_low_memory_not_one_spike(self):
+        self.assertEqual(p.low_memory_streak(0,p.GIB-1),1)
+        self.assertEqual(p.low_memory_streak(2,p.GIB),0)
+        self.assertEqual(p.low_memory_streak(2,p.GIB-1),3)
+    @unittest.skipUnless(shutil.which("ccache") and shutil.which("gcc") and shutil.which("g++"),"real compiler tools unavailable")
+    def test_real_split_cache_config_and_pch_probe(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d)
+            ssl,sc=p.create_cache(root/"ssl",p.SSL_LIMIT)
+            srv,cc=p.create_cache(root/"server",p.SERVER_LIMIT)
+            for path,conf in ((ssl,sc),(srv,cc)):
+                for key,value in (("remote_storage",""),("remote_only","false"),("direct_mode","false"),("sloppiness",""),("compiler_check","content")):
+                    self.assertEqual(p.run_cache(path,conf,"--get-config",key).strip(),value)
+            def run(path,conf,*cmd):
+                return subprocess.check_output(cmd,cwd=root,env=p.env_for(path,conf),text=True)
+            def hits(path,conf):
+                raw=p.run_cache(path,conf,"--print-stats")
+                stats={k:int(v) for k,v in (line.split() for line in raw.splitlines() if len(line.split())==2 and line.split()[1].isdigit())}
+                return stats.get("preprocessed_cache_hit",0)+stats.get("direct_cache_hit",0)
+            (root/"a.c").write_text("int a(void){return 9;}\n")
+            (root/"b.cpp").write_text("int b(){return 11;}\n")
+            for path,conf,compiler,source,obj in ((ssl,sc,"gcc","a.c","a.o"),(srv,cc,"g++","b.cpp","b.o")):
+                run(path,conf,"ccache",compiler,"-c",source,"-o",obj)
+                initial=hits(path,conf);(root/obj).unlink()
+                run(path,conf,"ccache",compiler,"-c",source,"-o",obj)
+                self.assertGreater(hits(path,conf),initial)
+                self.assertGreater(p.inventory(path)["objects"],0)
+            before=hits(ssl,sc)
+            (root/"probe.h").write_text("#define VALUE 13\n")
+            (root/"pch.cpp").write_text('#include "probe.h"\nint main(){return VALUE;}\n')
+            run(srv,cc,"g++","-x","c++-header","probe.h","-o","probe.h.gch")
+            for _ in range(2):
+                run(srv,cc,"ccache","g++","-include","probe.h","-c","pch.cpp","-o","pch.o")
+                run(srv,cc,"g++","pch.o","-o","pch")
+                self.assertEqual(subprocess.run([str(root/"pch")],cwd=root).returncode,13)
+            self.assertEqual(hits(ssl,sc),before)
+            (root/"probe.h.gch").unlink()
+            (root/"probe.h").write_text("#define VALUE 17\n")
+            run(srv,cc,"ccache","g++","-c","pch.cpp","-o","pch.o")
+            run(srv,cc,"g++","pch.o","-o","pch")
+            self.assertEqual(subprocess.run([str(root/"pch")],cwd=root).returncode,17)

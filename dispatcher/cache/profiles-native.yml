@@ -123,7 +123,11 @@ jobs:
           cd "$RUNNER_TEMP/openssl-$version"
           if test "${DEMONCORE_FAST_CACHE:-0}" = 1; then export CC="/usr/bin/ccache gcc"; fi
           ./Configure linux-x86_64 shared --prefix="$prefix" --openssldir="$prefix/ssl" --libdir=lib
-          make -j"${DEMONCORE_JOBS:-3}"
+          if test "${DEMONCORE_FAST_CACHE:-0}" = 1; then
+            python3 "$GITHUB_WORKSPACE/dispatcher/cache_profiles.py" guarded openssl
+          else
+            make -j3
+          fi
           make install_sw
           export LD_LIBRARY_PATH="$prefix/lib"
           "$prefix/bin/openssl" version -a
@@ -221,7 +225,7 @@ jobs:
           if test "$CACHE_BENCHMARK" = true; then python3 "$GITHUB_WORKSPACE/dispatcher/cache_profiles.py" tick 2 start; fi
           if test "${DEMONCORE_FAST_CACHE:-0}" = 1; then
             python3 dispatcher/cache_profiles.py check
-            /usr/bin/time -v -o logs/compile-resource.log cmake --build build --parallel "$DEMONCORE_JOBS" 2>&1 | tee logs/compile.log
+            python3 dispatcher/cache_profiles.py guarded server 2>&1 | tee logs/compile.log
           else
             cmake --build build --parallel 3 2>&1 | tee logs/compile.log
           fi
