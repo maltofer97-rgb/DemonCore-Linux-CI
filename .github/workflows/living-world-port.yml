@@ -1,0 +1,25 @@
+name: Living World portable component tests
+on:
+  push:
+    branches: ['integration/living-world-signals']
+    paths: ['ports/living-world/**', '.github/workflows/living-world-port.yml']
+  pull_request:
+    paths: ['ports/living-world/**', '.github/workflows/living-world-port.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all ports/living-world/test_runtime_signals.cpp -o "$RUNNER_TEMP/runtime-signals-test"
+          "$RUNNER_TEMP/runtime-signals-test"
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all ports/living-world/test_lifecycle.cpp -o "$RUNNER_TEMP/lifecycle-test"
+          "$RUNNER_TEMP/lifecycle-test"
+          python3 -m py_compile ports/living-world/install_overlay.py
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all ports/living-world/test_event_scheduler.cpp -o "$RUNNER_TEMP/scheduler-test"
+          "$RUNNER_TEMP/scheduler-test"

@@ -1,0 +1,6 @@
+[worldserver]
+# Experimental lifecycle only; no spawns or events. Restart to change.
+LivingWorld.Enabled = 0
+
+# Requires reviewed SQL schema in character DB. No real gameplay effects.
+LivingWorld.DatabaseEnabled = 0
