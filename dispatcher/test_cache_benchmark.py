@@ -19,6 +19,31 @@ class CacheBenchmarkTests(unittest.TestCase):
         self.assertEqual(sum(b.matched_steps(record).values()),10.0)
         record["steps"][b.NAMES[0]]["end"]=9
         with self.assertRaises(ValueError):b.matched_steps(record)
+    def test_cache_delta_requires_real_monotonic_counters(self):
+        before={"direct_cache_hit":0,"preprocessed_cache_hit":3,"cache_miss":5}
+        after={"direct_cache_hit":0,"preprocessed_cache_hit":7,"cache_miss":6}
+        self.assertEqual(b.stage_delta(before,after),{"hits":4,"misses":1,"hit_rate":0.8})
+        self.assertIsNone(b.stage_delta(before,before)["hit_rate"])
+        with self.assertRaises(ValueError):b.stage_delta(after,before)
+        with self.assertRaises(ValueError):b.stage_delta(before,{})
+    def test_identity_recomputed_and_mismatch_rejected(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d);(root/"logs").mkdir()
+            (root/"logs/source-identity.json").write_text("exact")
+            expected=hashlib.sha256(b"exact").hexdigest()
+            def invoke(args,**kwargs):
+                if str(args[1]).endswith("source_identity.py"):
+                    pathlib.Path(args[-1]).write_text("exact")
+            with patch.object(b,"ROOT",root),patch.object(b.subprocess,"run",side_effect=invoke) as run:
+                self.assertEqual(b.verify_identity(expected),expected)
+                self.assertEqual(run.call_count,2)
+            def changed(args,**kwargs):
+                if str(args[1]).endswith("source_identity.py"):
+                    pathlib.Path(args[-1]).write_text("changed")
+            with patch.object(b,"ROOT",root),patch.object(b.subprocess,"run",side_effect=changed):
+                with self.assertRaisesRegex(ValueError,"Recomputed source identity changed"):
+                    b.verify_identity(expected)
     def test_only_main_manual_fast_benchmark(self):
         env={"GITHUB_REPOSITORY":b.cache.REPO,"GITHUB_REF":"refs/heads/main","GITHUB_EVENT_NAME":"workflow_dispatch","GITHUB_RUN_ATTEMPT":"1","FAST_REQUEST":"true"}
         with patch.dict(os.environ,env,clear=True):b.admit()

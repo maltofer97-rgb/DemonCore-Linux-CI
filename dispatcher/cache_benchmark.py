@@ -28,12 +28,46 @@ def stamp_path():return pathlib.Path(os.environ["RUNNER_TEMP"])/"demoncore-bench
 def identity():
     return hashlib.sha256((ROOT/"logs/source-identity.json").read_bytes()).hexdigest()
 
+def verify_identity(expected):
+    # Recompute from the actual source tree, not the previously saved JSON.
+    logs=ROOT/"logs"
+    fresh=logs/"benchmark-source-identity.json"
+    subprocess.run([sys.executable,str(ROOT/"native/verify_native_build.py"),"sources",str(ROOT/"core")],
+                   cwd=ROOT,check=True,timeout=60)
+    subprocess.run([sys.executable,str(ROOT/"native/source_identity.py"),str(ROOT/"core"),str(fresh)],
+                   cwd=ROOT,check=True,timeout=120)
+    value=hashlib.sha256(fresh.read_bytes()).hexdigest()
+    if value!=expected or identity()!=expected:
+        raise ValueError("Recomputed source identity changed")
+    return value
+
+def cache_counters(raw):
+    keys=("direct_cache_hit","preprocessed_cache_hit","cache_miss")
+    if any(type(raw.get(k)) is not int or raw[k]<0 for k in keys):
+        raise ValueError("Missing or invalid ccache counters")
+    return {k:raw[k] for k in keys}
+
+def stage_delta(before,after):
+    a=cache_counters(before);b=cache_counters(after)
+    if any(b[k]<a[k] for k in a):raise ValueError("ccache counters went backwards")
+    hits=b["direct_cache_hit"]-a["direct_cache_hit"]+b["preprocessed_cache_hit"]-a["preprocessed_cache_hit"]
+    misses=b["cache_miss"]-a["cache_miss"]
+    return {"hits":hits,"misses":misses,"hit_rate":round(hits/(hits+misses),4) if hits+misses else None}
+
+def phase_stats(record):
+    rows=record["counters"]
+    if set(rows)!=set(NAMES):raise ValueError("Missing cold-stage cache stats")
+    return {n:stage_delta(rows[n]["start"],rows[n]["end"]) for n in NAMES}
+
 def start():
     if not cache.trusted_fast(os.environ) or os.environ.get("DEMONCORE_FAST_CACHE")!="1":
         raise ValueError("Unexpected benchmark context")
     root,_=cache.cache_paths(pathlib.Path(os.environ["RUNNER_TEMP"]))
-    if any((root/"downloads").iterdir()) or stats().get("cache_miss",0)!=0 or stats().get("preprocessed_cache_hit",0)!=0:
+    if any((root/"downloads").iterdir()) or any(cache_counters(stats()).values()):
         raise ValueError("Expected empty cache, not remote restored data")
+    # Stats alone can be zeroed on a populated cache. Check the disk inventory too.
+    if any(p.is_file() and p.name not in ("stats","CACHEDIR.TAG") for p in (root/"objects").rglob("*")):
+        raise ValueError("Expected fresh local cache inventory")
     # Start before the ordinary OpenSSL step. No remote restore/save in this mode.
     stamp_path().write_text(json.dumps({"start":time.monotonic(),"controller":os.environ["GITHUB_SHA"]}))
 
@@ -45,6 +79,7 @@ def tick(index,phase):
     marks=data.setdefault("steps",{}).setdefault(name,{})
     if phase in marks or (phase=="end" and "start" not in marks):raise ValueError("Invalid timing sequence")
     marks[phase]=time.monotonic()
+    data.setdefault("counters",{}).setdefault(name,{})[phase]=cache_counters(stats())
     path.write_text(json.dumps(data))
 
 def matched_steps(record):
@@ -99,7 +134,9 @@ def compare():
     if record["controller"]!=os.environ["GITHUB_SHA"]:raise ValueError("Controller changed")
     logs=ROOT/"logs"
     cold={"elapsed_seconds":round(time.monotonic()-record["start"],3),"stats":stats(),
-          "source_identity_sha256":identity(),"binaries":binary_hashes((logs/"binaries.log").read_text()),"steps_seconds":matched_steps(record)}
+          "source_identity_sha256":identity(),"binaries":binary_hashes((logs/"binaries.log").read_text()),
+          "steps_seconds":matched_steps(record),"stage_cache":phase_stats(record)}
+    verify_identity(cold["source_identity_sha256"])
     saved=logs/"benchmark-cold";saved.mkdir(exist_ok=False)
     for name in LOGS:
         if not (logs/name).is_file():raise ValueError("Missing cold evidence "+name)
@@ -117,18 +154,23 @@ def compare():
          "DEMONCORE_OPENSSL":str(temp/"demoncore-openssl"),
          "LD_LIBRARY_PATH":str(temp/"demoncore-openssl/lib")}
     begin=time.monotonic()
-    durations={}
+    durations={};warm_cache={}
     for name in NAMES:
+        before=cache_counters(stats())
         t=time.monotonic()
         subprocess.run(["bash","-e","-o","pipefail","-c",commands[name]],cwd=ROOT,env=env,check=True)
         durations[name]=round(time.monotonic()-t,3)
+        warm_cache[name]=stage_delta(before,stats())
     warm={"elapsed_seconds":round(time.monotonic()-begin,3),"stats":stats(),
-          "source_identity_sha256":identity(),"binaries":binary_hashes((logs/"binaries.log").read_text()),"steps_seconds":durations}
-    if cold["source_identity_sha256"]!=warm["source_identity_sha256"]:raise ValueError("Source identity changed")
+          "source_identity_sha256":verify_identity(cold["source_identity_sha256"]),
+          "binaries":binary_hashes((logs/"binaries.log").read_text()),
+          "steps_seconds":durations,"stage_cache":warm_cache}
     cold_matched=sum(cold["steps_seconds"].values());warm_matched=sum(warm["steps_seconds"].values())
     data={"matched_cold_seconds":round(cold_matched,3),"matched_warm_seconds":round(warm_matched,3),
           "matched_speedup":round(cold_matched/warm_matched,3),"controller":record["controller"],"scope":"engineering only; not independent audit",
           "cold":cold,"warm":warm,"binary_hashes_equal":cold["binaries"]==warm["binaries"],
+          "reuse_observed":{"openssl":warm_cache[NAMES[0]]["hits"]>0,
+                            "server_compile":warm_cache[NAMES[2]]["hits"]>0},
           "note":"Matched stages compare OpenSSL, configure, compile and install/binary checks only. Cold total additionally includes source fetch and native tests; no claim that elapsed totals alone measure cache speedup."}
     (logs/"cache-benchmark.json").write_text(json.dumps(data,indent=2))
     print(json.dumps(data,indent=2),flush=True)
