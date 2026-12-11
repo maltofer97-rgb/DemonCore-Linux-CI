@@ -1,0 +1,32 @@
+name: Native DH Reverse Magic dispel regression
+on:
+  pull_request:
+    paths:
+      - 'ports/classes/dh-reverse-magic/**'
+      - '.github/workflows/class-dh-reverse-magic.yml'
+permissions:
+  contents: read
+concurrency:
+  group: demoncore-dh-reverse-magic-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Fetch pinned sources and test exact native selection
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/reverse-magic"
+          mkdir -p "$root"
+          base='https://raw.githubusercontent.com/DemonCore-Legion/DemonCore/4cf91b4806e285ab14d3053de13282783addf01f'
+          curl --fail --location --output "$root/spell_dh.cpp" "$base/src/server/scripts/Spells/spell_dh.cpp"
+          curl --fail --location --output "$root/Unit.cpp" "$base/src/server/game/Entities/Unit/Unit.cpp"
+          curl --fail --location --output "$root/SpellInfo.cpp" "$base/src/server/game/Spells/SpellInfo.cpp"
+          curl --fail --location --output "$root/SharedDefines.h" "$base/src/server/game/Miscellaneous/SharedDefines.h"
+          python3 ports/classes/dh-reverse-magic/test_dispel.py "$root"
