@@ -1,0 +1,8 @@
+{
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "client_build": 26972,
+  "path": "src/server/scripts/Spells/spell_warlock.cpp",
+  "blob": "1848cc542064453af45198efc762b0debfda01fd",
+  "old": "if (!minDur || minDur > aura->GetDuration())\n                                            {\n                                                unstable = aura;\n                                                minDur = aura->GetDuration() + durBonus;",
+  "new": "if (!unstable || minDur > aura->GetDuration())\n                                            {\n                                                unstable = aura;\n                                                minDur = aura->GetDuration();"
+}

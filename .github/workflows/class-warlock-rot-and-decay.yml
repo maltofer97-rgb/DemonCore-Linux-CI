@@ -1,0 +1,26 @@
+name: Native warlock Rot and Decay regression
+on:
+  pull_request:
+    paths:
+      - 'ports/classes/warlock-rot-and-decay/**'
+      - '.github/workflows/class-warlock-rot-and-decay.yml'
+permissions:
+  contents: read
+concurrency:
+  group: demoncore-warlock-rot-decay-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Fetch pinned native handler and test duration selection
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --output "$RUNNER_TEMP/spell_warlock.cpp" 'https://raw.githubusercontent.com/DemonCore-Legion/DemonCore/4cf91b4806e285ab14d3053de13282783addf01f/src/server/scripts/Spells/spell_warlock.cpp'
+          python3 ports/classes/warlock-rot-and-decay/test_rot_and_decay.py "$RUNNER_TEMP/spell_warlock.cpp"
