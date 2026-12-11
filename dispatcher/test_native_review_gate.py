@@ -191,3 +191,79 @@ class NativeGateTests(unittest.TestCase):
             self.assertEqual(budget.counts(root,now=now)["Sentinel"],1)
             with patch.object(gate,"targets",return_value=[self.t]), patch.object(gate,"exact_context",side_effect=AssertionError("reserved task must not be reviewed again")):
                 self.assertIsNone(gate.select(root))
+
+
+class DeterministicEvidenceTests(unittest.TestCase):
+    def setUp(self):
+        self.raw=b"old\n"
+        self.row={"id":"N002","repo":"core","path":"src/a.cpp","blob":gate.git_blob(self.raw),
+                  "edits":[{"old":"old","new":"new"}]}
+        self.manifest={"core":"a"*40,"bots":"b"*40,"patches":[self.row]}
+        self.changed=b"new\n"
+        self.identity={"source_files":[{"id":"N002","repo":"core","path":"src/a.cpp",
+                         "before":gate.git_blob(self.raw),"after":gate.git_blob(self.changed),
+                         "sha256":gate.hashlib.sha256(self.changed).hexdigest()}]}
+    def test_reconstruct_and_compare_both_hashes(self):
+        with patch.object(gate,"upstream_bytes",return_value=self.raw) as reader:
+            self.assertEqual(gate.verify_source_rows(self.manifest,self.identity,reader),self.identity["source_files"])
+            reader.assert_called_once_with("core","a"*40,"src/a.cpp",self.row["blob"])
+            for field,value in (("after","c"*40),("sha256","c"*64),("before","d"*40),("id","N003")):
+                bad=copy.deepcopy(self.identity);bad["source_files"][0][field]=value
+                with self.subTest(field=field),self.assertRaises(ValueError):
+                    gate.verify_source_rows(self.manifest,bad,reader)
+    def test_anchor_and_original_blob_mismatch(self):
+        with self.assertRaises(ValueError):gate.reconstruct_source(b"wrong\n",self.row)
+        for raw in (b"nothing\n",b"old old\n"):
+            row={**self.row,"blob":gate.git_blob(raw)}
+            with self.assertRaisesRegex(ValueError,"anchor"):
+                gate.reconstruct_source(raw,row)
+    def test_reject_duplicate_and_untrusted_paths(self):
+        for path in ("../a","/etc/passwd","src/../a","src/a?ref=main","src/a\n"):
+            with self.subTest(path=path),self.assertRaises(ValueError):gate.checked_path(path)
+        with self.assertRaises(ValueError):
+            gate.verify_source_rows({**self.manifest,"patches":[self.row,self.row]},
+                                    {"source_files":self.identity["source_files"]*2},lambda *args:self.raw)
+    def test_upstream_content_checks_sha_and_size(self):
+        obj={"type":"file","path":"src/a.cpp","encoding":"base64","size":len(self.raw),
+             "content":gate.base64.b64encode(self.raw).decode(),"sha":gate.git_blob(self.raw)}
+        with patch.object(gate,"command",return_value=json.dumps(obj)):
+            self.assertEqual(gate.upstream_bytes("core","a"*40,"src/a.cpp",self.row["blob"]),self.raw)
+            with self.assertRaises(ValueError):gate.upstream_bytes("core","a"*40,"src/a.cpp","b"*40)
+        for key,value in (("size",1),("sha","0"*40),("encoding","none"),("path","wrong"),("content","!")):
+            with self.subTest(key=key),patch.object(gate,"command",return_value=json.dumps({**obj,key:value})),self.assertRaises(ValueError):
+                gate.upstream_bytes("core","a"*40,"src/a.cpp")
+    def test_patch_scope_and_index(self):
+        old,new=gate.git_blob(self.raw),gate.git_blob(self.changed)
+        expected={"src/a.cpp":(old,new)}
+        patch_bytes=("diff --git a/src/a.cpp b/src/a.cpp\nindex "+old[:7]+".."+new[:7]+
+                     " 100644\n--- a/src/a.cpp\n+++ b/src/a.cpp\n@@ -1 +1 @@\n-old\n+new\n").encode()
+        self.assertEqual(gate.verify_patch_index(patch_bytes,expected),patch_bytes.decode())
+        self.assertEqual(gate.verify_patch_index(b"",{}),"")
+        for raw,scope in ((b"",expected),(patch_bytes,{}),(patch_bytes*2,expected),
+                          (patch_bytes.replace(new[:7].encode(),b"1234567"),expected)):
+            with self.assertRaises(ValueError):gate.verify_patch_index(raw,scope)
+    def test_cli_smoke_requires_both_binaries(self):
+        binaries=b"".join(("install/bin/"+name+": ELF fixture\n"+"a"*64+"  install/bin/"+name+"\n").encode()
+                          for name in ("worldserver","bnetserver"))
+        smoke=b"".join(("aaaaaaaaaaaa+\nAllowed options:\n--version\n--help\n/install/etc/"+name+".conf\n").encode()
+                       for name in ("worldserver","bnetserver"))
+        module=b"install/etc/playerbots.conf.dist\n"
+        self.assertEqual(gate.verify_binary_evidence(binaries,smoke,module,"a"*40),
+                         {"worldserver":"a"*64,"bnetserver":"a"*64})
+        for b,s,m in ((binaries+b"not found",smoke,module),(binaries,smoke.replace(b"bnetserver",b"worldserver"),module),
+                      (binaries,smoke,b"wrong"),(binaries+binaries,smoke,module)):
+            with self.assertRaises(ValueError):gate.verify_binary_evidence(b,s,m,"a"*40)
+    def test_multipart_shared_evidence_and_scope(self):
+        target={**gate.targets()[0],"files":["a","b"]}
+        diff="diff --git a/a b/a\n"+"x"*28000+"\ndiff --git a/b b/b\n"+"y"*28000
+        a={"diff_sha256":gate.sha_text(diff),"canonical_proof":{"verified_v2":{"test_python_ast_valid":True}}}
+        with patch.object(gate,"legacy_prompt",side_effect=lambda t,d,a:json.dumps(a["canonical_proof"])+"\n"+d):
+            prompts,plan=gate.make_plan(target,diff,a)
+        self.assertEqual(len(prompts),2)
+        for p in prompts:
+            self.assertIn("test_python_ast_valid",p)
+            self.assertIn("outside this group",p)
+            self.assertIn("does not waive independent approval",p)
+        answers=iter(json.dumps({"verdict":v,"reason":"fixture"}) for v in ("REJECT","APPROVE","APPROVE"))
+        result=gate.run_reviews(target,a,prompts,plan,lambda _:next(answers))
+        self.assertEqual(result["verdict"],"REJECT")
