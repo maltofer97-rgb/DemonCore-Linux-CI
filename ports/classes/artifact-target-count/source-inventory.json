@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "client_build": 26972,
+  "scope": "Static source inventory and targeted review; no full class, DB2, talent, spec or runtime acceptance.",
+  "sources": [
+    {
+      "class": "dk",
+      "path": "src/server/scripts/Spells/spell_dk.cpp",
+      "blob": "aedf2dbb3fbbb7f85bc892c4111aace7bb7dc888",
+      "lines": 3305
+    },
+    {
+      "class": "dh",
+      "path": "src/server/scripts/Spells/spell_dh.cpp",
+      "blob": "d76214e073803434367afd27672e86775bc0ff5e",
+      "lines": 2102
+    },
+    {
+      "class": "druid",
+      "path": "src/server/scripts/Spells/spell_druid.cpp",
+      "blob": "3791606a167191f7af69b84f6f54ffe85e71851e",
+      "lines": 2423
+    },
+    {
+      "class": "hunter",
+      "path": "src/server/scripts/Spells/spell_hunter.cpp",
+      "blob": "80ed88067b67de0d3616b6eb468d7a305ce3a296",
+      "lines": 3284
+    },
+    {
+      "class": "mage",
+      "path": "src/server/scripts/Spells/spell_mage.cpp",
+      "blob": "7e3cd9086c91dbd3ec6eeecf4d34064bffc6d887",
+      "lines": 2897
+    },
+    {
+      "class": "monk",
+      "path": "src/server/scripts/Spells/spell_monk.cpp",
+      "blob": "f9e492684413c63ba69523a0319d4a6dfa2e628f",
+      "lines": 3701
+    },
+    {
+      "class": "paladin",
+      "path": "src/server/scripts/Spells/spell_paladin.cpp",
+      "blob": "e203708a756984d8ebb4e2942bf8bb2279e32e13",
+      "lines": 3259
+    },
+    {
+      "class": "priest",
+      "path": "src/server/scripts/Spells/spell_priest.cpp",
+      "blob": "25ed2cef9ee0f3087754c3e171b6a858006098d4",
+      "lines": 2840
+    },
+    {
+      "class": "rogue",
+      "path": "src/server/scripts/Spells/spell_rogue.cpp",
+      "blob": "7ddb6fa85481beea6f1cf867a0d90e02d61db20d",
+      "lines": 2278
+    },
+    {
+      "class": "shaman",
+      "path": "src/server/scripts/Spells/spell_shaman.cpp",
+      "blob": "354cd3636d5076608767f9b546791e22ad13e284",
+      "lines": 2451
+    },
+    {
+      "class": "warlock",
+      "path": "src/server/scripts/Spells/spell_warlock.cpp",
+      "blob": "1848cc542064453af45198efc762b0debfda01fd",
+      "lines": 3155
+    },
+    {
+      "class": "warrior",
+      "path": "src/server/scripts/Spells/spell_warrior.cpp",
+      "blob": "07661ea838359e6ccbe847033989634347f6894b",
+      "lines": 2064
+    }
+  ]
+}

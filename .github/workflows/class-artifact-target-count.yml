@@ -1,0 +1,24 @@
+name: Native class artifact target counts
+on:
+  pull_request:
+    paths:
+      - 'ports/classes/artifact-target-count/**'
+      - '.github/workflows/class-artifact-target-count.yml'
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - name: Fetch pinned sources and test exact handlers
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in druid monk; do
+            curl --fail --location --max-time 60 --output "$RUNNER_TEMP/spell_$name.cpp" "https://raw.githubusercontent.com/DemonCore-Legion/DemonCore/4cf91b4806e285ab14d3053de13282783addf01f/src/server/scripts/Spells/spell_$name.cpp"
+          done
+          python3 ports/classes/artifact-target-count/test_counts.py "$RUNNER_TEMP"

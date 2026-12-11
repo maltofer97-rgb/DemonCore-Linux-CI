@@ -1,0 +1,9 @@
+# Native class artifact target count integrity
+
+Pinned source 4cf91b4806e285ab14d3053de13282783addf01f; Legion 7.3.5 build 26972 target. Static scan covers 12 class script files; exact blobs and line counts in source-inventory.json. This is not complete 36-specialization validation.
+
+Spell.h blob e7a8cd4902ed69051233dd14d998b2420c702dd1 exposes size_t GetTargetCount() returning m_UniqueTargetInfo.size(). Spell.cpp blob fc90449c65aea1dd301f156353827b477c4e55e5 uses uint32 MaxAffectedTargets when present; no claim that these specific spells can reach 256 targets on a live realm. Full Moon 202771 narrows target count minus one to uint8; Strike of the Windlord 222029/205414 narrows the count itself. At 257 targets the old functions leave 1000 secondary damage undivided; correct existing formula yields 3 for each. The fixture extracts exact old/new handlers, tests ordinary counts 1..255 including signed damage, boundaries and primary unchanged; monk Thunderfist initial/proc logic is unchanged. No new damage formula, DB2 values, spell bindings, talent numbers or specialization restrictions.
+
+Other static leads: DK 50462 finite cap/reachability; DH Soul Cleave fragments; hunter Dire Beast binding/cooldown; mage Icicles guarded front/back; paladin Sacrifice threshold and effect metadata; priest Trail of Light phase/reachability; rogue Garrote existing restoration; shaman 98020 staged separately #48 and PvP link denominator after GUID removal; warlock Burning Rush already has cancellation/tick suppression; warrior Victory Rush existing restoration. These are review leads, not confirmed defects. Need client 26972 data and live cast proof before balance or binding changes.
+
+Candidate is staged separately from canonical manifest and current CI; native TU compile, client/runtime validation as applicable and independent Sentinel mandatory. No merge, no model calls, no paid runners.
