@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "client_build": 26972,
+  "path": "src/server/game/Entities/Player/Player.cpp",
+  "original_blob": "3d9256ab9d44b58502ca1881fe91f729aa93a311",
+  "original_sha256": "cd35c82148bd6fbe64bcd5106f53c17a79f72327396e495089a17cce579df960",
+  "result_blob": "7db2af733f5368e292c641a0fc39818b671b3ae3",
+  "result_sha256": "9d251a314169d695d347a05616a1a68b193e5500cda2358f97bd9314c2ca803f",
+  "parents": [
+    {
+      "pr": 50,
+      "head": "e13f0def21c8133d7bab61a2a6bedf1e3aa72b08",
+      "directory": "talent-specialization-bounds",
+      "manifest_blob": "44ab5b4c4fba97dacab5d3defba081a63c37ccf4",
+      "fixture": "test_bounds.py",
+      "fixture_blob": "0d7950355c412cb3b51773404a16d7ce37356581",
+      "result_blob": "e8849fa6eddf1190783cf74e1bf1b2af43a56af6",
+      "result_sha256": "f12402ee51c56ed76dee607369fcaaea6e4b815f542467aa9f6fa4edd0c9df7e"
+    },
+    {
+      "pr": 51,
+      "head": "a065b7724118e8805d5dc50b7d48f0c9dbfa6406",
+      "directory": "talent-replacement-preflight",
+      "manifest_blob": "7c722c9ca3b9a999d0f08d7dcc90ad3ba244262d",
+      "fixture": "test_preflight.py",
+      "fixture_blob": "8bcef79762cb08ba28014bb53ad47196115c1f11",
+      "result_blob": "06766fb0bca36223a99cdb10fa5c99804504a416",
+      "result_sha256": "191082b3d25668e99950a58f275ce3c85dc1b40f30294d9d078459d41c52f92e"
+    },
+    {
+      "pr": 52,
+      "head": "246674c2a98ba25bd807ebab687f105e73fb3709",
+      "directory": "pvp-talent-lifecycle",
+      "manifest_blob": "002b27b957ee6f195e5fb9ce22822d846378242f",
+      "fixture": "test_lifecycle.py",
+      "fixture_blob": "38fe5304b4f8db664f02ac778537ea7d181334a8",
+      "result_blob": "d7770a7b92236d7f1284f44ae1cab29ae98455cd",
+      "result_sha256": "4d98b82d393e7af3a698cc66f8b1f9ee513aba866ffbd9db723ac78b0c9ba4b7"
+    }
+  ],
+  "anchor_ranges": [
+    [
+      138873,
+      139844
+    ],
+    [
+      162142,
+      164327
+    ],
+    [
+      164329,
+      165438
+    ],
+    [
+      1270886,
+      1275866
+    ],
+    [
+      1275868,
+      1279508
+    ]
+  ]
+}
