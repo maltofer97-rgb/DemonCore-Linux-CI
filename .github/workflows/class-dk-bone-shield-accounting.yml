@@ -1,0 +1,31 @@
+name: Native DK Bone Shield accounting regression
+on:
+  pull_request:
+    paths:
+      - 'ports/classes/dk-bone-shield-accounting/**'
+      - '.github/workflows/class-dk-bone-shield-accounting.yml'
+permissions:
+  contents: read
+concurrency:
+  group: demoncore-dk-bone-shield-accounting-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Fetch pinned sources and verify accounting
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/bone-shield"
+          mkdir -p "$root"
+          base='https://raw.githubusercontent.com/DemonCore-Legion/DemonCore/4cf91b4806e285ab14d3053de13282783addf01f'
+          curl --fail --location --output "$root/spell_dk.cpp" "$base/src/server/scripts/Spells/spell_dk.cpp"
+          curl --fail --location --output "$root/SpellAuras.cpp" "$base/src/server/game/Spells/Auras/SpellAuras.cpp"
+          curl --fail --location --output "$root/SpellScript.h" "$base/src/server/game/Spells/SpellScript.h"
+          python3 ports/classes/dk-bone-shield-accounting/test_accounting.py "$root"
