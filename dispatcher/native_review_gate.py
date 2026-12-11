@@ -68,14 +68,20 @@ def drift_ok(origin,main,allowed,candidate_files):
             if status!=expected_status or command("git","rev-parse",main+":"+path)!=blob:return False
         elif path not in allowed or status not in ("A","M"):return False
     return True
+def denied(t,reason):
+    print("Native admission blocked:",t["pr"],reason,flush=True)
+    return None
 def exact_context(t,draft=True):
     if not SHA.fullmatch(t["head"]) or not SHA.fullmatch(t["origin"]):raise ValueError("Invalid target")
     p=api("pulls/"+str(t["pr"]))
-    if not pr_matches(p,t,draft) or p.get("mergeable") is not True:return None
+    if not pr_matches(p,t,draft):return denied(t,"PR identity, state, author or file count mismatch")
+    if p.get("mergeable") is not True:return denied(t,"PR not confirmed mergeable")
     for kind in required_kinds(t):
-        if not run_matches(api("actions/runs/"+str(t[kind+"_run"])),t,kind):return None
+        if not run_matches(api("actions/runs/"+str(t[kind+"_run"])),t,kind):return denied(t,kind+" CI identity or successful outcome mismatch")
     main=api("branches/main")["commit"]["sha"]
-    if not base_observed(main,p["base"]["sha"],t["origin"],os.environ["GITHUB_SHA"]):return None
+    if not base_observed(main,p["base"]["sha"],t["origin"],os.environ["GITHUB_SHA"]):
+        print("Native base observation:",main,p["base"]["sha"],t["origin"],os.environ["GITHUB_SHA"],flush=True)
+        return denied(t,"base observation mismatch")
     # Fetch only Git objects, never check out the candidate.
     command("git","fetch","--no-tags","origin",main,t["head"],t["origin"])
     allowed={".github/workflows/native-review-gate.yml","dispatcher/native_review_gate.py",
@@ -84,34 +90,37 @@ def exact_context(t,draft=True):
     if t.get("kind")=="infrastructure":
         dep=next(x for x in targets() if x["pr"]==t["depends_on"])
         dp=api("pulls/"+str(dep["pr"]))
-        if dp.get("merged") is not True or dp["head"]["sha"]!=dep["head"] or not SHA.fullmatch(dp.get("merge_commit_sha") or ""):return None
+        if dp.get("merged") is not True or dp["head"]["sha"]!=dep["head"] or not SHA.fullmatch(dp.get("merge_commit_sha") or ""):return denied(t,"native dependency not merged at approved head")
         # All dependent candidate files must be identical to its independently reviewed head.
         command("git","fetch","--no-tags","origin",main,dep["head"],dp["merge_commit_sha"])
         dep_cmp=api("compare/"+dp["merge_commit_sha"]+"..."+main)
-        if dep_cmp["merge_base_commit"]["sha"]!=dp["merge_commit_sha"]:return None
+        if dep_cmp["merge_base_commit"]["sha"]!=dp["merge_commit_sha"]:return denied(t,"dependency is not ancestor")
         for path in dep["files"]:
-            if command("git","rev-parse",main+":"+path)!=command("git","rev-parse",dep["head"]+":"+path):return None
+            if command("git","rev-parse",main+":"+path)!=command("git","rev-parse",dep["head"]+":"+path):return denied(t,"dependency blob changed")
         allowed.update(dep["files"])
-    if not drift_ok(t["origin"],main,allowed,t["files"]):return None
+    if not drift_ok(t["origin"],main,allowed,t["files"]):return denied(t,"disjoint pinned drift mismatch")
     # Never checkout the candidate; git objects are read as inert bytes only.
     names=command("git","diff","--no-ext-diff","--no-textconv","--name-only",t["origin"],t["head"]).splitlines()
-    if sorted(names)!=sorted(t["files"]):return None
+    if sorted(names)!=sorted(t["files"]):return denied(t,"exact candidate file list mismatch")
     diff=command("git","diff","--no-ext-diff","--no-textconv","--binary",t["origin"],t["head"])
     if not 0<len(diff.encode())<=45000:raise ValueError("Diff too large for bounded review")
+    print("Native admission passed:",t["pr"],"head",t["head"],"base",main,flush=True)
     return main,diff
 def reservation_path(state,t):
     return state/"dispatcher/native-attempts"/("N"+t["head"]+".json")
 def select(state):
     for t in targets():
-        if not reservation_path(state,t).exists() and exact_context(t):
-            return t
+        if reservation_path(state,t).exists():
+            print("Native admission blocked:",t["pr"],"existing durable reservation",flush=True)
+            continue
+        if exact_context(t):return t
 def get_target():
     n=os.environ["NATIVE_PR"]
     if not re.fullmatch(r"[1-9][0-9]*",n):raise ValueError("Invalid PR")
     return next(t for t in targets() if str(t["pr"])==n)
 def reserve(state,t):
     values=budget.from_env()
-    if not budget.permits(budget.allocation(state,values,{}),"triage"):return
+    if not budget.permits(budget.allocation(state,values,{}),"triage"):return denied(t,"shared Go pacing capacity unavailable")
     ctx=exact_context(t)
     if not ctx:return
     main,diff=ctx
