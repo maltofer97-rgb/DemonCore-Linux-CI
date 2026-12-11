@@ -136,7 +136,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 -m unittest discover -s dispatcher -p 'test_*.py'
-          python3 dispatcher/develop.py reserve
+          # Freeze new legacy candidates until the native lane is actually installed.
+          if test ! -f dispatcher/native_agent_lane.py; then
+            echo "Native transition: legacy development reservation paused"
+            printf 'task=\ntriage=\n' >> "$GITHUB_OUTPUT"
+          else
+            # The native-first policy in PR #25 disables isolated header generation.
+            python3 -c 'import json; assert json.load(open("dispatcher/policy.json"))["native_first"] is True'
+            python3 dispatcher/develop.py reserve
+          fi
           git -C state config user.name "DemonCore dispatcher"
           git -C state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C state add -- dispatcher

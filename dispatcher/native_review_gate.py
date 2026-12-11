@@ -12,6 +12,14 @@ from develop import model
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 REPO="maltofer97-rgb/DemonCore-Linux-CI"
 SHA=re.compile(r"[0-9a-f]{40}")
+# Exact reviewed, non-integrated files from night PRs #29-31 and transition interlock.
+PINNED_DRIFT={
+    "ports/playerbots/TargetFence.h":("A","90b68b62d802504d51644a522946483c42e44324"),
+    "ports/living-world/SpawnBudget.h":("A","b6ac56aa544c3aa8e34ef219bb0e5a8e2cde8765"),
+    "ports/living-world/LifecycleFence.h":("A","eb7991fe178cff72e84cd69bfa5935f1560cc018"),
+    ".github/workflows/demoncore-development.yml":("M","fef8a602bdcfe1c902f37e3a795b1cd9bf9eefff"),
+}
+
 def command(*args):
     return subprocess.check_output(args,cwd=ROOT,timeout=60,text=True).strip()
 def api(path):
@@ -46,6 +54,20 @@ def base_observed(main,reported,origin,workflow_sha):
     return main==workflow_sha and reported in (origin,main)
 def required_kinds(t):
     return ("regression",) if t.get("kind")=="infrastructure" else ("build","regression")
+def drift_ok(origin,main,allowed,candidate_files):
+    # Local complete Git diff: the REST compare file list can be truncated.
+    if command("git","merge-base",origin,main)!=origin:return False
+    rows=command("git","diff","--no-ext-diff","--no-textconv","--no-renames","--name-status",origin,main).splitlines()
+    for row in rows:
+        parts=row.split("\t")
+        if len(parts)!=2:return False
+        status,path=parts
+        if path in candidate_files:return False
+        if path in PINNED_DRIFT:
+            expected_status,blob=PINNED_DRIFT[path]
+            if status!=expected_status or command("git","rev-parse",main+":"+path)!=blob:return False
+        elif path not in allowed or status not in ("A","M"):return False
+    return True
 def exact_context(t,draft=True):
     if not SHA.fullmatch(t["head"]) or not SHA.fullmatch(t["origin"]):raise ValueError("Invalid target")
     p=api("pulls/"+str(t["pr"]))
@@ -54,10 +76,8 @@ def exact_context(t,draft=True):
         if not run_matches(api("actions/runs/"+str(t[kind+"_run"])),t,kind):return None
     main=api("branches/main")["commit"]["sha"]
     if not base_observed(main,p["base"]["sha"],t["origin"],os.environ["GITHUB_SHA"]):return None
-    # CI ran against an earlier base. Allow only disjoint, infrastructure-only drift.
-    cmp=api("compare/"+t["origin"]+"..."+main)
-    if cmp["merge_base_commit"]["sha"]!=t["origin"] or cmp.get("status") not in ("ahead","identical"):return None
-    drift={x["filename"] for x in cmp.get("files",[])}
+    # Fetch only Git objects, never check out the candidate.
+    command("git","fetch","--no-tags","origin",main,t["head"],t["origin"])
     allowed={".github/workflows/native-review-gate.yml","dispatcher/native_review_gate.py",
              "dispatcher/native-review-targets.json","dispatcher/test_native_review_gate.py",
              "dispatcher/adaptive_budget.py","dispatcher/NATIVE-REVIEW-GATE.md"}
@@ -72,9 +92,8 @@ def exact_context(t,draft=True):
         for path in dep["files"]:
             if command("git","rev-parse",main+":"+path)!=command("git","rev-parse",dep["head"]+":"+path):return None
         allowed.update(dep["files"])
-    if drift-set(allowed) or drift.intersection(t["files"]):return None
+    if not drift_ok(t["origin"],main,allowed,t["files"]):return None
     # Never checkout the candidate; git objects are read as inert bytes only.
-    command("git","fetch","--no-tags","origin",t["head"],t["origin"])
     names=command("git","diff","--no-ext-diff","--no-textconv","--name-only",t["origin"],t["head"]).splitlines()
     if sorted(names)!=sorted(t["files"]):return None
     diff=command("git","diff","--no-ext-diff","--no-textconv","--binary",t["origin"],t["head"])
