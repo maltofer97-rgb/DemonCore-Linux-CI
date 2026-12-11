@@ -7,7 +7,16 @@ on:
         type: boolean
         required: false
         default: false
+      fast_cache:
+        type: boolean
+        required: false
+        default: false
   workflow_dispatch:
+    inputs:
+      fast_cache:
+        description: Optional fast engineering build (not independent audit evidence)
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'native/**'
@@ -17,9 +26,10 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
-  group: demoncore-native-build
+  group: demoncore-native-build${{ inputs.fast_cache == true && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.native_agent != true && '-fast' || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -55,6 +65,31 @@ jobs:
           dpkg-query -W 'libboost*' 'libssl-dev' 'libmysqlclient-dev'
           df -h "$GITHUB_WORKSPACE"
           free -h
+      - name: Prepare strict local compiler cache
+        if: ${{ inputs.fast_cache == true && inputs.native_agent != true && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'maltofer97-rgb/DemonCore-Linux-CI' && github.run_attempt == 1 }}
+        id: cache_setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends ccache
+          python3 dispatcher/cache_build.py prepare
+      - name: Verify free remote cache admission
+        if: steps.cache_setup.outcome == 'success'
+        id: cache_access
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 dispatcher/cache_build.py restore-gate
+      - name: Restore trusted main compiler objects and source archive
+        if: steps.cache_access.outputs.allowed == 'true'
+        id: cache_restore
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ${{ runner.temp }}/demoncore-build-cache
+          key: ${{ steps.cache_setup.outputs.key }}
+          restore-keys: ${{ steps.cache_setup.outputs.prefix }}
+      - name: Validate cache and strict compiler settings
+        if: steps.cache_setup.outcome == 'success'
+        run: python3 dispatcher/cache_build.py validate-restore
       - name: Build isolated OpenSSL 3.5 LTS
         shell: bash
         run: |
@@ -63,10 +98,17 @@ jobs:
           version=3.5.10
           prefix="$RUNNER_TEMP/demoncore-openssl"
           archive="$RUNNER_TEMP/openssl-$version.tar.gz"
-          curl --fail --location --retry 3 --output "$archive" "https://github.com/openssl/openssl/releases/download/openssl-$version/openssl-$version.tar.gz"
+          if test "${DEMONCORE_FAST_CACHE:-0}" = 1; then
+            archive="$RUNNER_TEMP/demoncore-build-cache/downloads/openssl-$version.tar.gz"
+          fi
+          if ! test -f "$archive" || ! printf '%s  %s\n' 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03 "$archive" | sha256sum --check; then
+            rm -f -- "$archive"
+            curl --fail --location --retry 3 --output "$archive" "https://github.com/openssl/openssl/releases/download/openssl-$version/openssl-$version.tar.gz"
+          fi
           printf '%s  %s\n' 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03 "$archive" | sha256sum --check
           tar -xzf "$archive" -C "$RUNNER_TEMP"
           cd "$RUNNER_TEMP/openssl-$version"
+          if test "${DEMONCORE_FAST_CACHE:-0}" = 1; then export CC="/usr/bin/ccache gcc"; fi
           ./Configure linux-x86_64 shared --prefix="$prefix" --openssldir="$prefix/ssl" --libdir=lib
           make -j3
           make install_sw
@@ -133,7 +175,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cmake -S core -B build -G Ninja \
+          launcher=()
+          if test "${DEMONCORE_FAST_CACHE:-0}" = 1; then
+            launcher+=(-DCMAKE_C_COMPILER_LAUNCHER=/usr/bin/ccache -DCMAKE_CXX_COMPILER_LAUNCHER=/usr/bin/ccache)
+          fi
+          cmake -S core -B build -G Ninja "${launcher[@]}" \
             -DCMAKE_BUILD_TYPE=Release \
             -DSERVERS=ON -DTOOLS=OFF -DMODULES=ON \
             -DSCRIPTS=static -DSCRIPTS_MOD_PLAYERBOTS=static \
@@ -172,6 +218,21 @@ jobs:
           if grep -q 'not found' logs/binaries.log; then exit 1; fi
           find install -name 'playerbots.conf.dist' -print | tee logs/module-config.log
           test -s logs/module-config.log
+      - name: Record compiler cache hits and misses
+        if: steps.cache_setup.outcome == 'success'
+        run: python3 dispatcher/cache_build.py summary
+      - name: Recheck free storage after successful complete build
+        if: steps.cache_setup.outcome == 'success' && steps.cache_access.outputs.allowed == 'true' && steps.cache_restore.outputs.cache-hit != 'true'
+        id: cache_budget
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 dispatcher/cache_build.py save-gate
+      - name: Save bounded compiler cache from trusted main only
+        if: steps.cache_budget.outputs.allowed == 'true'
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ${{ runner.temp }}/demoncore-build-cache
+          key: ${{ steps.cache_setup.outputs.key }}
       - name: Retain diagnostics
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

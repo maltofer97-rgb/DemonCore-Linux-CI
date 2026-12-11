@@ -1,6 +1,11 @@
 name: DemonCore Linux build
 on:
   workflow_dispatch:
+    inputs:
+      fast_cache:
+        description: Optional cached engineering build
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -10,6 +15,9 @@ on:
       - 'ports/classes/EffectIndexFence.h'
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
     uses: ./.github/workflows/demoncore-native.yml
+    with:
+      fast_cache: ${{ github.event_name == 'workflow_dispatch' && inputs.fast_cache == true }}
