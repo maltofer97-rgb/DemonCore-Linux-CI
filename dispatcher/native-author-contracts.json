@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "bots": "ab4f4b182a27a2720d23e7ae89fae5ede53a9296",
+  "tasks": [
+    {
+      "id": "N101",
+      "agent": "Titan",
+      "repo": "core",
+      "path": "src/server/game/World/World.cpp",
+      "acceptance": "ShutdownCancel must report restart cancellation correctly after resetting the shutdown mask; no change to shutdown state or hook.",
+      "blob": "61c1efc5f922f9deed17016c6a1ff4464e9291d3",
+      "edits": [
+        {
+          "old": "    TC_LOG_DEBUG(\"misc\", \"Server %s cancelled.\", (m_ShutdownMask & SHUTDOWN_MASK_RESTART ? \"restart\" : \"shuttingdown\"));",
+          "new": "    TC_LOG_DEBUG(\"misc\", \"Server %s cancelled.\", (msgid == SERVER_MSG_RESTART_CANCELLED ? \"restart\" : \"shuttingdown\"));"
+        }
+      ]
+    },
+    {
+      "id": "N102",
+      "agent": "Phantom",
+      "repo": "bots",
+      "path": "src/PlayerbotMgr.cpp",
+      "acceptance": "Clamp signed configuration values into 0..2 before enum/unsigned conversion; preserve valid values, reject negative wraparound.",
+      "blob": "776d2d56c7d6f6c1b00fdfc215f1756bebead847",
+      "edits": [
+        {
+          "old": "    _summonRevive = SummonRevive(std::min<uint32>(sConfigMgr->GetIntDefault(\"Playerbots.Summon.Revive\", 1), 2));\n    _combatLog = std::min<uint32>(sConfigMgr->GetIntDefault(\"Playerbots.Combat.Log\", 1), 2);",
+          "new": "    _summonRevive = SummonRevive(std::clamp<int32>(sConfigMgr->GetIntDefault(\"Playerbots.Summon.Revive\", 1), 0, 2));\n    _combatLog = uint32(std::clamp<int32>(sConfigMgr->GetIntDefault(\"Playerbots.Combat.Log\", 1), 0, 2));"
+        }
+      ]
+    },
+    {
+      "id": "N103",
+      "agent": "Atlas",
+      "repo": "core",
+      "path": "src/server/game/Handlers/AuctionHouseHandler.cpp",
+      "acceptance": "Prevent unsigned outbid addition overflow. The preceding guard requires BidAmount > auction->bid. Preserve buyout and ordinary outbid semantics; no SQL changes.",
+      "blob": "947daac3e9f0de77b37252407d58f4a73ab92547",
+      "edits": [
+        {
+          "old": "    if ((packet.BidAmount < auction->buyout || auction->buyout == 0) &&\n        packet.BidAmount < auction->bid + auction->GetAuctionOutBid())",
+          "new": "    if ((packet.BidAmount < auction->buyout || auction->buyout == 0) &&\n        packet.BidAmount - auction->bid < auction->GetAuctionOutBid())"
+        }
+      ]
+    },
+    {
+      "id": "N104",
+      "agent": "Arcanist",
+      "repo": "core",
+      "path": "src/server/game/Spells/SpellInfo.cpp",
+      "acceptance": "Prevent out-of-range direct effect-array access in IsTargetingAreaCast; preserve behavior of valid effects.",
+      "blob": "376146e30e321493d4e8b2575d41ec248c9492fd",
+      "edits": [
+        {
+          "old": "bool SpellInfo::IsTargetingAreaCast(uint8 effect) const\n{\n    return Effects[effect]->IsEffect() && Effects[effect]->IsTargetingArea();\n}",
+          "new": "bool SpellInfo::IsTargetingAreaCast(uint8 effect) const\n{\n    return effect < MAX_SPELL_EFFECTS && Effects[effect] && Effects[effect]->IsEffect() && Effects[effect]->IsTargetingArea();\n}"
+        }
+      ]
+    }
+  ]
+}
