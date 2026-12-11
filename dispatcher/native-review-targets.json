@@ -3,11 +3,11 @@
   "targets": [
     {
       "pr": 25,
-      "head": "163e1e97fa5b61becbacee19619e852ec7c88c4d",
+      "head": "87e4b30f1e62386c171d51c9fc2fd64dfd74e1a9",
       "origin": "9c7be46535f5ad83f90677a6468e2aaf0e12936c",
       "branch": "integration/native-server-first",
-      "build_run": 48738228837,
-      "regression_run": 48738228944,
+      "build_run": 48765744368,
+      "regression_run": 48765744300,
       "build_workflow": 448833123,
       "regression_workflow": 448054409,
       "files": [
@@ -31,24 +31,16 @@
       "reported_base": "9c7be46535f5ad83f90677a6468e2aaf0e12936c",
       "evidence_revision": true,
       "canonical_scope": "N002_only",
-      "local_recovery": {
-        "run": 48744903600,
-        "job": 149846974065,
-        "workflow_id": 448845334,
-        "workflow_head": "cfb63c5a8097870414da1baac45659796219db31",
-        "state_blob": "0cdae24ebc149bc2bac03866a1496d2adbcb4264",
-        "diff_sha256": "a6a1e112fa7aa08f8850407ef9c3a4a4e78d1e9cedd687cb9928e33a41f39bc8",
-        "reason": "Verified local Invalid request before quota or HTTP inference; reconstruct original prompt and require length >48000. One separate attempt only; original state remains immutable."
-      }
+      "fixture_evidence_v3": true
     },
     {
       "pr": 27,
       "kind": "infrastructure",
       "depends_on": 25,
-      "head": "f459b7d80324d0d91b09f4f7f0754b553169f992",
-      "origin": "163e1e97fa5b61becbacee19619e852ec7c88c4d",
+      "head": "cf57021017a0094efa1fe2a7abe8e39ee1d93bc5",
+      "origin": "87e4b30f1e62386c171d51c9fc2fd64dfd74e1a9",
       "branch": "feature/native-agent-lane",
-      "regression_run": 48738456241,
+      "regression_run": 48766294614,
       "regression_workflow": 448054409,
       "files": [
         ".github/workflows/native-agent-build.yml",
@@ -61,10 +53,11 @@
         "dispatcher/test_native_agent_lane.py"
       ],
       "reported_base": "9c7be46535f5ad83f90677a6468e2aaf0e12936c",
-      "build_run": 48738456237,
+      "build_run": 48766294593,
       "build_workflow": 448833123,
       "combined_build": true,
-      "stacked_files": 24
+      "stacked_files": 24,
+      "fixture_evidence_v3": true
     }
   ],
   "superseded": [
@@ -98,6 +91,33 @@
       "pr": 27,
       "head": "c0feb972e426af3cf5e166ce0308be58ee972b39",
       "regression_run": 48725628920,
+      "status": "superseded_before_review"
+    },
+    {
+      "pr": 25,
+      "head": "163e1e97fa5b61becbacee19619e852ec7c88c4d",
+      "build_run": 48738228837,
+      "regression_run": 48738228944,
+      "review_run": 48750239387,
+      "review_artifact": 16502687595,
+      "verdict": "REJECT",
+      "diff_sha256": "a6a1e112fa7aa08f8850407ef9c3a4a4e78d1e9cedd687cb9928e33a41f39bc8",
+      "state_path": "dispatcher/native-attempts/N20d4a0c152e903f8bae758faa710d73dbaae542a.json",
+      "prior_local_failure": {
+        "run": 48744903600,
+        "job": 149846974065,
+        "workflow_id": 448845334,
+        "workflow_head": "cfb63c5a8097870414da1baac45659796219db31",
+        "state_blob": "0cdae24ebc149bc2bac03866a1496d2adbcb4264",
+        "diff_sha256": "a6a1e112fa7aa08f8850407ef9c3a4a4e78d1e9cedd687cb9928e33a41f39bc8",
+        "reason": "Verified local Invalid request before quota or HTTP inference; reconstruct original prompt and require length >48000. One separate attempt only; original state remains immutable."
+      }
+    },
+    {
+      "pr": 27,
+      "head": "f459b7d80324d0d91b09f4f7f0754b553169f992",
+      "build_run": 48738456237,
+      "regression_run": 48738456241,
       "status": "superseded_before_review"
     }
   ]

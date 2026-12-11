@@ -92,7 +92,10 @@ class NativeGateTests(unittest.TestCase):
         self.assertTrue(self.t["evidence_revision"])
         self.assertEqual(self.t["head"],gate.targets()[1]["origin"])
         self.assertEqual(self.t["canonical_scope"],"N002_only")
-        self.assertEqual(len([x for x in cfg["superseded"] if x.get("pr")==25 and x.get("verdict")=="REJECT"]),2)
+        self.assertEqual(len([x for x in cfg["superseded"] if x.get("pr")==25 and x.get("verdict")=="REJECT"]),3)
+        self.assertTrue(self.t["fixture_evidence_v3"])
+        self.assertNotIn("local_recovery",self.t)
+        self.assertTrue(gate.targets()[1]["fixture_evidence_v3"])
     def test_review_scope_is_callable_and_explicit(self):
         self.assertIn("Only N002",gate.review_scope(self.t))
         self.assertIn("inactive",gate.review_scope(self.t))
@@ -156,11 +159,13 @@ class NativeGateTests(unittest.TestCase):
     def test_recovery_is_separate_and_once_only(self):
         with tempfile.TemporaryDirectory() as d:
             root=pathlib.Path(d)
-            self.assertNotEqual(gate.original_path(root,self.t),gate.reservation_path(root,self.t))
-            self.assertFalse(gate.recovery_verified(root,self.t,"fixture"))
-            path=gate.reservation_path(root,self.t);path.parent.mkdir(parents=True)
+            previous=next(x for x in json.loads((gate.ROOT/"dispatcher/native-review-targets.json").read_text())["superseded"] if x.get("review_run")==48750239387)
+            target={**self.t,"head":previous["head"],"local_recovery":previous["prior_local_failure"]}
+            self.assertNotEqual(gate.original_path(root,target),gate.reservation_path(root,target))
+            self.assertFalse(gate.recovery_verified(root,target,"fixture"))
+            path=gate.reservation_path(root,target);path.parent.mkdir(parents=True)
             path.write_text("{}")
-            with patch.object(gate,"targets",return_value=[self.t]),patch.object(gate,"exact_context",side_effect=AssertionError("already reserved")):
+            with patch.object(gate,"targets",return_value=[target]),patch.object(gate,"exact_context",side_effect=AssertionError("already reserved")):
                 self.assertIsNone(gate.select(root))
     def test_multipart_reserves_every_unit_before_model(self):
         with tempfile.TemporaryDirectory() as d:
