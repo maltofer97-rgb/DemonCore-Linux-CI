@@ -1,0 +1,1 @@
+{"id": "DC-D35", "kind": "native", "license_hint": "NOASSERTION", "sources": [{"first": 184, "last": 228, "path": "src/server/scripts/Spells/spell_shaman.cpp", "ref": "4cf91b4806e285ab14d3053de13282783addf01f", "repo": "DemonCore-Legion/DemonCore", "sha": "354cd3636d5076608767f9b546791e22ad13e284"}], "topic": "classes", "version": 1}

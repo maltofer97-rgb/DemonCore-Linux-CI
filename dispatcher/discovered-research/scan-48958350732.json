@@ -1,0 +1,1 @@
+{"added": ["DC-D35"], "allowance": 1, "api_meters": {"core": {"remaining": 59, "reset": 1797069687}, "search": {"remaining": 10, "reset": 1797068235}}, "calls": 2, "failures": 0, "next_at": 1797068235, "pending": 7, "reason": "complete", "run": "48958350732", "started": 1797068175, "state": "recorded", "static_pending": 7, "target": 8, "verified_72h": 18, "version": 3}
