@@ -1,0 +1,1 @@
+{"id": "DC-D36", "kind": "native", "license_hint": "NOASSERTION", "sources": [{"first": 211, "last": 255, "path": "src/server/scripts/Spells/spell_warlock.cpp", "ref": "4cf91b4806e285ab14d3053de13282783addf01f", "repo": "DemonCore-Legion/DemonCore", "sha": "1848cc542064453af45198efc762b0debfda01fd"}], "topic": "classes", "version": 1}
