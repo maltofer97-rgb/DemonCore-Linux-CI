@@ -1,0 +1,34 @@
+{
+  "batch": "1c806e6c09a740ac84a37353",
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "bots": "ab4f4b182a27a2720d23e7ae89fae5ede53a9296",
+  "results": [
+    {
+      "id": "DC-D25",
+      "agent": "Phantom",
+      "status": "review_required",
+      "quota_before": {
+        "rolling": 0.0,
+        "weekly": 0.0,
+        "monthly": 0.0
+      },
+      "quota_after": {
+        "rolling": 0.0,
+        "weekly": 0.0,
+        "monthly": 0.0
+      },
+      "billing_source": "go-plus",
+      "cost": 0,
+      "report_sha256": "3272a311a6a69156bb1501de0b13c6922e7e525c23b0c1bb0a9fa2b65ce120ed",
+      "source_context_sha256": "32ae9b67852c84c3b982757a20aff6c2a4b14f9c32b322f24af9b4679a9aa8e1",
+      "sources": [
+        [
+          "DemonCore-Legion/DemonCore-Playerbots",
+          "src/PlayerbotAI.cpp",
+          "6441b4338e7d247ca2b9d03aaf95318c0862715c"
+        ]
+      ]
+    }
+  ],
+  "complete": true
+}
