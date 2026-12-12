@@ -1,0 +1,1 @@
+{"added": ["DC-D30"], "allowance": 1, "api_meters": {"core": {"remaining": 60, "reset": 1797050304}, "search": {"remaining": 10, "reset": 1797046764}}, "calls": 2, "failures": 0, "next_at": 1797046764, "pending": 5, "reason": "complete", "run": "48926190335", "started": 1797046704, "state": "recorded", "static_pending": 7, "target": 6, "verified_72h": 15, "version": 3}
