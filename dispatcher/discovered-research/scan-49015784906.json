@@ -1,0 +1,1 @@
+{"added": ["DC-D43", "DC-D44"], "allowance": 2, "api_meters": {"core": {"remaining": 59, "reset": 1797107131}, "search": {"remaining": 9, "reset": 1797103591}}, "calls": 4, "failures": 0, "next_at": 1797103590, "pending": 9, "reason": "complete", "run": "49015784906", "started": 1797103530, "state": "recorded", "static_pending": 7, "target": 11, "verified_72h": 22, "version": 3}
