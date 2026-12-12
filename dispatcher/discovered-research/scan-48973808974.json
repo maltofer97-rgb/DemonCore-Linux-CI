@@ -1,0 +1,1 @@
+{"added": ["DC-D37", "DC-D38"], "allowance": 2, "api_meters": {"core": {"remaining": 0, "reset": 1797079629}, "search": {"remaining": 8, "reset": 1797078661}}, "calls": 4, "failures": 0, "next_at": 1797078683, "pending": 7, "reason": "complete", "run": "48973808974", "started": 1797078623, "state": "recorded", "static_pending": 7, "target": 9, "verified_72h": 19, "version": 3}
