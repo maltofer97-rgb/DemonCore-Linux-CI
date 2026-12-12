@@ -1,0 +1,1 @@
+{"id": "DC-D33", "kind": "native", "license_hint": "NOASSERTION", "sources": [{"first": 1934, "last": 1978, "path": "src/PlayerbotAI.cpp", "ref": "ab4f4b182a27a2720d23e7ae89fae5ede53a9296", "repo": "DemonCore-Legion/DemonCore-Playerbots", "sha": "6441b4338e7d247ca2b9d03aaf95318c0862715c"}], "topic": "playerbots", "version": 1}
