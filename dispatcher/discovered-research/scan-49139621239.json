@@ -1,0 +1,1 @@
+{"added": ["DC-D61"], "allowance": 1, "api_meters": {"core": {"remaining": 15, "reset": 1797184926}, "search": {"remaining": 10, "reset": 1797182416}}, "calls": 3, "failures": 0, "next_at": 1797182416, "pending": 15, "reason": "complete", "run": "49139621239", "started": 1797182356, "state": "recorded", "static_pending": 7, "target": 16, "verified_72h": 31, "version": 3}
