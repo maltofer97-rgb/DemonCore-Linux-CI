@@ -1,0 +1,1 @@
+{"id": "DC-D55", "kind": "native", "license_hint": "NOASSERTION", "sources": [{"first": 235, "last": 279, "path": "src/server/scripts/Spells/spell_dk.cpp", "ref": "4cf91b4806e285ab14d3053de13282783addf01f", "repo": "DemonCore-Legion/DemonCore", "sha": "aedf2dbb3fbbb7f85bc892c4111aace7bb7dc888"}], "topic": "classes", "version": 1}
