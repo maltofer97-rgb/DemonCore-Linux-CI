@@ -1,0 +1,1 @@
+{"added": ["DC-D56"], "allowance": 2, "api_meters": {"core": {"remaining": 60, "reset": 1797165143}, "search": {"remaining": 10, "reset": 1797161603}}, "calls": 4, "failures": 1, "next_at": 1797161603, "pending": 13, "reason": "http_403", "run": "49104273397", "started": 1797161543, "state": "recorded", "static_pending": 7, "target": 15, "verified_72h": 28, "version": 3}
