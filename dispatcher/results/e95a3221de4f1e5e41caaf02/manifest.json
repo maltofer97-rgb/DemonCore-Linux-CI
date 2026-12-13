@@ -1,0 +1,34 @@
+{
+  "batch": "e95a3221de4f1e5e41caaf02",
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "bots": "ab4f4b182a27a2720d23e7ae89fae5ede53a9296",
+  "results": [
+    {
+      "id": "DC-D50",
+      "agent": "Titan",
+      "status": "review_required",
+      "quota_before": {
+        "rolling": 0.0,
+        "weekly": 0.0,
+        "monthly": 0.0
+      },
+      "quota_after": {
+        "rolling": 0.0,
+        "weekly": 0.0,
+        "monthly": 0.0
+      },
+      "billing_source": "go-plus",
+      "cost": 0,
+      "report_sha256": "a17ac299d1965841356530ab51f0f851cd5760ffe2e685860a268c7aa47fc1f1",
+      "source_context_sha256": "2f5a0714227d1a0bccbb13a7e0ffacbcef0d269f35b53280ed23993f9a02a1df",
+      "sources": [
+        [
+          "DemonCore-Legion/DemonCore",
+          "src/server/game/World/World.cpp",
+          "61c1efc5f922f9deed17016c6a1ff4464e9291d3"
+        ]
+      ]
+    }
+  ],
+  "complete": true
+}
