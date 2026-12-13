@@ -1,0 +1,39 @@
+{
+  "batch": "f431eb92423b2714cdb2df45",
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "bots": "ab4f4b182a27a2720d23e7ae89fae5ede53a9296",
+  "results": [
+    {
+      "id": "DC-D29",
+      "agent": "Atlas",
+      "status": "review_required",
+      "quota_before": {
+        "rolling": 0.0,
+        "weekly": 0.0,
+        "monthly": 0.0
+      },
+      "quota_after": {
+        "rolling": 0.0,
+        "weekly": 0.0,
+        "monthly": 0.0
+      },
+      "billing_source": "go-plus",
+      "cost": 0,
+      "report_sha256": "d1ced96bfd64ea045c740a8746b4f002d000b508e0923f4f84e88b83bf822a66",
+      "source_context_sha256": "2176506d7fdc2bafe9f9bcfbc0a3f1fbbd2fc714e91013afbdcf56393e5f6cc4",
+      "sources": [
+        [
+          "DemonCore-Legion/DemonCore",
+          "src/server/game/Handlers/AuctionHouseHandler.cpp",
+          "947daac3e9f0de77b37252407d58f4a73ab92547"
+        ],
+        [
+          "electrobutterfly/mod-playerbots-auctioneer",
+          "README.md",
+          "43ef3c045c69ce70b594324421a97f73ab4b3c92"
+        ]
+      ]
+    }
+  ],
+  "complete": true
+}
