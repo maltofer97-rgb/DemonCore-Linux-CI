@@ -1,0 +1,34 @@
+{
+  "batch": "85c6a6c67d378a727b9caf4f",
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "bots": "ab4f4b182a27a2720d23e7ae89fae5ede53a9296",
+  "results": [
+    {
+      "id": "DC-D45",
+      "agent": "Arcanist",
+      "status": "review_required",
+      "quota_before": {
+        "rolling": 0.0,
+        "weekly": 0.0,
+        "monthly": 0.0
+      },
+      "quota_after": {
+        "rolling": 0.0,
+        "weekly": 0.0,
+        "monthly": 0.0
+      },
+      "billing_source": "go-plus",
+      "cost": 0,
+      "report_sha256": "9ee1bd0a7fbeff4af6e11d52f1f28c190b923a118fce7e66a80286837cc3ae62",
+      "source_context_sha256": "53af408add5b55c37675c754938f1ef9b2cd89ec22d7528713895c2f6a00abe6",
+      "sources": [
+        [
+          "DemonCore-Legion/DemonCore",
+          "src/server/scripts/Spells/spell_paladin.cpp",
+          "e203708a756984d8ebb4e2942bf8bb2279e32e13"
+        ]
+      ]
+    }
+  ],
+  "complete": true
+}
