@@ -1,0 +1,1 @@
+{"added": [], "allowance": 1, "api_meters": {"core": {"remaining": 0, "reset": 1797263350}, "search": {"remaining": 10, "reset": 1797261182}}, "calls": 1, "failures": 0, "next_at": 1797263350, "pending": 15, "reason": "primary_headroom", "run": "49316839595", "started": 1797261122, "state": "recorded", "static_pending": 7, "target": 16, "verified_72h": 31, "version": 3}
