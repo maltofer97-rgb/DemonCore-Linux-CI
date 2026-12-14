@@ -1,0 +1,1 @@
+{"id": "DC-D74", "kind": "native", "license_hint": "NOASSERTION", "sources": [{"first": 154, "last": 198, "path": "src/server/scripts/Spells/spell_priest.cpp", "ref": "4cf91b4806e285ab14d3053de13282783addf01f", "repo": "DemonCore-Legion/DemonCore", "sha": "25ed2cef9ee0f3087754c3e171b6a858006098d4"}], "topic": "classes", "version": 1}
