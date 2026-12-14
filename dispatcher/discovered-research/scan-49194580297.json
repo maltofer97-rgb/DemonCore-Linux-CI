@@ -1,0 +1,1 @@
+{"added": ["DC-D66"], "allowance": 1, "api_meters": {"core": {"remaining": 60, "reset": 1797216776}, "search": {"remaining": 10, "reset": 1797213236}}, "calls": 3, "failures": 0, "next_at": 1797213236, "pending": 15, "reason": "complete", "run": "49194580297", "started": 1797213176, "state": "recorded", "static_pending": 7, "target": 16, "verified_72h": 30, "version": 3}
