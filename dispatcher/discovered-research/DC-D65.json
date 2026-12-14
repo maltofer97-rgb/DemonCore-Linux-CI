@@ -1,0 +1,1 @@
+{"id": "DC-D65", "kind": "native", "license_hint": "NOASSERTION", "sources": [{"first": 204, "last": 248, "path": "src/server/game/Events/GameEventMgr.cpp", "ref": "4cf91b4806e285ab14d3053de13282783addf01f", "repo": "DemonCore-Legion/DemonCore", "sha": "9b19a73e8ffc02bdf5f77e0c8f75425623ce5459"}], "topic": "living-world", "version": 1}
