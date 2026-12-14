@@ -1,0 +1,34 @@
+{
+  "batch": "e0f951b2eeebcd2732374b03",
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "bots": "ab4f4b182a27a2720d23e7ae89fae5ede53a9296",
+  "results": [
+    {
+      "id": "DC-D61",
+      "agent": "Arcanist",
+      "status": "review_required",
+      "quota_before": {
+        "rolling": 0.0,
+        "weekly": 0.0,
+        "monthly": 0.0
+      },
+      "quota_after": {
+        "rolling": 0.0,
+        "weekly": 0.0,
+        "monthly": 0.0
+      },
+      "billing_source": "go-plus",
+      "cost": 0,
+      "report_sha256": "9a533dcc6ead38fac9333e3f06a02020724707ba66ba358fd5bceaef6315c9a0",
+      "source_context_sha256": "e215032b61f7ab02a38b0f4db3131e66f345c8c298350785de1f763014e7b616",
+      "sources": [
+        [
+          "DemonCore-Legion/DemonCore",
+          "src/server/scripts/Spells/spell_mage.cpp",
+          "7e3cd9086c91dbd3ec6eeecf4d34064bffc6d887"
+        ]
+      ]
+    }
+  ],
+  "complete": true
+}
