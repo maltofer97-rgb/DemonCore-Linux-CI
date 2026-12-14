@@ -1,0 +1,39 @@
+{
+  "batch": "bfcb6e2f83b75e6a98143e7c",
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "bots": "ab4f4b182a27a2720d23e7ae89fae5ede53a9296",
+  "results": [
+    {
+      "id": "DC-D41",
+      "agent": "Atlas",
+      "status": "review_required",
+      "quota_before": {
+        "rolling": 0.0,
+        "weekly": 0.0,
+        "monthly": 0.0
+      },
+      "quota_after": {
+        "rolling": 0.0,
+        "weekly": 0.0,
+        "monthly": 0.0
+      },
+      "billing_source": "go-plus",
+      "cost": 0,
+      "report_sha256": "b279ffa05db0a72cc78b6333043887316186438d1c4c7149fd2c2cab16d46015",
+      "source_context_sha256": "9dc0b7c144d8a8ecb669c58e624b05ff8503772aced567081b56b3f88c101aed",
+      "sources": [
+        [
+          "DemonCore-Legion/DemonCore",
+          "src/server/game/Globals/QuestData.cpp",
+          "e3b70833795f68f556d42cb57f0f30cb6f491be2"
+        ],
+        [
+          "buildthehomelab/wow-mod-holiday-control",
+          "README.md",
+          "cd75b209965b2672c5fb915114a75915f5b5de94"
+        ]
+      ]
+    }
+  ],
+  "complete": true
+}
