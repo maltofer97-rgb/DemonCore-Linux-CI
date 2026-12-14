@@ -1,0 +1,34 @@
+{
+  "batch": "3e0f7a9625fbe2d4ca70bce8",
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "bots": "ab4f4b182a27a2720d23e7ae89fae5ede53a9296",
+  "results": [
+    {
+      "id": "DC-D52",
+      "agent": "Atlas",
+      "status": "review_required",
+      "quota_before": {
+        "rolling": 0.0,
+        "weekly": 0.0,
+        "monthly": 0.0
+      },
+      "quota_after": {
+        "rolling": 0.0,
+        "weekly": 0.0,
+        "monthly": 0.0
+      },
+      "billing_source": "go-plus",
+      "cost": 0,
+      "report_sha256": "a96cb154b696dc1f72ef5133ef104b22fce11139d9269aa78c45697c1e7aed92",
+      "source_context_sha256": "afef1c12400b645c1dea02b2a3e369adad2e1f6258dd4c7a904c73cd48be0d57",
+      "sources": [
+        [
+          "DemonCore-Legion/DemonCore",
+          "src/server/game/Handlers/AuctionHouseHandler.cpp",
+          "947daac3e9f0de77b37252407d58f4a73ab92547"
+        ]
+      ]
+    }
+  ],
+  "complete": true
+}
