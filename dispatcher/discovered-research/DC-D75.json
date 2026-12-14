@@ -1,0 +1,1 @@
+{"id": "DC-D75", "kind": "native", "license_hint": "NOASSERTION", "sources": [{"first": 266, "last": 310, "path": "src/server/game/Globals/ObjectAccessor.cpp", "ref": "4cf91b4806e285ab14d3053de13282783addf01f", "repo": "DemonCore-Legion/DemonCore", "sha": "0bd0b4b8afc25023f8739ab0ff64a1974a78a0a0"}], "topic": "core", "version": 1}
