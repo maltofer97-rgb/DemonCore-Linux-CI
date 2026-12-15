@@ -1,0 +1,34 @@
+{
+  "batch": "1ade46e1c256a38ca018fae0",
+  "core": "4cf91b4806e285ab14d3053de13282783addf01f",
+  "bots": "ab4f4b182a27a2720d23e7ae89fae5ede53a9296",
+  "results": [
+    {
+      "id": "DC-D77",
+      "agent": "Titan",
+      "status": "review_required",
+      "quota_before": {
+        "rolling": 0.0,
+        "weekly": 0.0,
+        "monthly": 0.0
+      },
+      "quota_after": {
+        "rolling": 0.0,
+        "weekly": 0.0,
+        "monthly": 0.0
+      },
+      "billing_source": "go-plus",
+      "cost": 0,
+      "report_sha256": "fcdb1334858004f8bf415e746b7b38eaaefc639aa46c47057ec57c90ec7d962e",
+      "source_context_sha256": "45795057ebf674c8ade91f7221834c54627ce16f844b0a1234342b56b03fe741",
+      "sources": [
+        [
+          "DemonCore-Legion/DemonCore",
+          "src/server/game/Entities/Creature/Creature.cpp",
+          "1c32d4e2441830041dc21e0f1cf337de080a157f"
+        ]
+      ]
+    }
+  ],
+  "complete": true
+}
