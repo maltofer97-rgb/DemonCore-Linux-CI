@@ -1,0 +1,1 @@
+{"added": ["DC-D84"], "allowance": 1, "api_meters": {"core": {"remaining": 0, "reset": 1797349204}, "search": {"remaining": 10, "reset": 1797346764}}, "calls": 4, "failures": 0, "next_at": 1797346764, "pending": 15, "reason": "complete", "run": "49569554307", "started": 1797346704, "state": "recorded", "static_pending": 7, "target": 16, "verified_72h": 29, "version": 3}
