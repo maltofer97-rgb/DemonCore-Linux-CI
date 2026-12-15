@@ -1,0 +1,1 @@
+{"added": ["DC-D78"], "allowance": 1, "api_meters": {"core": {"remaining": 58, "reset": 1797306298}, "search": {"remaining": 10, "reset": 1797303325}}, "calls": 5, "failures": 0, "next_at": 1797303325, "pending": 15, "reason": "complete", "run": "49450587212", "started": 1797303265, "state": "recorded", "static_pending": 7, "target": 16, "verified_72h": 30, "version": 3}
