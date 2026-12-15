@@ -1,0 +1,1 @@
+{"added": ["DC-D77"], "allowance": 1, "api_meters": {"core": {"remaining": 46, "reset": 1797296005}, "search": {"remaining": 10, "reset": 1797294141}}, "calls": 4, "failures": 0, "next_at": 1797294141, "pending": 15, "reason": "complete", "run": "49428199425", "started": 1797294081, "state": "recorded", "static_pending": 7, "target": 16, "verified_72h": 29, "version": 3}
