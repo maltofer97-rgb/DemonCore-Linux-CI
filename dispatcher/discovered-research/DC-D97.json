@@ -1,0 +1,1 @@
+{"id": "DC-D97", "kind": "native", "license_hint": "NOASSERTION", "sources": [{"first": 3577, "last": 3621, "path": "src/server/game/Entities/Creature/Creature.cpp", "ref": "4cf91b4806e285ab14d3053de13282783addf01f", "repo": "DemonCore-Legion/DemonCore", "sha": "1c32d4e2441830041dc21e0f1cf337de080a157f"}], "topic": "core", "version": 1}
