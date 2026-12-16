@@ -1,0 +1,1 @@
+{"added": ["DC-D89"], "allowance": 1, "api_meters": {"core": {"remaining": 60, "reset": 1797384130}, "search": {"remaining": 10, "reset": 1797380590}}, "calls": 4, "failures": 0, "next_at": 1797380590, "pending": 15, "reason": "complete", "run": "49682647022", "started": 1797380530, "state": "recorded", "static_pending": 7, "target": 16, "verified_72h": 29, "version": 3}
