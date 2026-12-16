@@ -1,0 +1,1 @@
+{"added": ["DC-D96"], "allowance": 1, "api_meters": {"core": {"remaining": 43, "reset": 1797390700}, "search": {"remaining": 10, "reset": 1797389543}}, "calls": 5, "failures": 0, "next_at": 1797389543, "pending": 15, "reason": "complete", "run": "49705006543", "started": 1797389483, "state": "recorded", "static_pending": 7, "target": 16, "verified_72h": 30, "version": 3}
