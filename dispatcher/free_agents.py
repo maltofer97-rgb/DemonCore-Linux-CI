@@ -176,7 +176,9 @@ def main():
     cli = args.cli.resolve()
     if hashlib.sha256(cli.read_bytes()).hexdigest() != CLI_SHA:
         raise SystemExit("Expected the pinned official Linux x64 CLI 2.6.7")
-    with urllib.request.urlopen(CATALOG, timeout=20) as res:
+    request = urllib.request.Request(CATALOG, headers={
+        "User-Agent": "DemonCore-Free-Review/1.0", "Accept": "application/json"})
+    with urllib.request.urlopen(request, timeout=20) as res:
         if res.url != CATALOG:
             raise SystemExit("Unexpected catalog redirect")
         available = {m["id"] for m in json.load(res)["data"] if free_chat(m)}
