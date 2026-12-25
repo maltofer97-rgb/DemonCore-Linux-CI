@@ -66,3 +66,56 @@ class ContractPool(unittest.TestCase):
         for _, _, rows in f.SPECS:
             self.assertEqual(len(rows),8)
             self.assertTrue(all(0 <= i < 256 for row in rows for i in row))
+
+class LocalQA(unittest.TestCase):
+    def test_quality_peak_excludes_wrong_and_queued(self):
+        from local_free_qa import summarize
+        sample = [
+            {"task":"A","attempts":[{"row":[1],"text":[1,4],"pass":True}]},
+            {"task":"B","attempts":[{"row":[2],"text":[2,5],"pass":False},
+                                    {"row":[1],"text":[6,9],"pass":True}]},
+            {"task":"A","attempts":[{"row":[1],"text":[3,6],"pass":True}]},
+        ]
+        self.assertEqual(summarize(sample),dict(agents=3,first_pass=2,verified=3,
+                           stream_peak=3,verified_stream_peak=2,unique_valid=2))
+
+    def test_feedback_and_fixed_inputs(self):
+        import local_free_qa as q
+        with patch.object(q,"infer",side_effect=[([1,1,1],(10,12)),([4,4,1],(16,18))]), \
+                patch.object(q.subprocess,"check_output",return_value="0\n"):
+            r = q.agent(12,q.Barrier(1),"fake",1)
+            self.assertEqual([a["pass"] for a in r["attempts"]],[False,True])
+
+    def test_429_wait(self):
+        error = {"type":"provider.free-limit","status":429,"retryAfterMs":3900000}
+        self.assertEqual(f.parse([{"type":"error","error":error}],[]),
+                         {"status":"http-429","free_limit":True,"retry_ms":3900000})
+
+    def test_recorded_qa_against_ports(self):
+        import json
+        import subprocess
+        import local_free_qa as q
+        folder = Path(__file__).resolve().parent
+        batches = json.loads((folder/"free_qa_samples.json").read_text())
+        with tempfile.TemporaryDirectory() as tmp:
+            oracle = Path(tmp)/"oracle"
+            subprocess.run(["g++","-std=c++17",str(folder/"free_oracle.cpp"),"-o",oracle],
+                           check=True,timeout=30)
+            inputs, outputs = [], []
+            for batch in batches:
+                self.assertEqual(len(batch["results"]), len(q.CASES))
+                for i,job in enumerate(batch["results"]):
+                    op, target, fixed = q.CASES[i]
+                    self.assertEqual((job["task"],job["goal"]),(f.SPECS[op][0],target))
+                    self.assertIn(len(job["attempts"]), (1,2))
+                    for attempt in job["attempts"]:
+                        row = attempt["row"]
+                        self.assertEqual(len(row),len(f.SPECS[op][2][0]))
+                        inputs.append(" ".join(map(str,[op]+row+[0]*(7-len(row)))))
+                        outputs.append(attempt["value"])
+                        self.assertEqual(attempt["pass"], attempt["value"] == target
+                                         and all(row[k] == v for k,v in fixed.items()))
+                self.assertEqual(q.summarize(batch["results"]),batch["summary"])
+            actual = subprocess.check_output([oracle],input="\n".join(inputs)+"\n",
+                                             text=True,timeout=10)
+            self.assertEqual(list(map(int,actual.splitlines())),outputs)

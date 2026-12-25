@@ -12,14 +12,13 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: demoncore-go
+  group: legion-free-contracts
   cancel-in-progress: false
 jobs:
   contracts:
     if: >-
       github.repository == 'maltofer97-rgb/DemonCore-Linux-CI' &&
       github.actor == github.repository_owner && github.run_attempt == 1 &&
-      vars.GO_EXTRA_USAGE_DISABLED == 'true' &&
       (github.ref == 'refs/heads/feature/legion-free-agents' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     timeout-minutes: 7
@@ -46,15 +45,19 @@ jobs:
           [[ "$WIDTH" =~ ^([1-9]|1[0-5])$ ]]
           echo "WIDTH=$WIDTH" >> "$GITHUB_ENV"
           cp dispatcher/free_agents.py "$RUNNER_TEMP/free_agents.py"
-      - name: Run free models with the official Console integration (Go provider denied)
+      - name: Run free sessions with no credentials or Go provider
         working-directory: ${{ runner.temp }}
-        env:
-          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
         run: |
-          echo "331d0b2f2a949fb78bf478ade351ad15fad8726b3a9f56ae9a270089ac9fe096  free_agents.py" | sha256sum --check
-          python3 -I free_agents.py --width "$WIDTH" --service \
-            --cli "$RUNNER_TEMP/free-cli/node_modules/@opencode/cli-linux-x64/bin/opencode" \
-            --answers "$RUNNER_TEMP/reference.json" --report "$RUNNER_TEMP/free-report.json"
+          echo "0937a77ee12d07088416f25ae2fa2e573c307791f6bb75017e1c94c7150f656a  free_agents.py" | sha256sum --check
+          function measure_free_sessions() {
+            python3 -I free_agents.py --width "$1" \
+              --cli "$RUNNER_TEMP/free-cli/node_modules/@opencode/cli-linux-x64/bin/opencode" \
+              --answers "$RUNNER_TEMP/reference.json" --report "$RUNNER_TEMP/$2.json"
+          }
+          if [ "$WIDTH" -gt 1 ]; then
+            measure_free_sessions 1 free-probe
+          fi
+          measure_free_sessions "$WIDTH" free-report
       - name: Show verified concurrency and per-model status
         if: always()
         run: |
@@ -68,6 +71,9 @@ jobs:
           for a in r["results"]:
               print("|", a["model"], "|", a.get("contract","-"), "|", a["status"], "|")
           PY
+          elif [ -f "$RUNNER_TEMP/free-probe.json" ]; then
+            echo "Single-session probe failed or the batch stopped. Concurrency was not measured." >> "$GITHUB_STEP_SUMMARY"
+            python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["results"][0]["status"])' "$RUNNER_TEMP/free-probe.json" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "Setup failed. Concurrency was not measured." >> "$GITHUB_STEP_SUMMARY"
           fi
