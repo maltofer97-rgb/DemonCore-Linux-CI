@@ -1,0 +1,59 @@
+name: Legion free contract agents
+on:
+  workflow_dispatch:
+    inputs:
+      width:
+        description: "Number of sessions (1-15, nine distinct models)"
+        type: string
+        default: "9"
+  push:
+    branches: [feature/legion-free-agents]
+    paths: ['dispatcher/free_request.json']
+permissions:
+  contents: read
+concurrency:
+  group: legion-free-contracts
+  cancel-in-progress: false
+jobs:
+  contracts:
+    if: github.repository == 'maltofer97-rgb/DemonCore-Linux-CI' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - name: Build trusted reference and check offline tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror dispatcher/free_oracle.cpp -o "$RUNNER_TEMP/oracle"
+          python3 -m unittest discover -s dispatcher -p test_free_agents.py -v
+      - name: Install pinned OpenCode (no lifecycle scripts)
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/free-cli" --no-audit --no-fund --ignore-scripts @opencode/cli-linux-x64@2.6.7
+      - name: Check synthetic contracts in one anonymous OpenCode profile
+        env:
+          WIDTH: ${{ inputs.width }}
+        run: |
+          if [ -z "$WIDTH" ]; then
+            WIDTH=$(python3 -c 'import json; print(json.load(open("dispatcher/free_request.json"))["width"])')
+          fi
+          python3 dispatcher/free_agents.py --width "$WIDTH" \
+            --cli "$RUNNER_TEMP/free-cli/node_modules/@opencode/cli-linux-x64/bin/opencode" \
+            --oracle "$RUNNER_TEMP/oracle" --report "$RUNNER_TEMP/free-report.json"
+      - name: Show verified concurrency and per-model status
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/free-report.json" ]; then
+            python3 - "$RUNNER_TEMP/free-report.json" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json, sys
+          r = json.load(open(sys.argv[1]))
+          print("## Legion • Free agents")
+          print("Verified", r["checked"], "of", r["requested"], "• Step peak", r["step_peak"], "• Text peak", r["text_peak"])
+          print("\n| Model | Component | Status |\n|---|---|---|")
+          for a in r["results"]:
+              print("|", a["model"], "|", a.get("contract","-"), "|", a["status"], "|")
+          PY
+          else
+            echo "Setup failed. Concurrency was not measured." >> "$GITHUB_STEP_SUMMARY"
+          fi
