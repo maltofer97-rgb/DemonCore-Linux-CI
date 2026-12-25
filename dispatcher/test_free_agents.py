@@ -39,3 +39,30 @@ class ContractPool(unittest.TestCase):
         events[-1]["part"]["cost"] = .01
         self.assertEqual(f.parse(events,[0,1])["status"],"unverified-cost")
         self.assertEqual(f.parse([{"type":"error","error":{"status":429}}],[])["status"],"http-429")
+
+    def test_actual_model_provenance(self):
+        import json
+        import sqlite3
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            db = root / ".local/share/opencode/opencode.db"
+            db.parent.mkdir(parents=True)
+            model = f.MODELS[0]
+            with sqlite3.connect(db) as con:
+                con.execute("CREATE TABLE session_message(session_id TEXT,type TEXT,data TEXT)")
+                for sid, provider in (("normal","opencode"),("paid","opencode-go")):
+                    info = {"model":{"id":model,"providerID":provider}}
+                    con.execute("INSERT INTO session_message VALUES (?, 'assistant', ?)",
+                                (sid, json.dumps(info)))
+            self.assertTrue(f.verify_model(root,"normal",model))
+            self.assertFalse(f.verify_model(root,"normal",f.MODELS[1]))
+            self.assertFalse(f.verify_model(root,"paid",model))
+            self.assertFalse(f.verify_model(root,"absent",model))
+
+    def test_four_functions_and_nine_models(self):
+        self.assertEqual(len(f.SPECS), 4)
+        self.assertEqual(len(set(f.MODELS)), 9)
+        self.assertTrue(all(m.endswith("-free") or m == "big-pickle" for m in f.MODELS))
+        for _, _, rows in f.SPECS:
+            self.assertEqual(len(rows),8)
+            self.assertTrue(all(0 <= i < 256 for row in rows for i in row))

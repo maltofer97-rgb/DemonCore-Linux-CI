@@ -1,12 +1,12 @@
 """One bounded, read-only Legion contract review via the official OpenCode CLI."""
 import argparse
 import concurrent.futures
+import contextlib
 import hashlib
 import json
 import os
 from pathlib import Path
 import random
-import re
 import signal
 import sqlite3
 import subprocess
@@ -52,7 +52,7 @@ def free_chat(row):
     return all(type(p) in (float, int) and p == 0 for p in prices)
 
 
-def task(slot, seed, oracle):
+def task(slot, seed, oracle=None):
     op = slot % len(SPECS)
     name, spec, fixtures = SPECS[op]
     rows = fixtures.copy()
@@ -62,6 +62,8 @@ def task(slot, seed, oracle):
               + spec + " Return just one JSON array with eight integer results in row order, "
               "without commentary or markdown. Rows: " + json.dumps(rows))
     data = "".join(" ".join(map(str, [op] + r + [0]*(7-len(r))))+"\n" for r in rows)
+    if oracle is None:
+        return name, prompt
     answers = subprocess.check_output([oracle], input=data, text=True, timeout=5)
     results = [int(x) for x in answers.splitlines()]
     if len(results) != len(rows):
@@ -89,7 +91,7 @@ def profile(home):
                    "experimental.server.pair"):
         policies.append({"action": action, "resource": "*", "effect": "deny"})
     (config/"opencode.json").write_text(json.dumps({
-        "policies": policies, "model": "opencode/" + MODELS[0],
+        "update": "disable", "policies": policies, "model": "opencode/" + MODELS[0],
         "permissions": [{"action": "*", "resource": "*", "effect": "deny"}],
     }))
     return {"HOME": str(home), "PATH": "/usr/bin:/bin", "CI": "true",
@@ -101,7 +103,12 @@ def parse(events, expected):
         if event["type"] in ("error", "retry"):
             err = event.get("error", {})
             code = err.get("status")
-            return {"status": "http-" + str(code) if type(code) is int else "cli-error"}
+            info = {"status": "http-" + str(code) if type(code) is int else "cli-error"}
+            if err.get("type") == "provider.free-limit":
+                info["free_limit"] = True
+            if type(err.get("retryAfterMs")) is int:
+                info["retry_ms"] = err["retryAfterMs"]
+            return info
         if event["type"] == "tool_use":
             return {"status": "unexpected-tool"}
     starts = [e for e in events if e["type"] == "step_start"]
@@ -143,7 +150,7 @@ def review(cli, env, cwd, barrier, item):
     try:
         barrier.wait(timeout=12)
         cmd = [cli, "run", "--standalone", "--format", "json", "--agent", "plan",
-               "--model", "opencode/"+model, prompt]
+               "--title", "Legion QA "+str(idx+1), "--model", "opencode/"+model, prompt]
         with subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                               text=True, start_new_session=True) as proc:
@@ -166,13 +173,79 @@ def review(cli, env, cwd, barrier, item):
     return result
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def read_meters(key):
+    # This GET reads counters only. No inference client is configured with Go.
+    req = urllib.request.Request("https://opencode.ai/inference/go/v1/usage", headers={
+        "User-Agent":"DemonCore-Free-Review/1.0", "Authorization":"Bearer " + key,
+        "Accept":"application/json"})
+    with urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect()).open(
+            req, timeout=20) as res:
+        usage = json.load(res)["usage"]
+    values = {k:usage[k]["percent"] for k in ("rolling", "weekly", "monthly")}
+    if not all(type(v) in (float,int) and 0 <= v <= 100 for v in values.values()):
+        raise RuntimeError("Bad usage data")
+    return values
+
+
+def local_cli(cli, args, env, cwd, payload=""):
+    p = subprocess.run([cli,*args,"--standalone"], input=payload, env=env, cwd=cwd,
+                       capture_output=True, timeout=45, text=True)
+    if p.returncode:
+        raise RuntimeError("OpenCode setup failed at " + args[0])
+    return p.stdout
+
+
+@contextlib.contextmanager
+def account(cli, env, cwd, service):
+    # Only the official CLI receives the credential through stdin. No tools or
+    # shell commands, checkouts, model text or agent output receive that key.
+    if not service:
+        yield
+        return
+    key = os.environ.pop("OPENCODE_API_KEY", "")
+    if not key:
+        raise RuntimeError("Missing service account")
+    before = read_meters(key)
+    print("FREE_BEFORE collected all three Go counters", flush=True)
+    auth = [{"id":"cred_legion_free","integrationID":"opencode",
+             "label":"Legion Free","active":True,"value":{"type":"key","key":key}}]
+    local_cli(cli, ["auth","import"], env, cwd, json.dumps(auth))
+    connections = json.loads(local_cli(cli, ["auth","list","--format","json"],env,cwd))
+    if not any(c.get("label") == "Legion Free" for row in connections
+               if row.get("id") == "opencode" for c in row.get("connections",[])):
+        raise RuntimeError("Console credential not recognized")
+    try:
+        yield
+    finally:
+        after = read_meters(key)
+        print("FREE_AFTER delta_pp", json.dumps({k:round(after[k]-before[k], 6) for k in before}), flush=True)
+        if any(after[k] > before[k] for k in before):
+            raise RuntimeError("Account meter moved during test. Check concurrent activity.")
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--cli", type=Path, required=True)
-    parser.add_argument("--oracle", type=Path, required=True)
+    parser.add_argument("--cli", type=Path)
+    parser.add_argument("--prepare", type=Path, help="Compile-time reference executable, offline only")
+    parser.add_argument("--answers", type=Path, required=True)
+    parser.add_argument("--service", action="store_true")
     parser.add_argument("--width", type=int, choices=range(1,16), default=9)
-    parser.add_argument("--report", type=Path, required=True)
+    parser.add_argument("--report", type=Path)
     args = parser.parse_args()
+    if args.prepare:
+        if args.service or "OPENCODE_API_KEY" in os.environ:
+            raise SystemExit("Never run the reference executable in the account step")
+        seed = int(time.time())
+        expected = [task(i,seed,args.prepare.resolve())[2] for i in range(15)]
+        args.answers.write_text(json.dumps({"seed":seed, "expected":expected}))
+        return
+    data = json.loads(args.answers.read_text())
+    seed = int(data["seed"])
     cli = args.cli.resolve()
     if hashlib.sha256(cli.read_bytes()).hexdigest() != CLI_SHA:
         raise SystemExit("Expected the pinned official Linux x64 CLI 2.6.7")
@@ -182,25 +255,26 @@ def main():
         if res.url != CATALOG:
             raise SystemExit("Unexpected catalog redirect")
         available = {m["id"] for m in json.load(res)["data"] if free_chat(m)}
-    seed = int(time.time())
     tasks, results = [], []
     with tempfile.TemporaryDirectory() as tmp:
         cwd = Path(tmp) / "empty"
         cwd.mkdir()
         env = profile(Path(tmp) / "profile")
-        models = subprocess.check_output([cli, "models", "--standalone"], env=env,
-                                         cwd=cwd, timeout=45, text=True).splitlines()
-        for idx in range(args.width):
-            model = MODELS[idx % len(MODELS)]
-            if model not in available or "opencode/"+model not in models:
-                results.append({"agent":idx+1, "model":model, "status":"not-listed-free"})
-                continue
-            tasks.append((idx, model, *task(idx, seed, args.oracle.resolve())))
-        if tasks:
-            barrier = threading.Barrier(len(tasks))
-            with concurrent.futures.ThreadPoolExecutor(len(tasks)) as pool:
-                work = [pool.submit(review, cli, env, cwd, barrier, item) for item in tasks]
-                results.extend(f.result() for f in work)
+        with account(cli, env, cwd, args.service):
+            models = local_cli(cli, ["models"],env,cwd).splitlines()
+            if not models or any(not m.startswith("opencode/") for m in models):
+                raise SystemExit("Free profile must not expose other providers")
+            for idx in range(args.width):
+                model = MODELS[idx % len(MODELS)]
+                if model not in available or "opencode/"+model not in models:
+                    results.append({"agent":idx+1, "model":model, "status":"not-listed-free"})
+                    continue
+                tasks.append((idx, model, *task(idx,seed), data["expected"][idx]))
+            if tasks:
+                barrier = threading.Barrier(len(tasks))
+                with concurrent.futures.ThreadPoolExecutor(len(tasks)) as pool:
+                    work = [pool.submit(review, cli, env, cwd, barrier, item) for item in tasks]
+                    results.extend(f.result() for f in work)
     passed = [r for r in results if r["status"] == "pass"]
     report = {"schema":1, "seed":seed, "requested":args.width, "launched":len(tasks),
               "checked":len(passed), "passed_models":len({r["model"] for r in passed}),
